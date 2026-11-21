@@ -10,7 +10,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | --- | --- | --- | --- | --- |
 | 0 | Base del proyecto | 10 | 10 | Cerrada |
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
-| 2 | Corregir (adelantada por pedido de Benjamin) | 10 | 5 | En curso |
+| 2 | Corregir (adelantada por pedido de Benjamin) | 10 | 6 | En curso |
 | 3 | Aprender | — | — | Pendiente |
 | 4 | Practicar (MIDI) | — | — | Pendiente |
 | 5 | Entender (IA) | — | — | Pendiente |
@@ -83,7 +83,7 @@ Objetivo: arreglar desde el celular las notas que la lectura sacó mal, escuchar
 - [ ] **E2-04** `[audio]` Al elegir o cambiar una nota, que suene; y reproducir desde el compás elegido.
 - [x] **E2-05** `[ui]` Guardar en el dispositivo la partitura corregida (sin cuentas todavía), abrir las guardadas y descargar el MusicXML.
 - [x] **E2-06** `[omr]` Marcar los compases dudosos (los que no cierran o que la IA marca como inseguros) para revisarlos primero.
-- [ ] **E2-10** `[ui]` Cambiar una duración funciona como MuseScore (decisión de Benjamin, 2026-11-21): el compás siempre queda completo; alargar se come el tiempo de las notas siguientes de esa voz y acortar deja un silencio. "Silencio" sigue silenciando todo el acorde y "Borrar" saca solo la nota.
+- [x] **E2-10** `[ui]` Cambiar una duración funciona como MuseScore (decisión de Benjamin, 2026-11-21): el compás siempre queda completo; alargar se come el tiempo de las notas siguientes de esa voz y acortar deja un silencio. "Silencio" sigue silenciando todo el acorde y "Borrar" saca solo la nota.
 - [ ] **E2-07** `[yo]` Benjamin corrige una partitura leída de una foto y cuenta si es cómodo.
 - [ ] **E2-08** `[test]` Pruebas de la etapa.
 - [ ] **E2-09** `[test]` Auditoría de la etapa.

@@ -383,11 +383,11 @@ function hasTie(note: Element, type: 'start' | 'stop'): boolean {
  * La nota va a cambiar de altura o dejar de sonar: se sacan sus ligaduras de prolongación
  * y las de las notas con las que estaba ligada (si no, quedarían colgando).
  */
-function breakTies(infos: NoteInfo[], info: NoteInfo) {
+function breakTies(infos: NoteInfo[], info: NoteInfo, onlyStart = false) {
   if (info.midi !== null) {
     const same = (o: NoteInfo) =>
       o.partId === info.partId && o.voice === info.voice && o.staff === info.staff && !o.grace && o.midi === info.midi
-    if (hasTie(info.el, 'stop')) {
+    if (!onlyStart && hasTie(info.el, 'stop')) {
       for (let i = info.index - 1; i >= 0; i--) {
         const o = infos[i]
         if (same(o) && hasTie(o.el, 'start')) {
@@ -408,7 +408,7 @@ function breakTies(infos: NoteInfo[], info: NoteInfo) {
       }
     }
   }
-  removeTies(info.el)
+  removeTies(info.el, onlyStart ? 'start' : undefined)
 }
 
 /** Cuántas unidades (`divisions`) dura una figura, o `null` si no da un número entero. */
@@ -437,25 +437,31 @@ function partOf(note: Element): Element {
   return note.parentNode!.parentNode as Element
 }
 
-/** Corre el `<backup>` que sigue a la nota para que las otras voces no se muevan. */
-function compensateBackup(after: Element, delta: number) {
-  if (delta === 0) return
-  for (let n = after.nextSibling; n; n = n.nextSibling) {
-    if (n.nodeType !== ELEMENT_NODE) continue
-    const el = n as Element
-    if (el.nodeName !== 'backup') continue
-    const dur = child(el, 'duration')
-    const value = Number((dur?.textContent ?? '0').trim()) + delta
-    if (value > 0 && dur) dur.textContent = String(value)
-    else if (value === 0) el.parentNode!.removeChild(el)
-    else {
-      // Más corto que nada: hay que avanzar en vez de retroceder.
-      const forward = newElement(el, 'forward')
-      forward.appendChild(newElement(forward, 'duration', String(-value)))
-      el.parentNode!.replaceChild(forward, el)
-    }
+/** Un `<backup>` (si `value` > 0) o un `<forward>` (si es < 0) con esa duración. */
+function newMove(ref: Element, value: number): Element {
+  const el = newElement(ref, value > 0 ? 'backup' : 'forward')
+  el.appendChild(newElement(el, 'duration', String(Math.abs(value))))
+  return el
+}
+
+/**
+ * La voz que termina justo antes de `stopper` ahora termina `delta` unidades más tarde (o antes,
+ * si es negativo): se corrige el `<backup>` / `<forward>` que sigue para que las otras voces no se muevan.
+ * `stopper` es lo que cortaba la voz (`<backup>`, `<forward>`, una nota de otra voz) o `null` (fin del compás).
+ */
+function compensateMove(measure: Element, stopper: Element | null, delta: number) {
+  if (delta === 0 || !stopper) return
+  if (stopper.nodeName === 'note') {
+    measure.insertBefore(newMove(stopper, delta), stopper)
     return
   }
+  const dur = child(stopper, 'duration')
+  const old = Number((dur?.textContent ?? '0').trim())
+  // backup: retrocede `old` → ahora `old + delta`. forward: avanza `old` → ahora `old - delta`.
+  const value = stopper.nodeName === 'backup' ? old + delta : -(old - delta)
+  if (value === 0) measure.removeChild(stopper)
+  else if (value > 0 === (stopper.nodeName === 'backup') && dur) dur.textContent = String(Math.abs(value))
+  else measure.replaceChild(newMove(stopper, value), stopper)
 }
 
 function beamLevel(note: Element, number: number): string | null {
@@ -598,39 +604,394 @@ function fromRest(infos: NoteInfo[], info: NoteInfo): number {
   return info.index
 }
 
+const EPS = 1e-9
+/** Figuras para armar silencios, de la más larga a la más corta. */
+const REST_TYPES = ['whole', 'half', 'quarter', 'eighth', '16th', '32nd', '64th', '128th']
+const FIGURE_NAMES: Record<string, string> = {
+  whole: 'una redonda',
+  half: 'una blanca',
+  quarter: 'una negra',
+  eighth: 'una corchea',
+  '16th': 'una semicorchea',
+  '32nd': 'una fusa',
+  '64th': 'una semifusa',
+}
+
+/** Duración en redondas de un `<note>` según su `<duration>`. */
+function wholesOf(info: NoteInfo): number {
+  return (childNumber(info.el, 'duration') ?? 0) / (info.divisions * 4)
+}
+
+function figureWholes(type: string, dots: number, tuplet: [number, number] | null): number {
+  return (TYPE_WHOLES[type] ?? 0) * (2 - 1 / 2 ** dots) * (tuplet ? tuplet[1] / tuplet[0] : 1)
+}
+
+function sameTuplet(o: NoteInfo, tuplet: [number, number] | null): boolean {
+  return !!tuplet && !!o.tuplet && o.tuplet[0] === tuplet[0] && o.tuplet[1] === tuplet[1]
+}
+
+function tupletMarks(note: Element, type: 'start' | 'stop'): Element[] {
+  return children(note, 'notations').flatMap((n) => children(n, 'tuplet').filter((t) => t.getAttribute('type') === type))
+}
+
+/** Pasa las marcas de fin de tresillo de `from` a `to`. */
+function moveTupletStops(from: Element[], to: Element) {
+  for (const el of from) {
+    if (el === to) continue
+    for (const mark of tupletMarks(el, 'stop')) {
+      const notations = mark.parentNode as Element
+      notations.removeChild(mark)
+      if (childElements(notations).length === 0 && notations.parentNode) notations.parentNode.removeChild(notations)
+      let target = child(to, 'notations')
+      if (!target) {
+        target = newElement(to, 'notations')
+        insertInNote(to, target)
+      }
+      target.appendChild(mark)
+    }
+  }
+}
+
+/**
+ * Largo del compás en redondas según la cifra de compás vigente (4/4 → 1, 6/8 → 3/4),
+ * o `null` si no hay cifra, es sin compás o es una anacrusa (`implicit="yes"`).
+ */
+function nominalLength(measure: Element): number | null {
+  if (measure.getAttribute('implicit') === 'yes') return null
+  let length: number | null = null
+  for (const m of children(measure.parentNode as Element, 'measure')) {
+    for (const attrs of children(m, 'attributes')) {
+      const time = child(attrs, 'time')
+      if (!time) continue
+      const types = children(time, 'beat-type')
+      let total = 0
+      children(time, 'beats').forEach((b, i) => {
+        const beats = (b.textContent ?? '').split('+').reduce((sum, x) => sum + (Number(x) || 0), 0)
+        const beatType = Number((types[i]?.textContent ?? '').trim())
+        if (beatType > 0) total += beats / beatType
+      })
+      length = child(time, 'senza-misura') || total <= 0 ? null : total
+    }
+    if (m === measure) break
+  }
+  return length
+}
+
+type RestFigure = { type: string; dots: number; wholes: number }
+
+/**
+ * Silencios que llenan `length` redondas desde `from`, de los más largos a los más cortos y
+ * cada uno empezando en un múltiplo de su valor (contado desde `origin`: el compás o el tresillo)
+ * (en compases compuestos, también sin cruzar un pulso), como MuseScore: en 4/4, desde el 2.º tiempo,
+ * negra + blanca; en 6/8, desde la 2.ª corchea, negra. En compuestos usa también figuras con puntillo.
+ * `null` si no se puede escribir con figuras.
+ */
+function restFigures(
+  from: number,
+  length: number,
+  origin: number,
+  tuplet: [number, number] | null,
+  beat: number,
+): RestFigure[] | null {
+  const compound = !tuplet && (beat * 8 === 3 || beat * 16 === 3)
+  const candidates: RestFigure[] = []
+  for (const type of REST_TYPES) {
+    if (compound) candidates.push({ type, dots: 1, wholes: figureWholes(type, 1, null) })
+    candidates.push({ type, dots: 0, wholes: figureWholes(type, 0, tuplet) })
+  }
+  const out: RestFigure[] = []
+  let pos = from
+  let left = length
+  while (left > EPS) {
+    if (out.length >= 32) return null
+    const fitting = candidates.filter((c) => c.wholes <= left + EPS)
+    if (!fitting.length) return null
+    const aligned = fitting.find((c) => {
+      const k = (pos - origin) / c.wholes
+      if (Math.abs(k - Math.round(k)) < 1e-6) return true
+      // En compases compuestos, también si no cruza un pulso (corchea + negra en 6/8).
+      return compound && Math.floor((pos + EPS) / beat) === Math.floor((pos + c.wholes - EPS) / beat)
+    })
+    const pick = aligned ?? fitting[0]
+    out.push(pick)
+    pos += pick.wholes
+    left -= pick.wholes
+  }
+  return out
+}
+
+function figureName(type: string, dots: number): string {
+  return `${FIGURE_NAMES[type] ?? 'esa figura'}${dots ? ' con puntillo' : ''}`
+}
+
+/** "una blanca con puntillo": la figura más larga que entra en `room` redondas (para avisar). */
+function longestFitting(room: number, tuplet: [number, number] | null): string | null {
+  for (const type of REST_TYPES) {
+    for (const dots of [1, 0]) {
+      if (FIGURE_NAMES[type] && figureWholes(type, dots, tuplet) <= room + EPS) return figureName(type, dots)
+    }
+  }
+  return null
+}
+
+/** Lo que sigue a la nota en su voz dentro del compás: una nota (o acorde) con sus adornos. */
+type Slot = { head: NoteInfo; chord: NoteInfo[]; graces: NoteInfo[]; start: number; end: number }
+
+function makeRest(ref: Element, fig: RestFigure, units: number, timeModification: Element | null): Element {
+  const el = newElement(ref, 'note')
+  el.appendChild(newElement(el, 'rest'))
+  el.appendChild(newElement(el, 'duration', String(units)))
+  const voice = childText(ref, 'voice')
+  if (voice !== null) el.appendChild(newElement(el, 'voice', voice))
+  el.appendChild(newElement(el, 'type', fig.type))
+  for (let i = 0; i < fig.dots; i++) el.appendChild(newElement(el, 'dot'))
+  if (timeModification) el.appendChild(timeModification.cloneNode(true))
+  const staff = childText(ref, 'staff')
+  if (staff !== null) el.appendChild(newElement(el, 'staff', staff))
+  return el
+}
+
+const NO_RESTS = 'No pude completar el compás con silencios después de ese cambio.'
+
+/**
+ * Cambia la figura de la nota (y de todo su acorde) como MuseScore: el compás queda completo.
+ * Alargar se come el tiempo de las notas siguientes de la misma voz (las tapadas enteras se borran;
+ * la tapada en parte se cambia por silencios); acortar deja silencios justo después. No pasa de la
+ * barra de compás ni del final de un tresillo. Las otras voces no se mueven.
+ */
 function setDuration(infos: NoteInfo[], info: NoteInfo, type: string, dots: number): EditResult {
   const chord = chordOf(infos, info)
   const head = chord[0]
-  let divisions = head.divisions
-  let duration = 0
-  if (!head.grace) {
-    let value = durationFor(divisions, type, dots, head.tuplet)
-    if (value === null) {
-      // Con las `divisions` de la parte no entra esta figura: se agrandan (no cambia ninguna duración).
-      let factor = 2
-      while (factor <= 64 && durationFor(divisions * factor, type, dots, head.tuplet) === null) factor *= 2
-      if (factor > 64) return { ok: false, error: 'No pude cambiar la figura de esa nota.' }
-      scaleDivisions(partOf(head.el), factor)
-      divisions *= factor
-      value = durationFor(divisions, type, dots, head.tuplet)!
+  const setFigure = (duration: number | null) => {
+    for (const n of chord) {
+      const el = n.el
+      if (duration !== null) setChildText(el, 'duration', String(duration))
+      setChildText(el, 'type', type)
+      removeAll(el, 'dot')
+      for (let i = 0; i < dots; i++) insertInNote(el, newElement(el, 'dot'))
+      const rest = child(el, 'rest')
+      if (rest?.getAttribute('measure') === 'yes') rest.removeAttribute('measure')
     }
-    duration = value
   }
-  const old = head.grace ? 0 : (childNumber(head.el, 'duration') ?? 0)
-  for (const n of chord) {
-    const el = n.el
-    if (!head.grace) setChildText(el, 'duration', String(duration))
-    setChildText(el, 'type', type)
-    removeAll(el, 'dot')
-    for (let i = 0; i < dots; i++) insertInNote(el, newElement(el, 'dot'))
-    const rest = child(el, 'rest')
-    if (rest?.getAttribute('measure') === 'yes') rest.removeAttribute('measure')
+  if (head.grace) {
+    // Los adornos no ocupan tiempo: solo cambia el dibujo.
+    setFigure(null)
+    return { ok: true, selected: info.index }
   }
-  if (!head.grace) compensateBackup(chord[chord.length - 1].el, duration - old)
-  // Las barras se arman con los tiempos ya cambiados (los índices de las notas no cambian).
-  const fresh = indexNotes(head.el.ownerDocument!)
-  const group = beamScope(fresh, fresh[head.index], type)
-  if (group.length) rebeam(group)
+  if (TYPE_WHOLES[type] === undefined) return { ok: false, error: 'No pude cambiar la figura de esa nota.' }
+
+  const measure = head.el.parentNode as Element
+  const tuplet = head.tuplet
+  const start = head.onset
+  const oldEnd = start + wholesOf(head)
+  const newEnd = start + figureWholes(type, dots, tuplet)
+
+  // Lo que sigue en la misma voz, hasta un <backup>/<forward> o una nota de otra voz.
+  const byEl = new Map(infos.map((o) => [o.el, o]))
+  const slots: Slot[] = []
+  let graces: NoteInfo[] = []
+  let stopper: Element | null = null
+  let pos = oldEnd
+  for (let n = chord[chord.length - 1].el.nextSibling; n; n = n.nextSibling) {
+    if (n.nodeType !== ELEMENT_NODE) continue
+    const el = n as Element
+    if (el.nodeName === 'backup' || el.nodeName === 'forward') {
+      stopper = el
+      break
+    }
+    const o = el.nodeName === 'note' ? byEl.get(el) : undefined
+    if (!o) continue
+    if (!o.chord && o.voice !== head.voice) {
+      stopper = el
+      break
+    }
+    if (o.grace) graces.push(o)
+    else if (o.chord) slots[slots.length - 1]?.chord.push(o)
+    else {
+      const end = pos + wholesOf(o)
+      slots.push({ head: o, chord: [o], graces, start: pos, end })
+      graces = []
+      pos = end
+    }
+  }
+  const voiceEnd = pos
+  const nominal = nominalLength(measure)
+
+  // Hasta dónde puede llegar la nota: la barra de compás (o el final de la voz, si la lectura dejó
+  // el compás largo), o el final del tresillo si está en uno.
+  let groupStart = start
+  let limit: number
+  if (tuplet) {
+    if (tupletMarks(head.el, 'start').length === 0) {
+      for (let i = head.index - 1; i >= 0; i--) {
+        const o = infos[i]
+        if (!sameMeasure(o, head)) break
+        if (o.chord || o.grace) continue
+        if (o.voice !== head.voice || !sameTuplet(o, tuplet) || tupletMarks(o.el, 'stop').length) break
+        groupStart = o.onset
+        if (tupletMarks(o.el, 'start').length) break
+      }
+    }
+    limit = oldEnd
+    if (tupletMarks(head.el, 'stop').length === 0) {
+      for (const s of slots) {
+        if (!sameTuplet(s.head, tuplet) || tupletMarks(s.head.el, 'start').length) break
+        limit = s.end
+        if (tupletMarks(s.head.el, 'stop').length) break
+      }
+    }
+  } else {
+    const extent = Math.max(
+      voiceEnd,
+      ...infos.filter((o) => sameMeasure(o, head) && !o.grace).map((o) => o.onset + wholesOf(o)),
+    )
+    limit = Math.max(nominal ?? extent, voiceEnd)
+    if (stopper?.nodeName === 'forward') {
+      // Un <forward> es tiempo libre de la voz: se puede ocupar, pero no pasarse.
+      limit = Math.min(limit, voiceEnd + (childNumber(stopper, 'duration') ?? 0) / (head.divisions * 4))
+    }
+  }
+  if (newEnd > limit + EPS) {
+    const fits = longestFitting(limit - start, tuplet)
+    const name = figureName(type, dots)
+    const where = !tuplet
+      ? 'en lo que queda del compás'
+      : tuplet[0] === 3 && tuplet[1] === 2
+        ? 'dentro del tresillo'
+        : 'dentro del grupo'
+    return {
+      ok: false,
+      error: `${name.charAt(0).toUpperCase()}${name.slice(1)} no entra ${where}${fits ? `: como mucho, ${fits}` : ''}.`,
+    }
+  }
+
+  // Qué pasa con lo que sigue.
+  let eaten: Slot[] = []
+  let partial: Slot | null = null
+  let rests: RestFigure[] = []
+  let restTuplet = tuplet
+  let delta = 0 // cuánto se corre el final de la voz (en redondas)
+  if (newEnd > oldEnd + EPS) {
+    eaten = slots.filter((s) => s.start < newEnd - EPS)
+    const last = eaten[eaten.length - 1]
+    if (last && last.end > newEnd + EPS) partial = last
+    if (!tuplet) {
+      // Una nota común no puede cortar un tresillo por la mitad.
+      let groupFrom: number | null = null
+      slots.forEach((s, i) => {
+        if (!s.head.tuplet) {
+          groupFrom = null
+          return
+        }
+        groupFrom ??= s.start
+        const next = slots[i + 1]
+        const ends =
+          tupletMarks(s.head.el, 'stop').length > 0 ||
+          !next ||
+          !sameTuplet(next.head, s.head.tuplet) ||
+          tupletMarks(next.head.el, 'start').length > 0
+        if (!ends) return
+        if (groupFrom < newEnd - EPS && s.end > newEnd + EPS) partial = s // marca: corta el tresillo
+        groupFrom = null
+      })
+      if (partial?.head.tuplet) {
+        return {
+          ok: false,
+          error: 'Esa figura cortaría un tresillo por la mitad. Probá con otra o cambiá primero el tresillo.',
+        }
+      }
+    }
+    if (partial) {
+      restTuplet = partial.head.tuplet
+      const figs = restFigures(newEnd, partial.end - newEnd, restTuplet ? groupStart : 0, restTuplet, head.beat)
+      if (!figs) return { ok: false, error: NO_RESTS }
+      rests = figs
+    }
+    delta = Math.max(0, newEnd - voiceEnd)
+  } else if (newEnd < oldEnd - EPS) {
+    // Acortar: el hueco queda como silencio. Si la lectura dejó el compás largo, se achica lo que sobra.
+    const gap = oldEnd - newEnd
+    const trim = tuplet || nominal === null ? 0 : Math.min(gap, Math.max(0, voiceEnd - nominal))
+    const figs = restFigures(newEnd, gap - trim, tuplet ? groupStart : 0, tuplet, head.beat)
+    if (!figs) return { ok: false, error: NO_RESTS }
+    rests = figs
+    delta = -trim
+  }
+
+  // Todas las duraciones tienen que dar enteras: si no, se agrandan las `divisions` de la parte.
+  const integral = (w: number, divisions: number) => {
+    const v = w * divisions * 4
+    return Math.abs(v - Math.round(v)) < 1e-6
+  }
+  let factor = 1
+  while (
+    factor <= 64 &&
+    (durationFor(head.divisions * factor, type, dots, tuplet) === null ||
+      !rests.every((r) => integral(r.wholes, head.divisions * factor)))
+  ) {
+    factor *= 2
+  }
+  if (factor > 64) return { ok: false, error: 'No pude cambiar la figura de esa nota.' }
+  if (factor > 1) scaleDivisions(partOf(head.el), factor)
+  const divisions = head.divisions * factor
+  const units = (w: number) => Math.round(w * divisions * 4)
+
+  // Barras de corcheas de la nota y de lo que se come, para rearmarlas después.
+  const groups: Element[][] = []
+  for (const o of [head, ...eaten.map((s) => s.head)]) {
+    const g = beamGroup(infos, o)
+    if (g.length && !groups.some((x) => x[0] === g[0])) groups.push(g)
+  }
+  const headHadBeam = groups.length > 0 && groups[0].includes(head.el)
+  const replaced = new Map<Element, Element[]>()
+  const removed = new Set<Element>()
+
+  setFigure(durationFor(divisions, type, dots, tuplet))
+  const timeModification = (ref: Element) => (restTuplet ? child(ref, 'time-modification') : null)
+  const newRests: Element[] = []
+  if (eaten.length) {
+    const stops: Element[] = []
+    for (const s of eaten) {
+      for (const n of [...s.graces, ...s.chord]) breakTies(infos, n)
+      if (tupletMarks(s.head.el, 'stop').length) stops.push(s.head.el)
+    }
+    if (partial) {
+      const ref = partial.head.el
+      for (const fig of rests) {
+        const el = makeRest(ref, fig, units(fig.wholes), timeModification(ref))
+        measure.insertBefore(el, ref)
+        newRests.push(el)
+      }
+      replaced.set(ref, newRests)
+    }
+    for (const s of eaten) {
+      for (const n of [...s.graces, ...s.chord]) {
+        measure.removeChild(n.el)
+        removed.add(n.el)
+      }
+    }
+    if (tuplet && stops.length) moveTupletStops(stops, newRests[newRests.length - 1] ?? head.el)
+  } else if (rests.length) {
+    for (const n of chord) breakTies(infos, n, true)
+    let after = chord[chord.length - 1].el
+    for (const fig of rests) {
+      const el = makeRest(head.el, fig, units(fig.wholes), timeModification(head.el))
+      measure.insertBefore(el, after.nextSibling)
+      newRests.push(el)
+      after = el
+    }
+    replaced.set(head.el, [head.el, ...newRests])
+    if (tuplet) moveTupletStops([head.el], newRests[newRests.length - 1])
+  }
+  compensateMove(measure, stopper, units(delta))
+
+  // Barras: se rearman los grupos que tocaron; si la nota no tenía, se une con sus vecinas del pulso.
+  for (const g of groups) rebeam(g.flatMap((el) => replaced.get(el) ?? (removed.has(el) ? [] : [el])))
+  if (!headHadBeam) {
+    const fresh = indexNotes(head.el.ownerDocument!)
+    const scope = beamScope(fresh, fresh[head.index], type)
+    if (scope.length) rebeam(scope)
+  }
   return { ok: true, selected: info.index }
 }
 

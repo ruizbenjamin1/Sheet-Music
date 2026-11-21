@@ -18,6 +18,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E2-10 — Duraciones como MuseScore  (2026-11-21)
+- Alargar se come las notas siguientes de esa voz (la tapada en parte pasa a silencio); acortar deja silencios. Las otras voces no se mueven. Si la figura no entra antes de la barra o del tresillo, se rechaza con un aviso que dice lo máximo que entra.
+- npm test 35/35; 3300 ediciones al azar sin romper compases.
+
 ### E2-05 y E2-06 (pantalla) — Guardado y compases dudosos  (2026-11-21)
 - Guardado automático en IndexedDB (lecturas apenas se dibujan; ejemplo y MusicXML recién con la primera corrección). "Tus partituras" en el inicio, abrir, borrar; descargar o compartir el MusicXML desde el menú "⋯".
 - Compases dudosos con fondo amarillo, aviso con ‹ Revisar ›, "Revisado" o corregir una nota los saca; se guarda.
