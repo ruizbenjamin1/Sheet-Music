@@ -6,7 +6,7 @@ Cada etapa se cierra con **pruebas** y **auditoría**. Las dos las hace el subag
 
 ```powershell
 cd backend;  .\.venv\Scripts\python -m pytest -q
-cd frontend; npm run lint; npm run build
+cd frontend; npm test; npm run lint; npm run build; npm audit
 ```
 
 Todas tienen que pasar. Una prueba que falla no se borra ni se saltea: se arregla el código o se crea una tarea de corrección.
