@@ -10,11 +10,13 @@ import {
   type ChangeEvent,
   type ReactNode,
 } from 'react'
+import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
 import {
+  cleanDoubtful,
   deleteScore,
   getScore,
   listScores,
@@ -25,7 +27,18 @@ import {
   type ScoreSummary,
 } from './lib/library'
 import { disposePiano } from './lib/piano'
-import { applyEdit, chordOf, indexNotes, isPartwise, parseMusicXml, type EditOp, type NoteInfo } from './lib/scoreEdit'
+import {
+  applyEdit,
+  checkMusicXml,
+  chordOf,
+  hasParserError,
+  indexNotes,
+  isPartwise,
+  parseMusicXml,
+  type EditOp,
+  type MusicXmlCheck,
+  type NoteInfo,
+} from './lib/scoreEdit'
 import { useEditAudio } from './lib/useEditAudio'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
@@ -90,7 +103,32 @@ type OpenOptions = {
   persist: boolean
   /** Si viene de "Tus partituras". */
   saved?: SavedScore
+  /** De dónde viene (para el mensaje si el MusicXML está roto). */
+  source: ScoreSource
 }
+
+type ScoreSource = 'file' | 'server' | 'saved' | 'sample'
+type BrokenReason = Extract<MusicXmlCheck, { ok: false }>['reason']
+
+/** Qué decir si el MusicXML que se quiere abrir está cortado, dañado o vacío (E2-11). */
+function brokenMessage(source: ScoreSource, reason: BrokenReason): string {
+  switch (source) {
+    case 'file':
+      if (reason === 'not-score')
+        return 'Ese archivo no parece un MusicXML. Elegí un archivo .musicxml o .xml exportado de un editor de partituras.'
+      if (reason === 'empty') return 'Ese MusicXML no tiene compases. Exportalo de nuevo con la partitura completa.'
+      return 'Ese MusicXML está cortado o dañado y no se puede abrir. Exportalo de nuevo desde el editor de partituras y probá otra vez.'
+    case 'server':
+      return 'La lectura devolvió una partitura dañada y no la pude abrir. Probá leerla de nuevo; si sigue pasando, probá con una foto o un PDF más nítido.'
+    case 'saved':
+      return 'Esa partitura guardada está dañada y no se puede abrir. Si tenés el PDF, la foto o el MusicXML, volvé a abrirlo.'
+    case 'sample':
+      return 'No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.'
+  }
+}
+
+const CLEANED_WARNING =
+  'Esta partitura tenía restos de un error de lectura del MusicXML y los saqué. Revisá que esté completa (puede faltar el final).'
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
@@ -169,7 +207,7 @@ export default function App() {
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
-  const editable = editDoc ? isPartwise(editDoc) : false
+  const editable = editDoc ? isPartwise(editDoc) && !hasParserError(editDoc) : false
   const notes: NoteInfo[] = useMemo(() => (editDoc ? indexNotes(editDoc) : []), [editDoc])
   const selectedNote = selected !== null ? (notes[selected] ?? null) : null
   const doubtfulList = screen.name === 'score' ? screen.doubtful : null
@@ -234,8 +272,22 @@ export default function App() {
     }
   }
 
-  /** Muestra una partitura (nueva o guardada), sin historial de deshacer. */
-  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved }: OpenOptions) {
+  /**
+   * Muestra una partitura (nueva o guardada), sin historial de deshacer. Si el MusicXML está
+   * cortado o dañado no la abre: muestra el error en el inicio y devuelve `false`.
+   */
+  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved, source }: OpenOptions): boolean {
+    const current = checkMusicXml(saved?.musicxml ?? musicxml)
+    if (!current.ok) {
+      setError(brokenMessage(source, current.reason))
+      setScreen({ name: 'home' })
+      return false
+    }
+    // La original (sin correcciones): si está rota (guardadas de antes de E2-11), queda la actual.
+    const original = saved ? checkMusicXml(saved.originalXml) : current
+    const originalXml = original.ok ? original.xml : current.xml
+    const baseWarnings = saved?.warnings ?? warnings
+    const cleaned = current.cleaned || (original.ok && original.cleaned) || !original.ok
     setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
     setStartAt(null)
@@ -251,15 +303,17 @@ export default function App() {
     setScreen({
       name: 'score',
       id: saved?.id ?? newScoreId(),
-      musicxml: saved?.musicxml ?? musicxml,
-      original: saved?.originalXml ?? musicxml,
+      musicxml: current.xml,
+      original: originalXml,
       filename: saved?.filename ?? filename,
       title: saved?.title || stripExtension(filename) || 'Partitura sin título',
-      warnings: saved?.warnings ?? warnings,
-      doubtful: saved?.doubtful ?? doubtful,
+      warnings: cleaned && !baseWarnings.includes(CLEANED_WARNING) ? [...baseWarnings, CLEANED_WARNING] : baseWarnings,
+      // Solo los compases que existen (así el conteo y "siguiente" dan bien).
+      doubtful: cleanDoubtful(saved?.doubtful ?? doubtful, current.measures),
       createdAt: saved?.createdAt ?? Date.now(),
       persist,
     })
+    return true
   }
 
   // ---------- Guardado ----------
@@ -362,7 +416,7 @@ export default function App() {
         setLibraryVersion((v) => v + 1)
         return
       }
-      openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved })
+      openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved, source: 'saved' })
     } catch {
       setError('No pude abrir esa partitura guardada. Probá de nuevo; si sigue fallando, recargá la página.')
     }
@@ -419,6 +473,7 @@ export default function App() {
         warnings: result.warnings,
         doubtful: result.doubtful,
         persist: true,
+        source: 'server',
       })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
@@ -453,7 +508,7 @@ export default function App() {
       setError('Ese archivo no parece un MusicXML. Elegí un archivo .musicxml o .xml exportado de un editor de partituras.')
       return
     }
-    openScore({ musicxml: text, filename: file.name, persist: false })
+    openScore({ musicxml: text, filename: file.name, persist: false, source: 'file' })
   }
 
   async function handleSample() {
@@ -463,7 +518,7 @@ export default function App() {
       if (!res.ok) throw new Error()
       const text = await res.text()
       if (!isMusicXml(text)) throw new Error()
-      openScore({ musicxml: text, filename: 'Oda a la alegría', persist: false })
+      openScore({ musicxml: text, filename: 'Oda a la alegría', persist: false, source: 'sample' })
     } catch {
       setError('No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.')
     }
@@ -868,7 +923,13 @@ export default function App() {
               doubtful.length > 0 && (
                 <div className="doubt-strip">
                   <span className="doubt-dot" aria-hidden="true" />
-                  <p className="doubt-text" aria-live="polite">
+                  <DoubtText
+                    text={
+                      currentDoubt
+                        ? `${currentDoubt.measure}|${currentDoubt.reason}`
+                        : doubtCountText(doubtful.length)
+                    }
+                  >
                     {currentDoubt ? (
                       <>
                         <strong>Compás {currentDoubt.measure}:</strong>{' '}
@@ -877,7 +938,7 @@ export default function App() {
                     ) : (
                       doubtCountText(doubtful.length)
                     )}
-                  </p>
+                  </DoubtText>
                   <button
                     type="button"
                     className="icon-btn"

@@ -13,10 +13,19 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
 | 1 | 2026-11-20 | OK: pytest 140/140, lint, build, humo, manual a 360/390/1280 px claro y oscuro; lectura real con IA 16/16 compases | Aprobada: 0 bloqueantes; 1 de seguridad a corregir (lectura de archivos de la IA) | E1-14 a E1-16, E1-26, E1-27 | Sin PR: fusión local en `main` |
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E2-11 a E2-13 — Correcciones de la auditoría de la Etapa 2  (2026-11-21)
+- MusicXML cortado o inválido: no se abre y nunca se guarda con `parsererror`. Motivo de compás dudoso legible completo; botones de 44 px. Acorde sin `<voice>`, `<divisions>` inválido, dudosos fuera de rango y reconexión de IndexedDB.
+- pytest 154/154, npm test 45/45, lint y build OK.
+
+### E2-08 y E2-09 — Pruebas y auditoría de la Etapa 2  (2026-11-21)
+- Pruebas: todo OK (flujo completo del editor, sonido con espía, guardado, dudosos simulados, 4×120 ediciones al azar, sin XSS).
+- Auditoría: aprobada; 3 a corregir (→ E2-11, E2-12) y sugerencias (→ E2-13). `docs/pruebas.md` suma `npm test` y `npm audit`.
 
 ### E2-04 — Sonido al corregir y reproducir desde un compás  (2026-11-21)
 - En Corregir: la nota o acorde tocado suena 0,6 s; al cambiar altura suena la nueva; botón "Tocar desde el compás N" e interruptor de sonido (recordado). Fuera de Corregir: tocar un compás hace que el reproductor empiece ahí.

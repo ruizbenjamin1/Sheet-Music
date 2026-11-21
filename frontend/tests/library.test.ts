@@ -128,3 +128,70 @@ test('compases dudosos: limpia lo que manda el servidor', () => {
     ],
   )
 })
+
+test('compases dudosos: saca los que no existen en la partitura', () => {
+  const list = [
+    { measure: 2, reason: 'a' },
+    { measure: 4, reason: 'el último' },
+    { measure: 5, reason: 'no existe' },
+    { measure: 40, reason: 'tampoco' },
+  ]
+  assert.deepEqual(
+    cleanDoubtful(list, 4).map((d) => d.measure),
+    [2, 4],
+  )
+  assert.deepEqual(cleanDoubtful(list, 0), [])
+})
+
+// Para simular que el navegador cierra la conexión (Safari la pierde), se agarra la que abre la app.
+function captureConnections(): { last: () => IDBDatabase | null; count: () => number; restore: () => void } {
+  const factory = indexedDB as IDBFactory & { open: IDBFactory['open'] }
+  const realOpen = factory.open
+  let last: IDBDatabase | null = null
+  let count = 0
+  factory.open = function (this: IDBFactory, ...args: Parameters<IDBFactory['open']>) {
+    const req = realOpen.apply(this, args)
+    req.addEventListener('success', () => {
+      last = req.result
+      count++
+    })
+    return req
+  }
+  return { last: () => last, count: () => count, restore: () => (factory.open = realOpen) }
+}
+
+test('si la conexión se cerró sola, la reabre y guarda igual (un reintento)', async () => {
+  const conn = captureConnections()
+  try {
+    await saveScore(score('a', 10))
+    const first = conn.last()
+    assert.ok(first)
+    // Cerrada sin avisar: `transaction` tira InvalidStateError.
+    first.close()
+    await saveScore(score('a', 20, { title: 'Corregida' }))
+    assert.equal(conn.count(), 2)
+    assert.equal((await getScore('a'))?.title, 'Corregida')
+  } finally {
+    conn.restore()
+  }
+})
+
+test('con el evento close (o versionchange), la próxima operación abre una conexión nueva', async () => {
+  const conn = captureConnections()
+  try {
+    await saveScore(score('a', 10))
+    const first = conn.last()!
+    first.close()
+    first.onclose?.(new Event('close'))
+    assert.equal((await getScore('a'))?.updatedAt, 10)
+    assert.equal(conn.count(), 2)
+    const second = conn.last()!
+    assert.notEqual(second, first)
+    second.onversionchange?.(new Event('versionchange') as IDBVersionChangeEvent)
+    await saveScore(score('b', 30))
+    assert.equal(conn.count(), 3)
+    assert.deepEqual((await listScores()).map((s) => s.id), ['b', 'a'])
+  } finally {
+    conn.restore()
+  }
+})

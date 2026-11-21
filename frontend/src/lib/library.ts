@@ -41,6 +41,8 @@ const DB_VERSION = 1
 const STORE = 'scores'
 
 let dbPromise: Promise<IDBDatabase> | null = null
+/** Conexiones que se cerraron solas (Safari las pierde, por ejemplo al volver de segundo plano). */
+const closedDbs = new WeakSet<IDBDatabase>()
 
 function openDb(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise
@@ -57,11 +59,18 @@ function openDb(): Promise<IDBDatabase> {
     }
     req.onsuccess = () => {
       const db = req.result
+      // Al perder la conexión, la próxima operación abre una nueva.
+      const forget = () => {
+        closedDbs.add(db)
+        if (dbPromise === promise) dbPromise = null
+      }
       // Si otra pestaña necesita una versión nueva de la base, cerrar esta conexión.
       db.onversionchange = () => {
         db.close()
-        dbPromise = null
+        forget()
       }
+      // El navegador la cerró solo (Safari, poco espacio, base borrada desde los ajustes…).
+      db.onclose = forget
       resolve(db)
     }
     req.onerror = () => reject(req.error)
@@ -75,9 +84,26 @@ function openDb(): Promise<IDBDatabase> {
   return promise
 }
 
+/**
+ * Corre una operación en el almacén. Si la conexión se había cerrado sola, la reabre y
+ * prueba una vez más (las operaciones son guardar, leer o borrar: repetirlas no hace daño).
+ */
 async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   const db = await openDb()
+  try {
+    return await runInStore(db, mode, run)
+  } catch (err) {
+    const lost = closedDbs.has(db) || (err as { name?: unknown } | null)?.name === 'InvalidStateError'
+    if (!lost) throw err
+    closedDbs.add(db)
+    if (dbPromise && (await dbPromise.catch(() => null)) === db) dbPromise = null
+    return runInStore(await openDb(), mode, run)
+  }
+}
+
+function runInStore<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
   return new Promise<T>((resolve, reject) => {
+    // Con la conexión cerrada, `transaction` tira InvalidStateError (lo agarra `withStore`).
     const tx = db.transaction(STORE, mode)
     const req = run(tx.objectStore(STORE))
     let result: T
@@ -146,14 +172,17 @@ export function musicXmlFilename(title: string): string {
   return `${clean || 'partitura'}.musicxml`
 }
 
-/** Deja solo los compases dudosos válidos (número entero ≥ 1, sin repetir, en orden). */
-export function cleanDoubtful(list: unknown): Doubtful[] {
+/**
+ * Deja solo los compases dudosos válidos (número entero ≥ 1, sin repetir, en orden).
+ * Con `measures` (la cantidad de compases de la partitura), saca también los que no existen.
+ */
+export function cleanDoubtful(list: unknown, measures = Infinity): Doubtful[] {
   if (!Array.isArray(list)) return []
   const byMeasure = new Map<number, string>()
   for (const item of list) {
     const measure = (item as { measure?: unknown })?.measure
     const reason = (item as { reason?: unknown })?.reason
-    if (typeof measure !== 'number' || !Number.isInteger(measure) || measure < 1) continue
+    if (typeof measure !== 'number' || !Number.isInteger(measure) || measure < 1 || measure > measures) continue
     if (byMeasure.has(measure)) continue
     byMeasure.set(measure, typeof reason === 'string' ? reason : '')
   }

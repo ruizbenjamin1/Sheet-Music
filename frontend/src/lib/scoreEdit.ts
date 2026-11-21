@@ -62,8 +62,10 @@ export type NoteInfo = {
   dots: number
   /** Grupo irregular (tresillo…): `[actual, normal]`, o `null`. */
   tuplet: [number, number] | null
-  /** `<divisions>` vigente (unidades por negra). */
+  /** `<divisions>` vigente (unidades por negra). Si el archivo trae uno inválido (0, negativo o vacío), 1. */
   divisions: number
+  /** `false` si el `<divisions>` vigente es inválido: no se puede cambiar la duración de la nota. */
+  divisionsOk: boolean
   /** Armadura vigente (`<fifths>`). */
   fifths: number
   /** Largo del pulso según el compás, en redondas (negra = 1/4; en 6/8, negra con puntillo = 3/8). */
@@ -214,6 +216,7 @@ export function indexNotes(doc: Document): NoteInfo[] {
   for (const part of children(root, 'part')) {
     const partId = part.getAttribute('id') ?? ''
     let divisions = 1
+    let divisionsOk = true
     let fifths = 0
     let beat = 1 / 4
     const clefs = new Map<number, Clef>()
@@ -223,7 +226,12 @@ export function indexNotes(doc: Document): NoteInfo[] {
       for (const el of childElements(measure)) {
         const name = el.nodeName
         if (name === 'attributes') {
-          divisions = childNumber(el, 'divisions') ?? divisions
+          if (child(el, 'divisions')) {
+            const d = childNumber(el, 'divisions')
+            // `<divisions>0` (o negativo, o vacío) daría duraciones infinitas: se sigue con 1 y se marca.
+            divisionsOk = d !== null && d > 0
+            if (divisionsOk) divisions = d!
+          }
           const key = child(el, 'key')
           if (key) fifths = childNumber(key, 'fifths') ?? fifths
           const time = child(el, 'time')
@@ -255,13 +263,16 @@ export function indexNotes(doc: Document): NoteInfo[] {
           const normal = tm ? childNumber(tm, 'normal-notes') : null
           const staff = childNumber(el, 'staff') ?? 1
           const voiceNumber = Number.parseInt(childText(el, 'voice') ?? '', 10)
+          // Una nota de acorde sin `<voice>` es de la voz de la primera nota del acorde.
+          const prev = out[out.length - 1]
+          const inherited = chord && !Number.isFinite(voiceNumber) && prev && prev.partId === partId && prev.measure === measureIndex
           out.push({
             index: out.length,
             el,
             partId,
             measure: measureIndex,
             staff,
-            voice: Number.isFinite(voiceNumber) ? String(voiceNumber) : '1',
+            voice: Number.isFinite(voiceNumber) ? String(voiceNumber) : inherited ? prev.voice : '1',
             onset: onset / (divisions * 4),
             grace,
             chord,
@@ -274,6 +285,7 @@ export function indexNotes(doc: Document): NoteInfo[] {
             dots: children(el, 'dot').length,
             tuplet: actual && normal ? [actual, normal] : null,
             divisions,
+            divisionsOk,
             fifths,
             beat,
             clef: clefs.get(staff) ?? { sign: staff === 2 ? 'F' : 'G', line: staff === 2 ? 4 : 2, octaveChange: 0 },
@@ -1076,6 +1088,14 @@ export function editDocument(doc: Document, index: number, op: EditOp): EditResu
   const info = infos[index]
   if (!info) return { ok: false, error: 'No encontré esa nota. Tocala de nuevo en la partitura.' }
   const pitched = info.midi !== null && info.step !== null && info.octave !== null
+  const changesDuration =
+    op.kind === 'duration' || op.kind === 'dot' || op.kind === 'rest' || (op.kind === 'delete' && chordOf(infos, info).length === 1)
+  if (changesDuration && !info.divisionsOk)
+    return {
+      ok: false,
+      error:
+        'Este compás tiene las duraciones mal escritas en el MusicXML (<divisions> en 0 o vacío), así que no puedo cambiar figuras ni silencios. Podés cambiar la altura de las notas, o arreglar el archivo en un editor de partituras.',
+    }
 
   switch (op.kind) {
     case 'step': {
@@ -1167,15 +1187,74 @@ export function parseMusicXml(text: string): Document {
   return new DOMParser().parseFromString(text, 'application/xml')
 }
 
+/**
+ * El navegador no tira error con un XML mal formado (cortado, por ejemplo): devuelve lo que pudo
+ * leer y le agrega un elemento `<parsererror>` (Chrome adentro de la raíz, Firefox como raíz).
+ */
+export function hasParserError(doc: Document): boolean {
+  return doc.getElementsByTagName('parsererror').length > 0 || doc.getElementsByTagNameNS('*', 'parsererror').length > 0
+}
+
+/** Restos de `<parsererror>` que quedaron dentro de un MusicXML guardado (antes de E2-11). */
+const PARSER_ERROR_RE = /<(?:[\w.-]+:)?parsererror\b[\s\S]*?<\/(?:[\w.-]+:)?parsererror\s*>|<(?:[\w.-]+:)?parsererror\b[^>]*\/>/g
+
+export type MusicXmlCheck =
+  /**
+   * `cleaned`: tenía restos de `<parsererror>` y se sacaron (`xml` es el texto limpio).
+   * `measures`: cantidad de compases (la de la parte más larga).
+   */
+  | { ok: true; xml: string; cleaned: boolean; measures: number }
+  /** `malformed`: XML mal formado o cortado; `not-score`: no es un MusicXML; `empty`: no tiene compases. */
+  | { ok: false; reason: 'malformed' | 'not-score' | 'empty' }
+
+/**
+ * Revisa un MusicXML antes de abrirlo: que el XML esté entero, que sea `score-partwise` o
+ * `score-timewise` y que tenga al menos un compás. Si tiene restos de `<parsererror>`
+ * (partituras guardadas con el error de antes de E2-11), los saca.
+ */
+export function checkMusicXml(text: string): MusicXmlCheck {
+  const stripped = text.replace(PARSER_ERROR_RE, '')
+  let doc: Document
+  try {
+    doc = parseMusicXml(stripped)
+  } catch {
+    return { ok: false, reason: 'malformed' }
+  }
+  if (!doc?.documentElement || hasParserError(doc)) return { ok: false, reason: 'malformed' }
+  const root = doc.documentElement
+  let measures: number
+  if (root.nodeName === 'score-partwise') {
+    measures = Math.max(0, ...children(root, 'part').map((p) => children(p, 'measure').length))
+  } else if (root.nodeName === 'score-timewise') {
+    measures = children(root, 'measure').filter((m) => children(m, 'part').length > 0).length
+  } else {
+    return { ok: false, reason: 'not-score' }
+  }
+  if (measures === 0) return { ok: false, reason: 'empty' }
+  return { ok: true, xml: stripped, cleaned: stripped !== text, measures }
+}
+
+/** Pasa el documento a texto. Nunca uno con `<parsererror>` (el MusicXML quedaría roto). */
 export function serializeMusicXml(doc: Document): string {
+  if (hasParserError(doc)) throw new Error('El MusicXML tiene un error de lectura (parsererror): no se guarda.')
   const body = new XMLSerializer().serializeToString(doc)
   return body.startsWith('<?xml') ? body : `<?xml version="1.0" encoding="UTF-8"?>\n${body}`
 }
 
 /** Aplica una edición al texto MusicXML. */
 export function applyEdit(text: string, index: number, op: EditOp): { ok: true; xml: string; selected: number } | { ok: false; error: string } {
-  const doc = parseMusicXml(text)
+  let doc: Document
+  try {
+    doc = parseMusicXml(text)
+  } catch {
+    doc = null as unknown as Document
+  }
+  if (!doc?.documentElement || hasParserError(doc)) return { ok: false, error: BROKEN_XML }
   const result = editDocument(doc, index, op)
   if (!result.ok) return result
+  if (hasParserError(doc)) return { ok: false, error: BROKEN_XML }
   return { ok: true, xml: serializeMusicXml(doc), selected: result.selected }
 }
+
+const BROKEN_XML =
+  'Esta partitura tiene un error en el MusicXML (está cortada o dañada), así que no la puedo corregir sin romperla. Volvé a leerla o abrí el archivo original.'

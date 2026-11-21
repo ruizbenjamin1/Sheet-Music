@@ -767,7 +767,7 @@ summary:focus-visible {
 .topbar-edit {
   flex: none;
   gap: 6px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 12px 6px 10px;
   border-radius: 999px;
   font-size: 0.9rem;
@@ -1131,7 +1131,7 @@ summary:focus-visible {
 }
 
 .doubt-review {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 16px;
 }
 
@@ -1155,20 +1155,79 @@ summary:focus-visible {
 }
 
 .doubt-text {
-  display: -webkit-box;
+  position: relative;
+  display: flex;
   flex: 1;
+  flex-direction: column;
+  align-items: flex-end;
   min-width: 0;
-  overflow: hidden;
   font-size: 0.88rem;
   line-height: 1.3;
+}
+
+.doubt-text.can-toggle {
+  cursor: pointer;
+}
+
+/* Hasta 2 líneas; el resto se ve tocando "más" (E2-12). */
+.doubt-text-body {
+  display: -webkit-box;
+  align-self: stretch;
+  min-width: 0;
+  overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
 }
 
+/* "más" tapa el final de la segunda línea (así no le quita ancho al texto y no cambia el corte). */
+.doubt-more {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  /* El toque lo recibe todo el texto (ver DoubtText). */
+  padding: 0 2px 0 22px;
+  border: 0;
+  background: linear-gradient(to right, transparent, var(--warn-bg) 18px);
+  line-height: 1.3;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+/* Abierto: el motivo pasa a ocupar todo el ancho (los botones quedan abajo), con scroll si es muy largo. */
+.doubt-strip:has(.doubt-text.is-expanded) {
+  flex-wrap: wrap;
+  padding-top: 8px;
+}
+
+.doubt-text.is-expanded {
+  flex: 1 1 calc(100% - 24px);
+}
+
+.doubt-text.is-expanded .doubt-more {
+  position: static;
+  padding-left: 2px;
+  background: transparent;
+}
+
+.doubt-text.is-expanded .doubt-text-body {
+  display: block;
+  max-height: 9.1em; /* 7 líneas */
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.doubt-strip:has(.doubt-text.is-expanded) .icon-btn:first-of-type {
+  margin-left: auto;
+}
+
 .doubt-done {
   flex: none;
-  min-height: 40px;
+  min-height: 44px;
   margin-left: 2px;
   padding: 6px 12px;
   font-size: 0.9rem;

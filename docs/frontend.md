@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit y lib/library (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit y lib/library, y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -18,7 +18,8 @@ npm test         # pruebas de lib/scoreEdit y lib/library (node --test, sin nave
 - `src/App.tsx`: la app. Tres pantallas en un estado `screen`: `home` (subir), `reading` (progreso) y `score` (encabezado + partitura + barra del reproductor). Si el backend no responde muestra un aviso, pero igual se puede abrir un MusicXML o el ejemplo. Diseño de cada pantalla: ver "Pantallas (celular primero)".
 - `src/components/ScoreView.tsx`: dibuja un MusicXML con OSMD y expone la instancia (ver abajo). Se carga con `React.lazy` para no bajar OSMD hasta que hace falta. En modo corrección, tocar una nota la elige y la marca.
 - `src/components/EditBar.tsx`: barra de corrección (ver "Corrección").
-- `src/lib/scoreEdit.ts`: ediciones sobre el MusicXML (DOM del XML, sin OSMD). Pruebas en `tests/scoreEdit.test.ts` (con `@xmldom/xmldom` como DOM en Node).
+- `src/components/DoubtText.tsx`: motivo del compás dudoso en la barra de corrección (2 líneas, "más" para verlo entero; ver "Compases dudosos").
+- `src/lib/scoreEdit.ts`: ediciones sobre el MusicXML (DOM del XML, sin OSMD) y `checkMusicXml` (ver "MusicXML roto"). Pruebas en `tests/scoreEdit.test.ts` y `tests/musicxml.test.ts` (con `@xmldom/xmldom` como DOM en Node).
 - `src/lib/noteMap.ts`: relaciona cada nota dibujada por OSMD con su `<note>` del XML, busca la nota más cercana a un toque y dibuja la marca de la elegida.
 - `src/components/Player.tsx`: reproductor (reproducir / pausa / detener / velocidad) con el cursor de OSMD. Detalle en `docs/audio.md`. Exporta también `PianoCredits` (créditos de los samples).
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
@@ -81,6 +82,10 @@ Hay **una instancia de OSMD por montaje**: cuando cambia `musicxml` (una correcc
 
 Las notas se identifican por su **índice**: el orden de los `<note>` en el documento (parte → compás → elemento). `indexNotes(doc)` devuelve para cada uno parte, compás, pentagrama, voz, momento dentro del compás (en redondas, siguiendo `<duration>`, `<backup>`, `<forward>` y `<chord/>`), altura, figura, puntillos, tresillo, `divisions`, armadura, clave y pulso. Solo `score-partwise` (si no, la barra avisa que no se puede corregir).
 
+- Una nota de acorde (`<chord/>`) sin `<voice>` toma la voz de la primera nota del acorde (si no, no se podía elegir con OSMD). Las demás notas sin `<voice>` son de la voz 1.
+- `<divisions>` en 0, negativo o vacío: se sigue con 1 (sin `NaN`) y la nota queda con `divisionsOk: false` hasta el próximo `<divisions>` válido. En esas notas se rechazan figura, puntillo, silencio y borrar una nota sola (la barra avisa que el compás tiene las duraciones mal escritas); cambiar la altura y los acordes sí andan.
+- `applyEdit` no corrige un MusicXML con `<parsererror>` (cortado o dañado): avisa en vez de guardarlo roto. `serializeMusicXml` tira error si el documento tiene `<parsererror>`.
+
 - **Grado**: cambia `<step>` (y la octava al pasar de si a do) con la alteración que pide la armadura.
 - **½ tono**: suma o resta un semitono y lo escribe según la armadura (Fa♯ en Sol mayor); fuera de la armadura, sostenidos al subir y bemoles al bajar (salvo armaduras con bemoles).
 - **♯ ♭ ♮**: pone `<alter>` 1, -1 o 0. En MusicXML `<alter>` es la altura real; el signo que se dibuja lo calcula OSMD (armadura y compás), por eso se borra `<accidental>` al cambiar la altura.
@@ -131,7 +136,9 @@ type SavedScore = {
 }
 ```
 
-Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción quedó escrita), `getScore(id)` (o `null`), `listScores()` (resúmenes sin los XML, la más reciente primero, con `doubtfulCount`), `deleteScore(id)`, `musicXmlFilename(título)`, `cleanDoubtful(lista)`.
+Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción quedó escrita), `getScore(id)` (o `null`), `listScores()` (resúmenes sin los XML, la más reciente primero, con `doubtfulCount`), `deleteScore(id)`, `musicXmlFilename(título)`, `cleanDoubtful(lista, compases?)` (con la cantidad de compases saca también los que no existen).
+
+**Conexión perdida** (E2-13): si el navegador cierra la conexión solo (Safari al volver de segundo plano; evento `close`) o otra pestaña pide otra versión (`versionchange`), se olvida y la próxima operación abre una nueva. Si una operación falla porque la conexión estaba cerrada (`InvalidStateError`), se reabre y se prueba **una vez** más.
 
 **Cuándo se guarda** (`App.tsx`, sin botón "Guardar"):
 
@@ -155,12 +162,23 @@ Vienen del servidor en `doubtful_measures` (ver `docs/arquitectura.md`): número
 - **Marca**: `markMeasures` (`lib/noteMap.ts`) pone un `<rect class="measure-mark">` amarillo suave (`#ffc93c`, 32 %) al principio del SVG (detrás de todo, también de la marca de la nota elegida), del ancho del compás y de todos los pentagramas del sistema, con un poco de aire arriba y abajo. Se vuelve a dibujar después de cada `render()` (zoom, ancho, corrección) y cuando cambia la lista.
 - **Aviso arriba** (fuera de Corregir): "La lectura no está segura de N compases. Revisalos: están marcados en amarillo." con ‹ **Revisar** ›. Cualquiera de los tres pasa a Corregir y elige la **primera nota** del compás dudoso (siguiente o anterior a la nota elegida, dando la vuelta); la nota se lleva a la vista como siempre.
 - **En Corregir**, arriba de la barra de corrección (prop `top` de `EditBar`): si la nota elegida está en un compás dudoso, "Compás N: motivo" con ‹ › y **Revisado**; si no, "N compases para revisar" con ‹ ›. "Revisado" lo saca y pasa al siguiente que quede.
+- El motivo (`DoubtText`) ocupa hasta 2 líneas. Si no entra, aparece **"más"** tapando el final de la segunda línea (así no le quita ancho al texto); tocando el texto (o Enter en "más", con `aria-expanded`) se ve entero a lo ancho de la tira, con los botones abajo y scroll si pasa de 7 líneas. Al pasar a otro compás vuelve a achicarse.
+- Al abrir (leída, guardada) se sacan los dudosos con número mayor que la cantidad de compases de la partitura (`cleanDoubtful(lista, compases)`).
 - Corregir una nota de un compás dudoso también lo saca. Todo se guarda solo.
 
 ## Subida
 
 - PDF o imagen (PNG, JPG, WEBP), hasta 20 MB (se chequea antes de subir). "Sacar una foto" es un `<input type="file" accept="image/*" capture="environment">`; se muestra solo con pantalla táctil (`(pointer: coarse)`), donde es la acción principal. En la compu el botón principal es "Elegir una foto o un PDF".
-- MusicXML (`.musicxml`, `.xml`) se lee con `file.text()` sin pasar por el backend; se valida que tenga `<score-partwise` o `<score-timewise`. `.mxl` comprimido todavía no.
+- MusicXML (`.musicxml`, `.xml`) se lee con `file.text()` sin pasar por el backend; se valida que tenga `<score-partwise` o `<score-timewise` y después con `checkMusicXml` (ver "MusicXML roto"). `.mxl` comprimido todavía no.
+
+### MusicXML roto (E2-11)
+
+El navegador no tira error con un XML mal formado: `DOMParser` devuelve lo que pudo leer y agrega un `<parsererror>` (Chrome adentro de la raíz, Firefox como raíz), y OSMD dibuja lo que hay. Por eso **todo lo que se abre** (archivo, ejemplo, lo que devuelve el servidor y lo guardado) pasa antes por `checkMusicXml(texto)` (`lib/scoreEdit.ts`), dentro de `openScore` en `App.tsx`:
+
+- Primero saca los restos de `<parsererror>…</parsererror>` que hayan quedado como texto (partituras guardadas o descargadas con el error de antes).
+- Lo vuelve a leer: si hay `<parsererror>` o `DOMParser` falla → `malformed`; si la raíz no es `score-partwise` / `score-timewise` → `not-score`; si no tiene ningún compás → `empty`. Si está bien, devuelve el texto (limpio) y la cantidad de compases.
+- Si está roto, no abre nada: vuelve al inicio con un error según de dónde venía. Archivo: "Ese MusicXML está cortado o dañado y no se puede abrir. Exportalo de nuevo desde el editor de partituras y probá otra vez." (o "no parece un MusicXML" / "no tiene compases"). Servidor: "La lectura devolvió una partitura dañada y no la pude abrir. Probá leerla de nuevo; si sigue pasando, probá con una foto o un PDF más nítido." Guardada: "Esa partitura guardada está dañada y no se puede abrir. Si tenés el PDF, la foto o el MusicXML, volvé a abrirlo."
+- Si se limpió (o la original guardada está rota y queda la actual), se abre con un aviso en la lista de avisos: "Esta partitura tenía restos de un error de lectura del MusicXML y los saqué. Revisá que esté completa (puede faltar el final)." y se vuelve a guardar limpia.
 - Los `warnings` del backend se muestran arriba de la partitura, plegados (`<details>`) con la cantidad.
 
 ## Pantallas (celular primero)
