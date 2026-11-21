@@ -18,6 +18,8 @@ type Props = {
   onUndo: () => void
   onRedo: () => void
   onDone: () => void
+  /** Algo para mostrar arriba de la barra (por ejemplo, el aviso de compases dudosos). */
+  top?: ReactNode
 }
 
 const FIGURES: { type: NoteType; label: string }[] = [
@@ -41,6 +43,7 @@ export default function EditBar({
   onUndo,
   onRedo,
   onDone,
+  top,
 }: Props) {
   const ref = useRef<HTMLElement>(null)
 
@@ -71,6 +74,7 @@ export default function EditBar({
   return (
     <section className="edit-bar" aria-label="Corrección" ref={ref}>
       <div className="edit">
+        {top}
         <div className="edit-head">
           <div className="edit-status" aria-live="polite">
             <p className={note ? 'edit-note' : 'edit-hint'}>{status}</p>

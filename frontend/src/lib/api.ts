@@ -1,6 +1,7 @@
 // Cliente del backend de lectura (OMR). En desarrollo, Vite redirige /api al
 // servidor de Python (ver vite.config.ts). En producción se puede apuntar a
 // otro dominio con la variable VITE_API_URL.
+import { cleanDoubtful, type Doubtful } from './library'
 
 const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
 
@@ -12,6 +13,8 @@ export type JobStatus = {
   page: number
   pages: number
   warnings: string[]
+  /** Compases que conviene revisar (E2-06). Vacía hasta que termina. */
+  doubtful_measures?: Doubtful[]
   error: string | null
   has_result: boolean
 }
@@ -111,7 +114,7 @@ export async function readScore(
   file: File,
   onProgress: (job: JobStatus) => void,
   signal?: AbortSignal,
-): Promise<{ musicxml: string; warnings: string[] }> {
+): Promise<{ musicxml: string; warnings: string[]; doubtful: Doubtful[] }> {
   let job = await uploadScore(file, signal)
   try {
     onProgress(job)
@@ -126,5 +129,9 @@ export async function readScore(
   }
   if (job.status === 'cancelled') throw new Error(job.message)
   if (job.status === 'error') throw new Error(job.error ?? 'No se pudo leer la partitura.')
-  return { musicxml: await getMusicXml(job.id, signal), warnings: job.warnings }
+  return {
+    musicxml: await getMusicXml(job.id, signal),
+    warnings: job.warnings,
+    doubtful: cleanDoubtful(job.doubtful_measures),
+  }
 }

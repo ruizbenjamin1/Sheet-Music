@@ -18,6 +18,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E2-05 y E2-06 (pantalla) — Guardado y compases dudosos  (2026-11-21)
+- Guardado automático en IndexedDB (lecturas apenas se dibujan; ejemplo y MusicXML recién con la primera corrección). "Tus partituras" en el inicio, abrir, borrar; descargar o compartir el MusicXML desde el menú "⋯".
+- Compases dudosos con fondo amarillo, aviso con ‹ Revisar ›, "Revisado" o corregir una nota los saca; se guarda.
+- npm test 26/26, lint y build OK; 140 chequeos en Chromium con /api simulado.
+
 ### E2-06 (servidor) — Compases dudosos  (2026-11-21)
 - `doubtful_measures` en el trabajo: compases que la IA marca como inseguros y los que no cierran (completados o recortados, o voces que no suman). Falta mostrarlos en el editor.
 - pytest 154/154.

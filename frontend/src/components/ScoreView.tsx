@@ -1,6 +1,14 @@
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
-import { highlightNote, mapNotes, notesNear, type Highlight, type MappedNote } from '../lib/noteMap'
+import {
+  highlightNote,
+  mapNotes,
+  markMeasures,
+  notesNear,
+  type Highlight,
+  type MappedNote,
+  type MeasureMarks,
+} from '../lib/noteMap'
 import { indexNotes, parseMusicXml } from '../lib/scoreEdit'
 
 export type ScoreViewProps = {
@@ -28,6 +36,8 @@ export type ScoreViewProps = {
    * mismo lugar (por ejemplo dos voces en la misma cabeza); tocando de nuevo se pasa a la otra.
    */
   onSelect?: (index: number | null, overlapping: number) => void
+  /** Compases dudosos (números desde 1) para marcar con fondo amarillo (E2-06). */
+  doubtful?: number[]
 }
 
 type Phase = 'loading' | 'ready' | 'error'
@@ -39,6 +49,9 @@ const MIN_AUTO_ZOOM = 0.55
 const TAP_RADIUS = 28
 /** Color de la nota elegida (la partitura siempre va sobre papel blanco). */
 const HIGHLIGHT_COLOR = '#3b4cca'
+/** Fondo de los compases dudosos (amarillo suave sobre el papel blanco). */
+const DOUBT_COLOR = '#ffc93c'
+const NO_MEASURES: number[] = []
 
 /**
  * Zoom automático según el ancho disponible. A zoom 1, en un celular (360–430 px) entra
@@ -57,6 +70,7 @@ export default function ScoreView({
   editing = false,
   selected = null,
   onSelect,
+  doubtful = NO_MEASURES,
 }: ScoreViewProps) {
   const paperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -77,6 +91,9 @@ export default function ScoreView({
   const highlightRef = useRef<Highlight | null>(null)
   const editingRef = useRef(editing)
   const selectedRef = useRef(selected)
+  // Compases dudosos marcados.
+  const doubtfulRef = useRef(doubtful)
+  const marksRef = useRef<MeasureMarks | null>(null)
 
   // Guardamos los callbacks en refs para que el efecto dependa solo del MusicXML
   // y no vuelva a dibujar cada vez que el padre crea funciones nuevas.
@@ -116,6 +133,16 @@ export default function ScoreView({
     }
   }
 
+  /** Marca los compases dudosos (otra vez, después de cada `render()`). */
+  function applyMarks() {
+    marksRef.current?.clear()
+    marksRef.current = null
+    const osmd = osmdRef.current
+    const container = containerRef.current
+    if (!osmd || !container || doubtfulRef.current.length === 0) return
+    marksRef.current = markMeasures(osmd, container, doubtfulRef.current, DOUBT_COLOR)
+  }
+
   /** Dibuja con el zoom que corresponde al ancho actual. `force`: aunque no haya cambiado nada. */
   function layout(osmd: OpenSheetMusicDisplay, force: boolean) {
     const width = paperRef.current?.clientWidth ?? 0
@@ -130,7 +157,11 @@ export default function ScoreView({
     // El dibujo es nuevo: las posiciones de las notas cambiaron y la marca se borró.
     mappedRef.current = null
     highlightRef.current = null
-    if (osmdRef.current === osmd) applyHighlight(false)
+    marksRef.current = null
+    if (osmdRef.current === osmd) {
+      applyMarks()
+      applyHighlight(false)
+    }
   }
 
   // Una instancia de OSMD por montaje.
@@ -154,6 +185,7 @@ export default function ScoreView({
       drawnXmlRef.current = null
       mappedRef.current = null
       highlightRef.current = null
+      marksRef.current = null
       lastLayoutRef.current = { width: 0, zoom: 0 }
       onOsmdChangeRef.current?.(null)
       try {
@@ -250,6 +282,14 @@ export default function ScoreView({
     if (editing) osmd.cursor?.hide()
     applyHighlight(true)
   }, [editing, selected])
+
+  // Compases dudosos: volver a marcarlos cuando cambia la lista (por ejemplo, uno revisado).
+  const doubtfulKey = doubtful.join(',')
+  useEffect(() => {
+    doubtfulRef.current = doubtful
+    if (osmdRef.current) applyMarks()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
+  }, [doubtfulKey])
 
   function handleTap(e: MouseEvent<HTMLDivElement>) {
     if (!editingRef.current || !osmdRef.current) return

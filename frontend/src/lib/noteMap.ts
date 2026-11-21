@@ -230,3 +230,75 @@ export function highlightNote(note: MappedNote, color: string): Highlight | null
     },
   }
 }
+
+export const MEASURE_MARK_CLASS = 'measure-mark'
+
+export type MeasureMarks = {
+  /** El recuadro de cada compás marcado (número de compás desde 1 → recuadros, uno por renglón). */
+  rects: Map<number, SVGRectElement>
+  clear: () => void
+}
+
+/**
+ * Pinta un fondo detrás de los compases pedidos (números desde 1 = posición del `<measure>` + 1),
+ * de todo el sistema (todos los pentagramas). Como la marca de la nota, se pierde con cada
+ * `render()`: hay que volver a llamarla.
+ */
+export function markMeasures(
+  osmd: OpenSheetMusicDisplay,
+  container: HTMLElement,
+  measures: number[],
+  color: string,
+): MeasureMarks {
+  const rects = new Map<number, SVGRectElement>()
+  const wanted = new Set(measures.map((m) => m - 1))
+  const sheet = osmd.GraphicSheet
+  const svgs = Array.from(container.querySelectorAll('svg'))
+  if (!sheet || wanted.size === 0 || svgs.length === 0) return { rects, clear: () => {} }
+
+  for (const row of sheet.MeasureList ?? []) {
+    const staves = (row ?? []).filter(Boolean)
+    if (staves.length === 0) continue
+    const index = staves[0].parentSourceMeasure?.measureListIndex
+    if (index === undefined || !wanted.has(index)) continue
+    let left = Infinity
+    let right = -Infinity
+    let top = Infinity
+    let bottom = -Infinity
+    for (const m of staves) {
+      const box = m.PositionAndShape
+      if (!box) continue
+      const p = box.AbsolutePosition
+      left = Math.min(left, p.x)
+      right = Math.max(right, p.x + box.Size.width)
+      top = Math.min(top, p.y)
+      // Alto de un pentagrama: 4 unidades (las 5 líneas).
+      bottom = Math.max(bottom, p.y + 4)
+    }
+    if (!Number.isFinite(left) || !Number.isFinite(top)) continue
+    const page = staves[0].ParentMusicSystem?.Parent
+    const pageIndex = page ? sheet.MusicPages.indexOf(page) : 0
+    const svg = svgs[Math.max(0, pageIndex)] ?? svgs[0]
+    // Un poco de aire arriba y abajo (plicas, notas con líneas adicionales).
+    const pad = 2.5
+    const rect = document.createElementNS(SVG_NS, 'rect')
+    rect.setAttribute('class', MEASURE_MARK_CLASS)
+    rect.setAttribute('x', String(left * 10))
+    rect.setAttribute('y', String((top - pad) * 10))
+    rect.setAttribute('width', String((right - left) * 10))
+    rect.setAttribute('height', String((bottom - top + pad * 2) * 10))
+    rect.setAttribute('rx', '4')
+    rect.setAttribute('fill', color)
+    rect.setAttribute('fill-opacity', '0.32')
+    rect.setAttribute('pointer-events', 'none')
+    // Detrás de todo (también de la marca de la nota elegida).
+    svg.insertBefore(rect, svg.firstChild)
+    if (!rects.has(index + 1)) rects.set(index + 1, rect)
+  }
+  return {
+    rects,
+    clear: () => {
+      for (const r of rects.values()) r.remove()
+    },
+  }
+}

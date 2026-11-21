@@ -13,6 +13,17 @@ import {
 import EditBar from './components/EditBar'
 import Player, { PianoCredits } from './components/Player'
 import { getHealth, readScore, type JobStatus } from './lib/api'
+import { downloadMusicXml } from './lib/download'
+import {
+  deleteScore,
+  getScore,
+  listScores,
+  newScoreId,
+  saveScore,
+  type Doubtful,
+  type SavedScore,
+  type ScoreSummary,
+} from './lib/library'
 import { applyEdit, indexNotes, isPartwise, parseMusicXml, type EditOp, type NoteInfo } from './lib/scoreEdit'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
@@ -24,6 +35,10 @@ const MAX_UPLOAD_MB = 20
 const ZOOM_LEVELS = [0.7, 0.85, 1, 1.2, 1.45, 1.75]
 /** Cuántas versiones se guardan para deshacer. */
 const UNDO_LIMIT = 100
+/** Espera después de una corrección antes de guardar (así no se guarda en cada toque seguido). */
+const SAVE_DELAY_MS = 700
+/** Cuánto se ve "Guardado" en el encabezado. */
+const SAVED_VISIBLE_MS = 2500
 
 // Pantalla táctil (celular, tablet): ahí "Sacar una foto" es la acción principal.
 // En la compu la cámara no aplica y se ofrece elegir un archivo.
@@ -42,8 +57,40 @@ type Backend = 'checking' | 'ok' | 'down'
 type Screen =
   | { name: 'home' }
   | { name: 'reading'; filename: string; job: JobStatus | null }
-  /** `musicxml` es la versión actual, con las correcciones (la que se dibuja y se toca). */
-  | { name: 'score'; musicxml: string; filename: string; warnings: string[] }
+  | ScoreScreen
+
+/**
+ * La partitura abierta. `musicxml` es la versión actual, con las correcciones (la que se dibuja
+ * y se toca); `original`, la que se leyó. `persist`: se guarda en el dispositivo desde que se abre
+ * (las leídas por el servidor y las que ya estaban guardadas); el ejemplo y los MusicXML abiertos
+ * directo se guardan recién con la primera corrección.
+ */
+type ScoreScreen = {
+  name: 'score'
+  id: string
+  musicxml: string
+  original: string
+  filename: string
+  /** Título de repuesto mientras OSMD no dio el suyo (nombre del archivo o el guardado). */
+  title: string
+  warnings: string[]
+  /** Compases dudosos que faltan revisar (E2-06). */
+  doubtful: Doubtful[]
+  createdAt: number
+  persist: boolean
+}
+
+type OpenOptions = {
+  musicxml: string
+  filename: string
+  warnings?: string[]
+  doubtful?: Doubtful[]
+  persist: boolean
+  /** Si viene de "Tus partituras". */
+  saved?: SavedScore
+}
+
+type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
 /** Una versión de la partitura para deshacer / rehacer, con la nota que estaba elegida. */
 type Version = { musicxml: string; selected: number | null }
@@ -58,6 +105,31 @@ function stripExtension(name: string): string {
   return name.replace(/\.[^.]+$/, '')
 }
 
+/** Lo que se compara para saber si hay algo nuevo para guardar. */
+function saveKey(s: Pick<SavedScore, 'id' | 'musicxml' | 'title' | 'composer' | 'doubtful'>): string {
+  return JSON.stringify([s.id, s.title, s.composer, s.doubtful.map((d) => d.measure)]) + s.musicxml
+}
+
+/** "hoy, 14:32", "ayer, 9:05", "12 nov." o "12 nov. 2025". */
+function formatSavedDate(ms: number): string {
+  const d = new Date(ms)
+  const now = new Date()
+  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
+  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000)
+  const time = d.toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
+  if (days === 0) return `hoy, ${time}`
+  if (days === 1) return `ayer, ${time}`
+  return d.toLocaleDateString('es-AR', {
+    day: 'numeric',
+    month: 'short',
+    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
+  })
+}
+
+function doubtCountText(n: number): string {
+  return n === 1 ? '1 compás para revisar' : `${n} compases para revisar`
+}
+
 export default function App() {
   const [backend, setBackend] = useState<Backend>('checking')
   const [screen, setScreen] = useState<Screen>({ name: 'home' })
@@ -66,7 +138,8 @@ export default function App() {
   // Instancia de OSMD de la partitura en pantalla; la usa el reproductor.
   const [osmd, setOsmd] = useState<OpenSheetMusicDisplay | null>(null)
   // Título y compositor de la partitura (se guardan para que no parpadeen mientras se redibuja una corrección).
-  const [meta, setMeta] = useState({ title: '', composer: '' })
+  // `loaded`: OSMD ya dibujó esta partitura (recién ahí se guarda, con su título).
+  const [meta, setMeta] = useState({ title: '', composer: '', loaded: false })
   const abortRef = useRef<AbortController | null>(null)
   const [zoom, setZoom] = useState(1)
   const touch = useTouch()
@@ -84,6 +157,21 @@ export default function App() {
   const editable = editDoc ? isPartwise(editDoc) : false
   const notes: NoteInfo[] = useMemo(() => (editDoc ? indexNotes(editDoc) : []), [editDoc])
   const selectedNote = selected !== null ? (notes[selected] ?? null) : null
+  const doubtfulList = screen.name === 'score' ? screen.doubtful : null
+  const doubtfulMeasures = useMemo(() => (doubtfulList ?? []).map((d) => d.measure), [doubtfulList])
+
+  // Guardado en el dispositivo (E2-05).
+  const [library, setLibrary] = useState<ScoreSummary[]>([])
+  const [libraryVersion, setLibraryVersion] = useState(0)
+  const [saveState, setSaveState] = useState<SaveState>('idle')
+  const pendingSaveRef = useRef<SavedScore | null>(null)
+  const saveTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const savedTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const lastSaveKeyRef = useRef('')
+  // Las partituras que ya se guardaron alguna vez (se siguen guardando aunque se deshaga todo).
+  const persistedRef = useRef(new Set<string>())
+  const [menuOpen, setMenuOpen] = useState(false)
+  const [downloadError, setDownloadError] = useState<string | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -109,18 +197,165 @@ export default function App() {
       setMeta({
         title: instance.Sheet?.TitleString?.trim() ?? '',
         composer: instance.Sheet?.ComposerString?.trim() ?? '',
+        loaded: true,
       })
     }
   }
 
-  /** Muestra una partitura nueva: sin correcciones ni historial. */
-  function openScore(musicxml: string, filename: string, warnings: string[]) {
-    setMeta({ title: '', composer: '' })
+  /** Muestra una partitura (nueva o guardada), sin historial de deshacer. */
+  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved }: OpenOptions) {
+    setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
     setEditMessage(null)
-    setScreen({ name: 'score', musicxml, filename, warnings })
+    setMenuOpen(false)
+    setSaveState('idle')
+    if (saved) {
+      persistedRef.current.add(saved.id)
+      lastSaveKeyRef.current = saveKey(saved)
+    }
+    setScreen({
+      name: 'score',
+      id: saved?.id ?? newScoreId(),
+      musicxml: saved?.musicxml ?? musicxml,
+      original: saved?.originalXml ?? musicxml,
+      filename: saved?.filename ?? filename,
+      title: saved?.title || stripExtension(filename) || 'Partitura sin título',
+      warnings: saved?.warnings ?? warnings,
+      doubtful: saved?.doubtful ?? doubtful,
+      createdAt: saved?.createdAt ?? Date.now(),
+      persist,
+    })
+  }
+
+  // ---------- Guardado ----------
+
+  /** Guarda ya lo que esté esperando (al volver al inicio o al cerrar la app). */
+  function flushSave(): Promise<void> {
+    clearTimeout(saveTimerRef.current)
+    const record = pendingSaveRef.current
+    pendingSaveRef.current = null
+    if (!record) return Promise.resolve()
+    setSaveState('saving')
+    return saveScore(record).then(
+      () => {
+        if (!persistedRef.current.has(record.id)) {
+          persistedRef.current.add(record.id)
+          // Pedirle al navegador que no borre lo guardado si se queda sin espacio (Safari, Chrome).
+          navigator.storage?.persist?.().catch(() => {})
+        }
+        setSaveState('saved')
+        clearTimeout(savedTimerRef.current)
+        savedTimerRef.current = setTimeout(
+          () => setSaveState((st) => (st === 'saved' ? 'idle' : st)),
+          SAVED_VISIBLE_MS,
+        )
+      },
+      (err: unknown) => {
+        console.error('No se pudo guardar la partitura', err)
+        // Que el próximo cambio lo intente de nuevo.
+        lastSaveKeyRef.current = ''
+        setSaveState('error')
+      },
+    )
+  }
+
+  // Se guarda sola: al abrir una partitura leída y después de cada cambio (con una pequeña espera).
+  useEffect(() => {
+    if (screen.name !== 'score' || !meta.loaded) return
+    const changed = screen.musicxml !== screen.original
+    if (!screen.persist && !changed && !persistedRef.current.has(screen.id)) return
+    const record: SavedScore = {
+      id: screen.id,
+      title: meta.title || screen.title,
+      composer: meta.composer,
+      filename: screen.filename,
+      createdAt: screen.createdAt,
+      updatedAt: Date.now(),
+      originalXml: screen.original,
+      musicxml: screen.musicxml,
+      doubtful: screen.doubtful,
+      warnings: screen.warnings,
+    }
+    const key = saveKey(record)
+    if (key === lastSaveKeyRef.current) return
+    lastSaveKeyRef.current = key
+    pendingSaveRef.current = record
+    clearTimeout(saveTimerRef.current)
+    saveTimerRef.current = setTimeout(() => void flushSave(), SAVE_DELAY_MS)
+  })
+
+  // Si se cierra la app o se pasa a otra, guardar lo que estaba esperando.
+  const flushRef = useRef(flushSave)
+  useEffect(() => {
+    flushRef.current = flushSave
+  })
+  useEffect(() => {
+    const onHide = () => {
+      if (document.visibilityState === 'hidden') void flushRef.current()
+    }
+    const onPageHide = () => void flushRef.current()
+    document.addEventListener('visibilitychange', onHide)
+    window.addEventListener('pagehide', onPageHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      window.removeEventListener('pagehide', onPageHide)
+    }
+  }, [])
+
+  // "Tus partituras" en el inicio.
+  useEffect(() => {
+    if (screen.name !== 'home') return
+    let alive = true
+    listScores()
+      .then((list) => alive && setLibrary(list))
+      .catch((err: unknown) => {
+        // Sin IndexedDB (por ejemplo, algunos modos privados): no se muestra la lista.
+        console.warn('No se pudo leer lo guardado', err)
+        if (alive) setLibrary([])
+      })
+    return () => {
+      alive = false
+    }
+  }, [screen.name, libraryVersion])
+
+  async function openSaved(id: string) {
+    resetMessages()
+    try {
+      const saved = await getScore(id)
+      if (!saved) {
+        setError('Esa partitura ya no está guardada en este dispositivo.')
+        setLibraryVersion((v) => v + 1)
+        return
+      }
+      openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved })
+    } catch {
+      setError('No pude abrir esa partitura guardada. Probá de nuevo; si sigue fallando, recargá la página.')
+    }
+  }
+
+  async function removeSaved(item: ScoreSummary) {
+    if (!window.confirm(`¿Borrar «${item.title}» de este dispositivo? No se puede deshacer.`)) return
+    resetMessages()
+    try {
+      await deleteScore(item.id)
+      persistedRef.current.delete(item.id)
+      setLibrary((list) => list.filter((s) => s.id !== item.id))
+    } catch {
+      setError('No pude borrar la partitura. Probá de nuevo.')
+    }
+  }
+
+  async function handleDownload() {
+    if (screen.name !== 'score') return
+    setMenuOpen(false)
+    setDownloadError(null)
+    try {
+      await downloadMusicXml(screen.musicxml, meta.title || screen.title)
+    } catch {
+      setDownloadError('No pude descargar el MusicXML. Probá de nuevo.')
+    }
   }
 
   async function handleScan(e: ChangeEvent<HTMLInputElement>) {
@@ -145,7 +380,13 @@ export default function App() {
         },
         controller.signal,
       )
-      openScore(result.musicxml, file.name, result.warnings)
+      openScore({
+        musicxml: result.musicxml,
+        filename: file.name,
+        warnings: result.warnings,
+        doubtful: result.doubtful,
+        persist: true,
+      })
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setNotice('Cancelaste la lectura.')
@@ -179,7 +420,7 @@ export default function App() {
       setError('Ese archivo no parece un MusicXML. Elegí un archivo .musicxml o .xml exportado de un editor de partituras.')
       return
     }
-    openScore(text, file.name, [])
+    openScore({ musicxml: text, filename: file.name, persist: false })
   }
 
   async function handleSample() {
@@ -189,7 +430,7 @@ export default function App() {
       if (!res.ok) throw new Error()
       const text = await res.text()
       if (!isMusicXml(text)) throw new Error()
-      openScore(text, 'Oda a la alegría', [])
+      openScore({ musicxml: text, filename: 'Oda a la alegría', persist: false })
     } catch {
       setError('No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.')
     }
@@ -214,13 +455,12 @@ export default function App() {
   }
 
   function goHome() {
-    if (
-      history.past.length > 0 &&
-      !window.confirm('Si volvés, se pierden las correcciones de esta partitura (todavía no se guardan). ¿Volver igual?')
-    ) {
-      return
-    }
+    // Las correcciones ya están guardadas (o se terminan de guardar ahora): no hace falta preguntar.
+    void flushSave().finally(() => setLibraryVersion((v) => v + 1))
     resetMessages()
+    setMenuOpen(false)
+    setSaveState('idle')
+    setDownloadError(null)
     setZoom(1)
     setEditing(false)
     setSelected(null)
@@ -262,6 +502,8 @@ export default function App() {
     setEditMessage(null)
     if (result.xml === scoreXml) return
     setHistory((h) => ({ past: [...h.past, { musicxml: scoreXml, selected }].slice(-UNDO_LIMIT), future: [] }))
+    // Corregir una nota de un compás dudoso cuenta como revisarlo.
+    if (selectedNote) removeDoubt(selectedNote.measure + 1)
     setScoreXml(result.xml)
     setSelected(result.selected)
     setOverlapping(0)
@@ -285,6 +527,46 @@ export default function App() {
     setSelected(next.selected)
     setOverlapping(0)
     setEditMessage(null)
+  }
+
+  // ---------- Compases dudosos (E2-06) ----------
+
+  function removeDoubt(measure: number) {
+    setScreen((s) =>
+      s.name === 'score' && s.doubtful.some((d) => d.measure === measure)
+        ? { ...s, doubtful: s.doubtful.filter((d) => d.measure !== measure) }
+        : s,
+    )
+  }
+
+  /** Pasa a corregir y elige la primera nota del compás (así se ve dónde está y se puede corregir). */
+  function selectMeasure(measure: number) {
+    if (scoreXml === null) return
+    const infos = notes.length > 0 ? notes : indexNotes(parseMusicXml(scoreXml))
+    const first = infos.find((n) => n.measure === measure - 1 && !n.chord && !n.grace) ?? infos.find((n) => n.measure === measure - 1)
+    setEditing(true)
+    setOverlapping(0)
+    setSelected(first ? first.index : null)
+    setEditMessage(first ? null : `No encontré las notas del compás ${measure}. Buscalo marcado en amarillo.`)
+  }
+
+  /** El compás dudoso siguiente (1) o anterior (-1) al de la nota elegida (da la vuelta). */
+  function goToDoubt(delta: 1 | -1, list = screen.name === 'score' ? screen.doubtful : [], from = selectedNote) {
+    if (list.length === 0) return
+    const current = from ? from.measure + 1 : delta > 0 ? 0 : Infinity
+    const target =
+      delta > 0
+        ? (list.find((d) => d.measure > current) ?? list[0])
+        : ([...list].reverse().find((d) => d.measure < current) ?? list[list.length - 1])
+    selectMeasure(target.measure)
+  }
+
+  /** "Revisado": deja de marcarlo y pasa al siguiente que quede. */
+  function markReviewed(measure: number) {
+    if (screen.name !== 'score') return
+    const rest = screen.doubtful.filter((d) => d.measure !== measure)
+    removeDoubt(measure)
+    if (rest.length > 0) goToDoubt(1, rest)
   }
 
   /** La nota siguiente (o anterior) de la misma voz, saltando las otras notas del acorde. */
@@ -354,9 +636,35 @@ export default function App() {
   }
 
   if (screen.name === 'score') {
-    const title = meta.title || stripExtension(screen.filename) || 'Partitura sin título'
+    const title = meta.title || screen.title
     const composer = meta.composer
     const zoomIndex = ZOOM_LEVELS.indexOf(zoom)
+    const doubtful = screen.doubtful
+    const currentDoubt = selectedNote ? (doubtful.find((d) => d.measure === selectedNote.measure + 1) ?? null) : null
+    const subtitle =
+      saveState === 'saving' ? 'Guardando…' : saveState === 'saved' ? 'Guardado' : composer
+    const zoomButtons = (
+      <>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => changeZoom(-1)}
+          disabled={zoomIndex <= 0}
+          aria-label="Achicar la partitura"
+        >
+          <ZoomOutIcon />
+        </button>
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => changeZoom(1)}
+          disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
+          aria-label="Agrandar la partitura"
+        >
+          <ZoomInIcon />
+        </button>
+      </>
+    )
     return (
       <div className={`score-screen${editing ? ' is-editing' : ''}`}>
         <header className="topbar">
@@ -366,7 +674,11 @@ export default function App() {
             </button>
             <div className="topbar-title">
               <h1>{title}</h1>
-              {composer && <p>{composer}</p>}
+              {subtitle && (
+                <p className={saveState === 'saved' || saveState === 'saving' ? 'topbar-saved' : undefined}>
+                  {subtitle}
+                </p>
+              )}
             </div>
             {!editing && (
               <button type="button" className="btn btn-quiet topbar-edit" onClick={startEditing} disabled={!osmd}>
@@ -374,30 +686,67 @@ export default function App() {
                 <span>Corregir</span>
               </button>
             )}
-            <div className="zoom" role="group" aria-label="Tamaño de la partitura">
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => changeZoom(-1)}
-                disabled={zoomIndex <= 0}
-                aria-label="Achicar la partitura"
-              >
-                <ZoomOutIcon />
-              </button>
-              <button
-                type="button"
-                className="icon-btn"
-                onClick={() => changeZoom(1)}
-                disabled={zoomIndex >= ZOOM_LEVELS.length - 1}
-                aria-label="Agrandar la partitura"
-              >
-                <ZoomInIcon />
-              </button>
+            <div className="zoom zoom-inline" role="group" aria-label="Tamaño de la partitura">
+              {zoomButtons}
             </div>
+            <ScoreMenu open={menuOpen} onOpenChange={setMenuOpen}>
+              <div className="menu-zoom" role="group" aria-label="Tamaño de la partitura">
+                <span>Tamaño</span>
+                <div className="zoom">{zoomButtons}</div>
+              </div>
+              <button type="button" className="menu-item" role="menuitem" onClick={handleDownload}>
+                <DownloadIcon />
+                Descargar MusicXML
+              </button>
+            </ScoreMenu>
           </div>
         </header>
 
         <main className="score-main">
+          {saveState === 'error' && (
+            <p className="alert alert-error" role="alert">
+              No pude guardar los cambios en este dispositivo (puede que esté lleno o en modo privado). Descargá el
+              MusicXML desde el menú ⋯ para no perderlos.
+            </p>
+          )}
+          {downloadError && (
+            <p className="alert alert-error" role="alert">
+              {downloadError}
+            </p>
+          )}
+          {!editing && doubtful.length > 0 && (
+            <div className="alert alert-doubt" role="status">
+              <p>
+                <strong>
+                  {doubtful.length === 1
+                    ? 'La lectura no está segura de 1 compás.'
+                    : `La lectura no está segura de ${doubtful.length} compases.`}
+                </strong>{' '}
+                {doubtful.length === 1 ? 'Revisalo: está' : 'Revisalos: están'} marcados en amarillo.
+              </p>
+              <div className="doubt-actions">
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => goToDoubt(-1)}
+                  aria-label="Ir al compás dudoso anterior"
+                >
+                  <PrevIcon />
+                </button>
+                <button type="button" className="btn btn-secondary doubt-review" onClick={() => goToDoubt(1)}>
+                  Revisar
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn"
+                  onClick={() => goToDoubt(1)}
+                  aria-label="Ir al compás dudoso siguiente"
+                >
+                  <NextIcon />
+                </button>
+              </div>
+            </div>
+          )}
           {screen.warnings.length > 0 && (
             <details className="alert alert-warn warnings">
               <summary>Revisala: la lectura puede tener errores ({screen.warnings.length})</summary>
@@ -425,6 +774,7 @@ export default function App() {
               editing={editing}
               selected={selected}
               onSelect={handleSelect}
+              doubtful={doubtfulMeasures}
             />
           </Suspense>
 
@@ -444,6 +794,48 @@ export default function App() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onDone={stopEditing}
+            top={
+              doubtful.length > 0 && (
+                <div className="doubt-strip">
+                  <span className="doubt-dot" aria-hidden="true" />
+                  <p className="doubt-text" aria-live="polite">
+                    {currentDoubt ? (
+                      <>
+                        <strong>Compás {currentDoubt.measure}:</strong>{' '}
+                        {currentDoubt.reason || 'la lectura no está segura.'}
+                      </>
+                    ) : (
+                      doubtCountText(doubtful.length)
+                    )}
+                  </p>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => goToDoubt(-1)}
+                    aria-label="Ir al compás dudoso anterior"
+                  >
+                    <PrevIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="icon-btn"
+                    onClick={() => goToDoubt(1)}
+                    aria-label="Ir al compás dudoso siguiente"
+                  >
+                    <NextIcon />
+                  </button>
+                  {currentDoubt && (
+                    <button
+                      type="button"
+                      className="btn btn-secondary doubt-done"
+                      onClick={() => markReviewed(currentDoubt.measure)}
+                    >
+                      Revisado
+                    </button>
+                  )}
+                </div>
+              )
+            }
           />
         ) : (
           <section className="player-bar" aria-label="Reproducción">
@@ -455,7 +847,7 @@ export default function App() {
   }
 
   return (
-    <main className="home">
+    <main className={`home${library.length > 0 ? ' has-library' : ''}`}>
       <header className="home-brand">
         <img src="/favicon.svg" alt="" width={28} height={28} />
         <span>Partituras</span>
@@ -525,7 +917,87 @@ export default function App() {
           </button>
         </div>
       </section>
+
+      {library.length > 0 && (
+        <section className="library" aria-labelledby="library-title">
+          <h2 id="library-title">Tus partituras</h2>
+          <ul>
+            {library.map((item) => (
+              <li key={item.id} className="library-item">
+                <button type="button" className="library-open" onClick={() => openSaved(item.id)}>
+                  <span className="library-title">{item.title}</span>
+                  <span className="library-meta">
+                    {[item.composer, formatSavedDate(item.updatedAt)].filter(Boolean).join(' · ')}
+                    {item.doubtfulCount > 0 && (
+                      <span className="library-doubt"> · {doubtCountText(item.doubtfulCount)}</span>
+                    )}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  className="icon-btn library-delete"
+                  onClick={() => removeSaved(item)}
+                  aria-label={`Borrar ${item.title}`}
+                >
+                  <TrashIcon />
+                </button>
+              </li>
+            ))}
+          </ul>
+          <p className="library-note">Se guardan solo en este dispositivo y navegador.</p>
+        </section>
+      )}
     </main>
+  )
+}
+
+/** Menú "⋯" del encabezado de la partitura. Se cierra tocando afuera o con Esc. */
+function ScoreMenu({
+  open,
+  onOpenChange,
+  children,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  children: ReactNode
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const onPointer = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) onOpenChange(false)
+    }
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return
+      // Que Esc cierre solo el menú (y no saque además la nota elegida en el editor).
+      e.stopPropagation()
+      onOpenChange(false)
+    }
+    document.addEventListener('pointerdown', onPointer)
+    document.addEventListener('keydown', onKey)
+    return () => {
+      document.removeEventListener('pointerdown', onPointer)
+      document.removeEventListener('keydown', onKey)
+    }
+  }, [open, onOpenChange])
+  return (
+    <div className="menu" ref={ref}>
+      <button
+        type="button"
+        className="icon-btn"
+        aria-label="Más opciones"
+        aria-haspopup="menu"
+        aria-expanded={open}
+        onClick={() => onOpenChange(!open)}
+      >
+        <DotsIcon />
+      </button>
+      {open && (
+        <div className="menu-pop" role="menu">
+          {children}
+        </div>
+      )}
+    </div>
   )
 }
 
@@ -647,6 +1119,48 @@ function PencilIcon() {
     <Icon>
       <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
       <path d="M13.5 6.5l4 4" />
+    </Icon>
+  )
+}
+
+function DotsIcon() {
+  return (
+    <Icon>
+      <circle cx="5.5" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
+      <circle cx="18.5" cy="12" r="1.3" fill="currentColor" />
+    </Icon>
+  )
+}
+
+function DownloadIcon() {
+  return (
+    <Icon>
+      <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+    </Icon>
+  )
+}
+
+function TrashIcon() {
+  return (
+    <Icon>
+      <path d="M4.5 7h15M10 4h4M6.5 7l.8 11.5a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7M10 11v5.5M14 11v5.5" />
+    </Icon>
+  )
+}
+
+function PrevIcon() {
+  return (
+    <Icon>
+      <path d="M14.5 6l-6 6 6 6" />
+    </Icon>
+  )
+}
+
+function NextIcon() {
+  return (
+    <Icon>
+      <path d="M9.5 6l6 6-6 6" />
     </Icon>
   )
 }

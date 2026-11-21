@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit y lib/library (node --test, sin navegador)
 ```
 
 ## Organización
@@ -23,7 +23,9 @@ npm test         # pruebas de lib/scoreEdit (node --test, sin navegador)
 - `src/components/Player.tsx`: reproductor (reproducir / pausa / detener / velocidad) con el cursor de OSMD. Detalle en `docs/audio.md`. Exporta también `PianoCredits` (créditos de los samples).
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
-- `src/lib/api.ts`: cliente del backend. `readScore(file, onProgress, signal)` sube, sondea cada 1,5 s y devuelve `{ musicxml, warnings }`. La señal se pasa a cada `fetch` y corta también la espera; al cancelar rechaza con un `DOMException` `AbortError` (el trabajo sigue en el backend hasta vencer).
+- `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
+- `src/lib/download.ts`: descargar el MusicXML corregido (`downloadMusicXml(xml, título)`).
+- `src/lib/api.ts`: cliente del backend. `readScore(file, onProgress, signal)` sube, sondea cada 1,5 s y devuelve `{ musicxml, warnings, doubtful }` (`doubtful` = `doubtful_measures` limpios con `cleanDoubtful`: enteros ≥ 1, sin repetir, en orden). La señal se pasa a cada `fetch` y corta también la espera; al cancelar rechaza con un `DOMException` `AbortError` (el trabajo sigue en el backend hasta vencer).
 - `public/samples/`: partituras de ejemplo **de dominio público** para probar sin backend.
 - `vite.config.ts`: proxy `/api` y configuración de la PWA.
 
@@ -47,6 +49,7 @@ npm test         # pruebas de lib/scoreEdit (node --test, sin navegador)
   editing?={boolean}                // modo corrección: tocar una nota la elige
   selected?={number | null}         // índice del <note> elegido (ver indexNotes)
   onSelect?={(index: number | null, overlapping: number) => void}
+  doubtful?={number[]}              // compases dudosos (desde 1) para marcar en amarillo
 />
 ```
 
@@ -70,7 +73,8 @@ Hay **una instancia de OSMD por montaje**: cuando cambia `musicxml` (una correcc
   Los botones que no aplican quedan apagados (por ejemplo, alturas en un silencio). Si una edición no se puede hacer, el motivo aparece en rojo en la barra.
 - La barra mide su alto y lo pone en `--bar-h` (lo usan el `padding` de abajo de la partitura y el `scroll-padding`).
 - En la compu, atajos: ↑/↓ grado, Mayús+↑/↓ medio tono, ←/→ nota anterior / siguiente de la misma voz, Supr/Retroceso borrar, Esc sacar la selección, Ctrl+Z deshacer, Ctrl+Y o Ctrl+Mayús+Z rehacer.
-- Volver al inicio con correcciones pide confirmación (todavía no se guardan: E2-05).
+- Volver al inicio ya no pide confirmación: las correcciones se guardan solas (ver "Guardado en el dispositivo").
+- Corregir una nota de un compás dudoso lo da por revisado (ver "Compases dudosos"). Deshacer no lo vuelve a marcar.
 
 ### Qué hace cada edición (`lib/scoreEdit.ts`)
 
@@ -88,7 +92,7 @@ Las notas se identifican por su **índice**: el orden de los `<note>` en el docu
 
 ### Deshacer y rehacer
 
-`App.tsx` guarda `history = { past, future }` con versiones `{ musicxml, selected }` (hasta 100). Cada edición apila la versión anterior y vacía `future`. Deshacer / rehacer vuelve también la nota que estaba elegida. `history.past.length > 0` = la partitura tiene correcciones (para E2-05: guardar `screen.musicxml`).
+`App.tsx` guarda `history = { past, future }` con versiones `{ musicxml, selected }` (hasta 100). Cada edición apila la versión anterior y vacía `future`. Deshacer / rehacer vuelve también la nota que estaba elegida. El historial no se guarda: al reabrir una partitura guardada empieza vacío.
 
 ### Del dibujo al XML (`lib/noteMap.ts`)
 
@@ -98,6 +102,51 @@ OSMD no guarda de qué `<note>` sale cada nota dibujada. Después de cada `rende
 - El toque se pasa a coordenadas del SVG (`getScreenCTM().inverse()`); la posición de cada nota es `PositionAndShape.AbsolutePosition` (centro de la cabeza, en unidades de OSMD = 10 unidades del SVG). Cuenta hasta 28 px de pantalla.
 - La marca: el `<path>` de la cabeza de esa nota (en un acorde, la cabeza más cercana a su posición) se pinta con `style.fill`, y un `<rect>` va al principio del SVG (detrás de todo). Se vuelve a poner después de cada `render()` (zoom, ancho, corrección).
 - Una corrección en una partitura de ~300 notas tarda ~0,25 s hasta verse.
+
+## Guardado en el dispositivo (E2-05)
+
+Sin cuentas: todo queda en el navegador (IndexedDB), en este dispositivo. `lib/library.ts` usa IndexedDB a mano (sin librerías): base `partituras` (versión 1), almacén `scores` con clave `id`.
+
+```ts
+type SavedScore = {
+  id: string                 // crypto.randomUUID (o uno armado a mano si no hay https)
+  title: string              // el de OSMD, o el nombre del archivo sin extensión
+  composer: string
+  filename: string
+  createdAt: number          // ms
+  updatedAt: number          // ms; la lista se ordena por esto
+  originalXml: string        // el MusicXML leído, sin correcciones
+  musicxml: string           // el corregido actual
+  doubtful: { measure: number; reason: string }[]  // dudosos que faltan revisar
+  warnings: string[]
+}
+```
+
+Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción quedó escrita), `getScore(id)` (o `null`), `listScores()` (resúmenes sin los XML, la más reciente primero, con `doubtfulCount`), `deleteScore(id)`, `musicXmlFilename(título)`, `cleanDoubtful(lista)`.
+
+**Cuándo se guarda** (`App.tsx`, sin botón "Guardar"):
+
+- Lo leído por el servidor se guarda solo apenas OSMD lo dibuja (si no se puede dibujar, no se guarda).
+- El ejemplo y los MusicXML abiertos directo se guardan recién con la **primera corrección** (así abrir el ejemplo no llena la lista). Desde ahí se siguen guardando aunque se deshaga todo.
+- Después de cada cambio (corrección, deshacer, rehacer, "Revisado") se guarda con 700 ms de espera; si llegan varios seguidos, va el último. Solo se escribe si cambió algo (XML, título, compositor o dudosos).
+- Al volver al inicio, al pasar a otra app (`visibilitychange` oculto) o al cerrar (`pagehide`) se guarda en el momento lo que estaba esperando.
+- En el encabezado, debajo del título, aparece "Guardando…" / "Guardado" (verde) por 2,5 s en lugar del compositor. Si falla (lleno, modo privado), un aviso rojo arriba de la partitura pide descargar el MusicXML.
+- La primera vez se pide `navigator.storage.persist()` para que el navegador no lo borre si se queda sin espacio.
+
+**Inicio → "Tus partituras"**: solo si hay alguna. Lista (la más reciente primero) con título, compositor, fecha ("hoy, 14:32", "ayer, 9:05", "12 nov.") y, en ámbar, "N compases para revisar". Tocar abre la versión corregida con sus dudosos (sin historial de deshacer). El tacho borra con confirmación (`window.confirm`). Abajo: "Se guardan solo en este dispositivo y navegador." Con lista, el dibujo y el título del inicio se achican y la lista va debajo de los botones.
+
+**Descargar MusicXML**: en el menú **⋯** del encabezado. Nombre = título sin `\ / : * ? " < > |` ni caracteres de control, hasta 80 letras, `.musicxml` (si queda vacío, `partitura.musicxml`). En pantallas táctiles, si el navegador puede compartir archivos (`navigator.canShare({ files })`, el iPhone) abre la hoja de compartir ("Guardar en Archivos", etc.); si no, o en la compu (donde compartir abriría un diálogo en vez de bajarlo), descarga con un link (`<a download>` con un Blob `application/vnd.recordare.musicxml+xml`).
+
+**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado.
+
+## Compases dudosos (E2-06)
+
+Vienen del servidor en `doubtful_measures` (ver `docs/arquitectura.md`): número de compás desde 1 = posición del `<measure>` en la parte + 1 (`NoteInfo.measure + 1`, `SourceMeasure.measureListIndex + 1`). Se guardan con la partitura y se van sacando al revisarlos. El ejemplo y los MusicXML abiertos directo no tienen.
+
+- **Marca**: `markMeasures` (`lib/noteMap.ts`) pone un `<rect class="measure-mark">` amarillo suave (`#ffc93c`, 32 %) al principio del SVG (detrás de todo, también de la marca de la nota elegida), del ancho del compás y de todos los pentagramas del sistema, con un poco de aire arriba y abajo. Se vuelve a dibujar después de cada `render()` (zoom, ancho, corrección) y cuando cambia la lista.
+- **Aviso arriba** (fuera de Corregir): "La lectura no está segura de N compases. Revisalos: están marcados en amarillo." con ‹ **Revisar** ›. Cualquiera de los tres pasa a Corregir y elige la **primera nota** del compás dudoso (siguiente o anterior a la nota elegida, dando la vuelta); la nota se lleva a la vista como siempre.
+- **En Corregir**, arriba de la barra de corrección (prop `top` de `EditBar`): si la nota elegida está en un compás dudoso, "Compás N: motivo" con ‹ › y **Revisado**; si no, "N compases para revisar" con ‹ ›. "Revisado" lo saca y pasa al siguiente que quede.
+- Corregir una nota de un compás dudoso también lo saca. Todo se guarda solo.
 
 ## Subida
 
@@ -111,7 +160,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…", **Corregir** (lápiz; se esconde mientras se corrige) y lupas −/+. En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 
