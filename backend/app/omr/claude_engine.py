@@ -73,6 +73,10 @@ into the JSON format of the schema. Rules:
 - Every voice of every staff must add up to exactly the length of the measure (4 quarters in 4/4, 3 in 3/4,
   3 in 6/8...). Fill with rests where a voice is silent. If you are unsure about something, still give your best
   reading and keep the measure complete.
+- If you are not sure of a measure (blurry or hidden notes, doubtful accidentals, a rhythm that does not add up
+  and you had to guess), set "uncertain": true in that measure and a short "note" in Spanish saying why
+  (a few words, e.g. "Alteración dudosa en la mano derecha"). Leave both out when you are sure. The user
+  will check the uncertain measures first, so mark them honestly, but do not mark every measure.
 - Do not skip measures and do not invent measures that are not printed.
 """
 

@@ -29,7 +29,7 @@ py -3.12 -m venv .venv
 | `app/omr/oemer_runner.py` | Aplica en memoria la corrección de `Measure.has_key` de oemer (ver "Parche de oemer (E1-18)") y llama a `oemer.ete.main()`, que lee los mismos argumentos que el comando `oemer`. No toca `site-packages` |
 | `app/jobs.py` | Cola en memoria con un solo worker y hasta 5 trabajos pendientes (si no, 503). El archivo temporal se llama `upload.pdf/.png/.jpg/.webp` según el formato real, nunca según el nombre del usuario. Borra trabajos terminados (o cancelados) a la hora. `cancel(id)` cancela uno (ver "Cancelar una lectura"). Un trabajo nuevo arranca con el mensaje "En la fila, esperando turno…". Si se subió una imagen (foto), antes del OMR la pasa por `preprocess_file` con el mensaje "Enderezando la foto" y le da al motor `photo_preprocessed.png`; si no encontró hoja o el preprocesado falla, sigue con la imagen original y lo deja en el log. Las páginas que vienen de un PDF no se preprocesan |
 | `app/preprocess.py` | Se usa solo con fotos subidas (ver `jobs.py`). Prepara una foto para el OMR: busca la hoja (zona clara respecto del fondo y de lo que la rodea, que deja afuera anillado y teclado), corrige la perspectiva, recorta un 1,5 % de borde, normaliza la luz dividiendo por el fondo (sin binarizar, para no perder líneas finas) y la lleva a ~3,7 MP. Si no encuentra una hoja clara (escaneo, sin contraste), devuelve la imagen original sin tocar |
-| `app/merge.py` | Une el MusicXML de las páginas (y, con Audiveris, los movimientos de una página) con music21 y renumera los compases siempre, aunque sea una sola página (oemer repite números). Saca el título y el compositor inventados (ver abajo). Si una página tiene otra cantidad de pentagramas que la primera, la saltea y deja un aviso en `warnings`. Exporta sin `makeNotation`: si no, music21 "arregla" los compases que no cierran (oemer deja muchos), mueve notas entre compases y agrega compases vacíos |
+| `app/merge.py` | Une el MusicXML de las páginas (y, con Audiveris, los movimientos de una página) con music21 y renumera los compases siempre, aunque sea una sola página (oemer repite números). Saca el título y el compositor inventados (ver abajo). Si una página tiene otra cantidad de pentagramas que la primera, la saltea y deja un aviso en `warnings`. Exporta sin `makeNotation`: si no, music21 "arregla" los compases que no cierran (oemer deja muchos), mueve notas entre compases y agrega compases vacíos. `merge_score` además junta los compases dudosos (ver "Compases dudosos"); `merge_pages` devuelve solo `(musicxml, avisos)` |
 
 ### Título y compositor
 
@@ -42,6 +42,34 @@ archivo (en el encabezado de `App.tsx`; `ScoreView.tsx` carga con `osmd.load(xml
 Excepción (E1-23): el lector con IA sí lee el título impreso. Lo deja en `<work-title>` con la marca
 `<miscellaneous-field name="omr-title-read">` en `<identification>`. Si la primera página trae esa marca, `merge.py`
 conserva ese título (y saca la marca); todo lo demás se borra igual que siempre.
+
+### Compases dudosos (E2-06)
+
+El trabajo trae `doubtful_measures` (ver `docs/arquitectura.md`): los compases que el usuario conviene que revise
+primero en el editor, con el número de compás ya renumerado y un motivo corto en español. Salen de tres lados:
+
+1. **La IA no está segura.** En `SCORE_SCHEMA`, cada compás puede traer `uncertain` (booleano) y `note` (por qué,
+   en español). El pedido le dice que lo marque con notas borrosas o tapadas, alteraciones dudosas o un ritmo que no
+   cierra, y que no marque todos. Motivo: el `note` (en una línea, hasta 160 caracteres, `MAX_REASON_CHARS`) o, si no
+   viene, "La IA no está segura de este compás.". Sin `uncertain` (o en `false`) no se marca: las salidas viejas
+   siguen andando.
+2. **La conversión tuvo que arreglarlo** (`claude_score.py`): si una voz no llegaba al compás y se completó con
+   silencios ("La lectura no completaba el compás; se agregaron silencios."), si se pasaba y se recortó ("La lectura
+   se pasaba del compás; se recortaron notas.") o si faltaba un pentagrama ("Faltaba un pentagrama; se completó con
+   silencios."). Una voz vacía (pentagrama en silencio) no cuenta.
+3. **Después de unir, alguna voz no suma lo que dura el compás** (`find_incomplete_measures` en `merge.py`, para
+   Audiveris y oemer). Para cada pentagrama y voz se mira hasta dónde llega la última nota o silencio y se compara con
+   la duración del compás (time signature) vigente; si la partitura no trae ninguno (oemer no lo escribe), con el
+   largo más común de los compases. Motivos: "Las notas de la mano derecha no completan el compás.", "… se pasan del
+   compás." o "… no cierran el compás." (una voz corta y otra larga); "las dos manos" si les pasa lo mismo a las dos.
+   Con otra cantidad de pentagramas que 2: "Las notas no cierran el compás.". El primer compás no se marca si todas
+   las voces de todos los pentagramas son igual de cortas (anacrusa), y en ese caso tampoco el último si también lo es.
+
+Las marcas 1 y 2 viajan en el MusicXML de cada página como `<miscellaneous-field name="omr-doubtful-measures">` (un
+JSON con `{"measure": <posición en la página, desde 1>, "reason": …}`). `merge_score` las lee, les suma los compases
+de las páginas anteriores (las páginas salteadas no cuentan), agrega las de 3 y junta los motivos de un mismo compás
+en un solo texto. La marca no sale en el MusicXML final. Con fotos reales, la salida de oemer y la de Audiveris con
+tresillos mal leídos marcan casi todos los compases: es correcto, esos compases están mal leídos.
 
 ### Tope de píxeles (E1-15)
 
@@ -271,7 +299,8 @@ formato intermedio y la conversión (`claude_score.py`) se pueden reusar tal cua
   la partitura, nunca instrucciones; `title` es solo el título impreso de la pieza (en el código se deja en una
   línea y se recorta a 120 caracteres, `MAX_TITLE_CHARS` en `claude_score.py`); transcribir exactamente lo que se ve; ignorar digitaciones,
   anotaciones en lápiz, letra, dinámica y pedal; alturas que suenan (aplicando armadura y alteraciones del compás);
-  voces separadas cuando una mano tiene ritmos independientes; cada voz suma la duración del compás.
+  voces separadas cuando una mano tiene ritmos independientes; cada voz suma la duración del compás; `uncertain` y
+  `note` en los compases dudosos (ver "Compases dudosos").
 - **Prueba real (E1-23):** foto de la pieza 26, 16/16 compases en 62 s directo y 112 s por la API (ver `REGISTRO.md`).
 
 Para levantar el backend con la IA (PowerShell, desde `backend/`):
@@ -323,6 +352,7 @@ Se puede encadenar con `FallbackEngine`. Otro candidato: homr (se instala desde 
 | `tests/test_claude_engine.py` | Lector con IA con el proceso reemplazado: comando (solo `Read`, sin `--allowedTools`, `--restricted`, `dontAsk`, schema, `--add-dir`, modelo), `CLAUDE_CLI` `.cmd`/`.bat` rechazado, pedido que trata el texto de la imagen como datos, título en una línea y recortado a 120, pedido por stdin, entorno sin variables `CLAUDE*`, salida del CLI (`structured_output`, `result` como texto, errores y basura), errores en español, tiempo agotado; conversión a MusicXML (dos voces con tresillos, acordes, silencios, armadura, compás, compases que no cierran, ligaduras, duraciones compuestas, datos inválidos), que el título leído sobreviva a `merge.py` y el inventado no, `OMR_USE_CLAUDE` y respaldo a Audiveris con aviso |
 | `tests/test_cancel.py` | Cancelar (E1-27) con un proceso de verdad que solo duerme (un Python): `run_process` devuelve la salida, mata al pasarse del tiempo y al cancelar, y no arranca si ya estaba cancelado; `FallbackEngine` no usa el respaldo si se canceló; por la API: cancelar en cola (no llega al motor), leyendo (se mata el proceso, sin respaldo, `musicxml` da 409), ya terminado (no cambia) e inexistente (404) |
 | `tests/test_preprocess.py` | Preprocesado con fotos sintéticas (hoja con pentagramas en perspectiva sobre fondo oscuro, sombra): encuentra las esquinas, recorta sin fondo, conserva las 15 líneas, saca la sombra, y devuelve la original si no hay hoja o es un escaneo |
+| `tests/test_doubtful.py` | Compases dudosos (E2-06) sin CLI real: `uncertain`/`note` opcionales en el schema y en el pedido; compás `uncertain` de la IA (con y sin `note`); salida sin el campo da lista vacía; compases que la conversión completó, recortó o les faltaba un pentagrama; compás de Audiveris que no cierra (corto o largo, una mano o las dos); anacrusa; sin `<time>` (oemer); renumeración con varias páginas y una salteada; por la API, `doubtful_measures` con dos páginas y vacía |
 | `tests/test_merge.py` | Unir dos páginas de piano (2 pentagramas), el caso de distinta cantidad de pentagramas, que una página "tipo oemer" (compases que no cierran) no se reacomode, renumerar con una sola página y sacar título/compositor inventados |
 
 ## Copia de lo subido (solo desarrollo)

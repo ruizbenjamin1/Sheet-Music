@@ -6,11 +6,14 @@ con llave), voces con `stream.Voice` y duraciones en negras como fracción ("1/3
 de tresillo, "3/2" = negra con puntillo).
 
 Cada voz tiene que llenar el compás. Si le falta, se completa con silencios; si le sobra,
-se recorta. Las dos cosas quedan en el log como advertencia (no le llegan al usuario).
+se recorta. Las dos cosas quedan en el log y el compás se marca como dudoso (E2-06), igual
+que los que la IA marca con `uncertain` (con un `note` que dice por qué). Las marcas viajan
+en el MusicXML de la página (`DOUBTFUL_FIELD`) y `merge.py` las pasa a `doubtful_measures`.
 """
 
 from __future__ import annotations
 
+import json
 import logging
 import re
 import xml.etree.ElementTree as ET
@@ -20,7 +23,7 @@ from typing import Any
 from music21 import chord, clef, duration, key, layout, meter, note, stream, tie
 from music21.musicxml.m21ToXml import GeneralObjectExporter
 
-from ..merge import TITLE_READ_FIELD
+from ..merge import DOUBTFUL_FIELD, TITLE_READ_FIELD, clean_reason
 
 log = logging.getLogger(__name__)
 
@@ -106,7 +109,17 @@ SCORE_SCHEMA: dict[str, Any] = {
                             "required": ["voices"],
                             "additionalProperties": False,
                         },
-                    }
+                    },
+                    "uncertain": {
+                        "type": "boolean",
+                        "description": "True if you are not sure of this measure (blurry notes, doubtful "
+                        "accidentals, rhythm that does not add up).",
+                    },
+                    "note": {
+                        "type": "string",
+                        "description": "Only with uncertain: a few words in Spanish saying why, "
+                        "e.g. 'Notas borrosas en la mano izquierda'.",
+                    },
                 },
                 "required": ["staves"],
                 "additionalProperties": False,
@@ -172,8 +185,20 @@ def _time_signature(data: dict) -> meter.TimeSignature:
     return ts
 
 
-def _fit_voice(events: list[dict], bar: Fraction, where: str) -> list[tuple[list[str], Fraction, bool]]:
-    """Normaliza los eventos de una voz y hace que sumen exactamente `bar`."""
+FILLED = "La lectura no completaba el compás; se agregaron silencios."
+TRIMMED = "La lectura se pasaba del compás; se recortaron notas."
+MISSING_STAFF = "Faltaba un pentagrama; se completó con silencios."
+UNCERTAIN = "La IA no está segura de este compás."
+
+
+def _fit_voice(
+    events: list[dict], bar: Fraction, where: str, fixes: list[str] | None = None
+) -> list[tuple[list[str], Fraction, bool]]:
+    """Normaliza los eventos de una voz y hace que sumen exactamente `bar`.
+
+    Si tuvo que recortar o completar, lo anota en `fixes` (motivos para el usuario).
+    """
+    fixes = fixes if fixes is not None else []
     out: list[tuple[list[str], Fraction, bool]] = []
     total = Fraction(0)
     for ev in events:
@@ -192,15 +217,18 @@ def _fit_voice(events: list[dict], bar: Fraction, where: str) -> list[tuple[list
                 pitches.append(m21)
         if total >= bar:
             log.warning("%s: la voz se pasa del compás; recorto lo que sobra", where)
+            fixes.append(TRIMMED)
             break
         if total + ql > bar:
             log.warning("%s: la voz se pasa del compás (%s de %s); recorto", where, total + ql, bar)
+            fixes.append(TRIMMED)
             ql = bar - total
         out.append((pitches, ql, bool(ev.get("tie")) and bool(pitches)))
         total += ql
     if total < bar:
         if out:
             log.warning("%s: la voz suma %s y el compás %s; completo con un silencio", where, total, bar)
+            fixes.append(FILLED)
         out.append(([], bar - total, False))
     return out
 
@@ -233,8 +261,12 @@ def _build_events(
             pending[voice_key] = set(pitches)
 
 
-def build_score(data: dict) -> stream.Score:
-    """Arma la partitura de music21 a partir del formato intermedio."""
+def build_score(data: dict, doubtful: list[dict] | None = None) -> stream.Score:
+    """Arma la partitura de music21 a partir del formato intermedio.
+
+    Si se pasa `doubtful`, le agrega los compases dudosos: {"measure": <posición desde 1>, "reason": …}.
+    """
+    doubtful = doubtful if doubtful is not None else []
     if not isinstance(data, dict) or not isinstance(data.get("measures"), list) or not data["measures"]:
         raise ScoreFormatError("la lectura no trae compases")
     clefs = [c for c in (data.get("clefs") or []) if c in ("treble", "bass")][:4]
@@ -257,6 +289,9 @@ def build_score(data: dict) -> stream.Score:
     for number, mdata in enumerate(data["measures"], start=1):
         staff_list = mdata.get("staves") if isinstance(mdata, dict) else None
         staff_list = staff_list if isinstance(staff_list, list) else []
+        reasons: list[str] = []
+        if isinstance(mdata, dict) and mdata.get("uncertain") is True:
+            reasons.append(clean_reason(mdata.get("note")) or UNCERTAIN)
         if len(staff_list) > len(staves):
             log.warning("Compás %s: la IA leyó %s pentagramas y hay %s; ignoro los de más",
                         number, len(staff_list), len(staves))
@@ -273,10 +308,11 @@ def build_score(data: dict) -> stream.Score:
             voices = [v for v in voices if v.get("events")] or [{"events": []}]
             if not staff_list or s_idx >= len(staff_list):
                 log.warning("Compás %s: falta el pentagrama %s; pongo un silencio", number, s_idx + 1)
+                reasons.append(MISSING_STAFF)
             multi = len(voices) > 1
             for v_idx, vdata in enumerate(voices):
                 where = f"Compás {number}, pentagrama {s_idx + 1}, voz {v_idx + 1}"
-                events = _fit_voice(vdata.get("events") or [], bar, where)
+                events = _fit_voice(vdata.get("events") or [], bar, where, reasons)
                 stem = ("up" if v_idx % 2 == 0 else "down") if multi else None
                 if multi:
                     v = stream.Voice(id=str(v_idx + 1))
@@ -285,6 +321,8 @@ def build_score(data: dict) -> stream.Score:
                 else:
                     _build_events(m, events, pending, (s_idx, v_idx), stem)
             part.append(m)
+        if reasons:
+            doubtful.append({"measure": number, "reason": clean_reason(" ".join(dict.fromkeys(reasons)))})
 
     for part in staves:
         score.insert(0, part)
@@ -301,7 +339,8 @@ def _copy_ts(ts: meter.TimeSignature) -> meter.TimeSignature:
 
 def to_musicxml(data: dict) -> str:
     """Formato intermedio -> MusicXML (texto). Si trae título, lo deja marcado como leído."""
-    score = build_score(data)
+    doubtful: list[dict] = []
+    score = build_score(data, doubtful)
     xml = GeneralObjectExporter(score).parse().decode("utf-8")
     title = data.get("title")
     # Una línea y corto: se muestra en la app y no tiene que poder traer otra cosa (E1-26).
@@ -314,13 +353,19 @@ def to_musicxml(data: dict) -> str:
         work = ET.Element("work")
         ET.SubElement(work, "work-title").text = title
         root.insert(0, work)
-        iden = root.find("identification")
-        if iden is None:
-            iden = ET.Element("identification")
-            root.insert(1, iden)
-        misc = iden.find("miscellaneous")
-        if misc is None:
-            misc = ET.SubElement(iden, "miscellaneous")
-        field = ET.SubElement(misc, "miscellaneous-field", name=TITLE_READ_FIELD)
-        field.text = "true"
+        _misc_field(root, TITLE_READ_FIELD, "true")
+    if doubtful:
+        _misc_field(root, DOUBTFUL_FIELD, json.dumps(doubtful, ensure_ascii=False))
     return '<?xml version="1.0" encoding="UTF-8"?>\n' + ET.tostring(root, encoding="unicode")
+
+
+def _misc_field(root: ET.Element, name: str, text: str) -> None:
+    """Agrega un `<miscellaneous-field>` en `<identification>` (lo crea si no está)."""
+    iden = root.find("identification")
+    if iden is None:
+        iden = ET.Element("identification")
+        root.insert(1 if root.find("work") is not None else 0, iden)
+    misc = iden.find("miscellaneous")
+    if misc is None:
+        misc = ET.SubElement(iden, "miscellaneous")
+    ET.SubElement(misc, "miscellaneous-field", name=name).text = text

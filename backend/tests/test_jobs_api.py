@@ -76,7 +76,7 @@ def test_pdf_de_varias_paginas_llega_a_done(client, use_engine):
     assert res.status_code == 202
     body = res.json()
     assert body["filename"] == "vals.pdf" and body["has_result"] is False
-    assert set(body) == {"id", "filename", "status", "message", "page", "pages", "warnings", "error", "has_result"}
+    assert set(body) == {"id", "filename", "status", "message", "page", "pages", "warnings", "doubtful_measures", "error", "has_result"}
 
     job = _wait(client, body["id"])
     assert job["status"] == "done", job

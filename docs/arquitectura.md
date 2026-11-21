@@ -32,9 +32,27 @@ Trabajo (recién creado viene con `status: "queued"` y `message: "En la fila, es
   "status": "queued | running | done | error | cancelled",
   "message": "Leyendo página 2 de 3",
   "page": 2, "pages": 3,
-  "warnings": [], "error": null, "has_result": false
+  "warnings": [], "doubtful_measures": [], "error": null, "has_result": false
 }
 ```
+
+`doubtful_measures` (E2-06) lista los compases que conviene revisar primero en el editor. Viene vacía hasta que el
+trabajo termina (y si no hay dudas, o si se canceló):
+
+```json
+"doubtful_measures": [
+  { "measure": 5, "reason": "Alteración dudosa en la mano derecha" },
+  { "measure": 12, "reason": "Las notas de la mano izquierda no completan el compás." }
+]
+```
+
+- `measure`: número de compás en el MusicXML que devuelve `GET …/musicxml` (ya renumerado de corrido, desde 1, con
+  todas las páginas unidas). Ordenados de menor a mayor y sin repetir.
+- `reason`: texto corto en español (hasta 160 caracteres) para mostrar al usuario. Si hay varios motivos para el
+  mismo compás, vienen juntos en el mismo texto.
+- Se marcan los compases en los que el lector con IA dice que no está segura, los que hubo que completar o recortar
+  al convertir, y los que después de unir tienen alguna voz que no suma lo que dura el compás (Audiveris, oemer).
+  Detalle en `docs/omr.md`, "Compases dudosos". El MusicXML no trae la marca.
 
 Errores:
 

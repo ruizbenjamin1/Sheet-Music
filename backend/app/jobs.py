@@ -17,7 +17,7 @@ from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from .merge import merge_pages
+from .merge import merge_score
 from .omr import OmrCancelled, OmrEngine, OmrError
 from .omr.base import CancelToken, Notifier, cancellable, notifying
 from .pages import SUFFIXES, InputError, kind_of_format, to_page_images
@@ -64,6 +64,8 @@ class Job:
     pages: int = 0
     musicxml: str | None = None
     warnings: list[str] = field(default_factory=list)
+    # Compases para revisar primero (E2-06): [{"measure": n, "reason": "…"}].
+    doubtful_measures: list[dict] = field(default_factory=list)
     error: str | None = None
     finished_at: float | None = None
     # Internos (no van en la API): para cancelar.
@@ -88,6 +90,7 @@ class Job:
             "page": self.page,
             "pages": self.pages,
             "warnings": self.warnings,
+            "doubtful_measures": self.doubtful_measures,
             "error": self.error,
             "has_result": self.musicxml is not None,
         }
@@ -160,6 +163,7 @@ class JobManager:
                 return job
             job.status, job.message, job.error = "cancelled", CANCELLED, None
             job.musicxml = None
+            job.doubtful_measures = []
             job.finished_at = time.time()
         if job.future is not None and job.future.cancel():
             log.info("Trabajo %s cancelado antes de empezar", job.id)
@@ -216,9 +220,15 @@ class JobManager:
 
         job.token.check()
         job.update(message="Armando la partitura")
-        musicxml, merge_warnings = merge_pages(pages_xml)
+        merged = merge_score(pages_xml)
         job.token.check()
-        job.update(musicxml=musicxml, warnings=engine_warnings + merge_warnings, status="done", message="Listo")
+        job.update(
+            musicxml=merged.musicxml,
+            warnings=engine_warnings + merged.warnings,
+            doubtful_measures=merged.doubtful_measures,
+            status="done",
+            message="Listo",
+        )
 
     @staticmethod
     def _notifier(job: Job, kind: str, page: int, pages: int, warnings: list[str]) -> Notifier:
