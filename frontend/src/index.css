@@ -762,6 +762,198 @@ summary:focus-visible {
   overflow-wrap: anywhere;
 }
 
+/* ---------- Corrección (barra de edición abajo, en lugar del reproductor) ---------- */
+
+.topbar-edit {
+  flex: none;
+  gap: 6px;
+  min-height: 40px;
+  padding: 6px 12px 6px 10px;
+  border-radius: 999px;
+  font-size: 0.9rem;
+}
+
+.topbar-edit .icon {
+  width: 18px;
+  height: 18px;
+}
+
+/* En modo corrección, tocar la partitura elige notas. */
+.score-paper.is-editing {
+  border-color: color-mix(in srgb, var(--accent) 60%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
+  cursor: pointer;
+}
+
+@media (max-width: 599px) {
+  .score-paper.is-editing {
+    box-shadow: inset 0 3px 0 color-mix(in srgb, var(--accent) 60%, transparent);
+  }
+}
+
+.edit-bar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  padding: 8px calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  border-top: 1px solid var(--border);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  backdrop-filter: saturate(1.6) blur(14px);
+  -webkit-backdrop-filter: saturate(1.6) blur(14px);
+  box-shadow: var(--shadow);
+}
+
+.edit {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 560px;
+  margin: 0 auto;
+}
+
+.edit-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 48px;
+}
+
+.edit-status {
+  flex: 1;
+  min-width: 0;
+  padding-right: 4px;
+}
+
+.edit-note {
+  display: -webkit-box;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 1.25;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.edit-hint {
+  color: var(--muted);
+  font-size: 0.92rem;
+  line-height: 1.3;
+}
+
+.edit-sub {
+  color: var(--muted);
+  font-size: 0.75rem;
+  line-height: 1.3;
+}
+
+.edit-done {
+  min-width: 76px;
+  margin-left: 4px;
+  border-radius: 999px;
+}
+
+.edit-msg {
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 0.88rem;
+}
+
+.edit-row {
+  display: flex;
+  align-items: stretch;
+  gap: 4px;
+}
+
+.edit-tool {
+  display: inline-flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 48px;
+  padding: 2px;
+  border: 1.5px solid transparent;
+  border-radius: 12px;
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
+  transition:
+    transform 0.08s ease,
+    background-color 0.15s ease;
+}
+
+.edit-tool .icon {
+  width: 24px;
+  height: 24px;
+}
+
+.edit-tool.has-caption .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.edit-caption {
+  margin-top: 1px;
+  color: var(--muted);
+  font-size: 0.66rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.edit-tool[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.edit-tool:active:not(:disabled) {
+  transform: scale(0.95);
+  filter: brightness(0.94);
+}
+
+.edit-tool:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.edit-tool:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.edit-sep {
+  flex: none;
+  width: 1px;
+  margin: 8px 1px;
+  background: var(--border);
+}
+
+.edit-text-btn {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 46px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  font-size: 0.9rem;
+  white-space: nowrap;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .edit-tool:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

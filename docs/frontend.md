@@ -10,12 +10,16 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
+npm test         # pruebas de lib/scoreEdit (node --test, sin navegador)
 ```
 
 ## Organización
 
 - `src/App.tsx`: la app. Tres pantallas en un estado `screen`: `home` (subir), `reading` (progreso) y `score` (encabezado + partitura + barra del reproductor). Si el backend no responde muestra un aviso, pero igual se puede abrir un MusicXML o el ejemplo. Diseño de cada pantalla: ver "Pantallas (celular primero)".
-- `src/components/ScoreView.tsx`: dibuja un MusicXML con OSMD y expone la instancia (ver abajo). Se carga con `React.lazy` para no bajar OSMD hasta que hace falta.
+- `src/components/ScoreView.tsx`: dibuja un MusicXML con OSMD y expone la instancia (ver abajo). Se carga con `React.lazy` para no bajar OSMD hasta que hace falta. En modo corrección, tocar una nota la elige y la marca.
+- `src/components/EditBar.tsx`: barra de corrección (ver "Corrección").
+- `src/lib/scoreEdit.ts`: ediciones sobre el MusicXML (DOM del XML, sin OSMD). Pruebas en `tests/scoreEdit.test.ts` (con `@xmldom/xmldom` como DOM en Node).
+- `src/lib/noteMap.ts`: relaciona cada nota dibujada por OSMD con su `<note>` del XML, busca la nota más cercana a un toque y dibuja la marca de la elegida.
 - `src/components/Player.tsx`: reproductor (reproducir / pausa / detener / velocidad) con el cursor de OSMD. Detalle en `docs/audio.md`. Exporta también `PianoCredits` (créditos de los samples).
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
@@ -36,14 +40,64 @@ npm run lint     # oxlint
 
 ```tsx
 <ScoreView
-  musicxml={string}                 // MusicXML sin comprimir
+  musicxml={string}                 // MusicXML sin comprimir (la versión actual, con correcciones)
   zoom?={number}                    // zoom del usuario (1 = normal), se multiplica por el automático
   onOsmdChange?={(osmd: OpenSheetMusicDisplay | null) => void}
   onError?={(mensaje: string) => void}
+  editing?={boolean}                // modo corrección: tocar una nota la elige
+  selected?={number | null}         // índice del <note> elegido (ver indexNotes)
+  onSelect?={(index: number | null, overlapping: number) => void}
 />
 ```
 
-`onOsmdChange` recibe la instancia ya cargada y dibujada, y `null` cuando se desmonta o cambia la partitura. `App.tsx` la guarda en el estado `osmd`; los controles de reproducción van en la barra fija de abajo (`<section className="player-bar">`).
+`onOsmdChange` recibe la instancia ya cargada y dibujada, y `null` cuando se desmonta o mientras se vuelve a cargar después de una corrección. `App.tsx` la guarda en el estado `osmd` (y guarda aparte título y compositor, para que no parpadeen al redibujar); los controles de reproducción van en la barra fija de abajo (`<section className="player-bar">`).
+
+Hay **una instancia de OSMD por montaje**: cuando cambia `musicxml` (una corrección, deshacer, rehacer) se vuelve a llamar `osmd.load()` en la misma instancia y `render()`. OSMD deja el dibujo viejo hasta el `render()`, y mientras tanto el papel guarda su alto (`min-height`) para que la página no salte. Las cargas van en fila. Si el dibujo falla después de una corrección, `App` vuelve a la versión anterior y lo avisa en la barra de corrección.
+
+## Corrección (E2-01 a E2-03)
+
+**Fuente de verdad: el MusicXML** (`screen.musicxml` en `App.tsx`). Cada edición parsea el texto con `DOMParser`, cambia solo los `<note>` que toca (y lo mínimo alrededor), lo serializa y se vuelve a dibujar. El reproductor toca siempre lo dibujado: OSMD pasa a `null` y vuelve, y `Player` recalcula los pasos.
+
+### Cómo se usa
+
+- Botón **Corregir** (lápiz) en el encabezado de la partitura. La barra del reproductor se cambia por la **barra de corrección** (`EditBar`, fija abajo) y el reproductor se desmonta (se frena lo que sonaba). **Listo** vuelve al reproductor con la versión corregida.
+- **Tocar una nota** la elige: la cabeza se pinta de azul (`#3b4cca`, siempre sobre papel blanco) con un recuadro detrás. Arriba de la barra se ve qué es ("Fa♯4 · negra con puntillo · tresillo", "Silencio de blanca"). Si en el mismo lugar hay dos notas (dos voces en la misma cabeza), se avisa "tocá de nuevo para elegirla" y cada toque pasa a la siguiente. Tocar donde no hay notas saca la selección. La nota elegida se lleva a la vista arriba de la barra (`scrollIntoView` con `scroll-padding`).
+- Barra (celular primero, botones de 44–48 px, en la zona del pulgar), de arriba abajo:
+  1. qué nota es · Deshacer · Rehacer · **Listo**;
+  2. altura: bajar / subir un **grado**, bajar / subir **½ tono**, **♭ ♮ ♯** (el que tiene la nota se ve marcado);
+  3. figura: redonda, blanca, negra, corchea, semicorchea y **puntillo** (dibujos propios en SVG);
+  4. **Silencio** (en un silencio dice "A nota"), **Borrar**, **+ Acorde**, **− Acorde**.
+  Los botones que no aplican quedan apagados (por ejemplo, alturas en un silencio). Si una edición no se puede hacer, el motivo aparece en rojo en la barra.
+- La barra mide su alto y lo pone en `--bar-h` (lo usan el `padding` de abajo de la partitura y el `scroll-padding`).
+- En la compu, atajos: ↑/↓ grado, Mayús+↑/↓ medio tono, ←/→ nota anterior / siguiente de la misma voz, Supr/Retroceso borrar, Esc sacar la selección, Ctrl+Z deshacer, Ctrl+Y o Ctrl+Mayús+Z rehacer.
+- Volver al inicio con correcciones pide confirmación (todavía no se guardan: E2-05).
+
+### Qué hace cada edición (`lib/scoreEdit.ts`)
+
+Las notas se identifican por su **índice**: el orden de los `<note>` en el documento (parte → compás → elemento). `indexNotes(doc)` devuelve para cada uno parte, compás, pentagrama, voz, momento dentro del compás (en redondas, siguiendo `<duration>`, `<backup>`, `<forward>` y `<chord/>`), altura, figura, puntillos, tresillo, `divisions`, armadura, clave y pulso. Solo `score-partwise` (si no, la barra avisa que no se puede corregir).
+
+- **Grado**: cambia `<step>` (y la octava al pasar de si a do) con la alteración que pide la armadura.
+- **½ tono**: suma o resta un semitono y lo escribe según la armadura (Fa♯ en Sol mayor); fuera de la armadura, sostenidos al subir y bemoles al bajar (salvo armaduras con bemoles).
+- **♯ ♭ ♮**: pone `<alter>` 1, -1 o 0. En MusicXML `<alter>` es la altura real; el signo que se dibuja lo calcula OSMD (armadura y compás), por eso se borra `<accidental>` al cambiar la altura.
+- Al cambiar la altura se sacan las **ligaduras de prolongación** de la nota y de su pareja (si no, quedarían colgando).
+- **Figura y puntillo**: a todo el acorde. `<duration>` = `divisions` × 4 × figura × puntillo × (normal / actual si hay `<time-modification>`): el tresillo se mantiene. Si no da entero, se multiplican `divisions` y todas las duraciones de la parte (no cambia ningún tiempo). Las notas que siguen en la misma voz se corren (para arreglar compases que la lectura dejó cortos o largos) y se ajusta el `<backup>` siguiente para que **las otras voces no se muevan**. Las barras de corcheas se rearman en el grupo (corcheas y semicorcheas, con ganchos); una nota que vuelve a ser corchea se une con las vecinas sin barra del mismo pulso.
+- **Silencio**: la nota (o el acorde entero) pasa a `<rest/>` de la misma duración, sin plica ni barras; en un silencio, vuelve a nota (en la línea del medio del pentagrama o en `display-step`).
+- **Borrar**: en un acorde saca esa nota; si es sola, queda un silencio de igual duración (no se rompe el compás).
+- **+ Acorde**: agrega con `<chord/>` una nota una tercera arriba de la más aguda (con la armadura), con la misma figura y tresillo, y la deja elegida para moverla con ↑ ↓. **− Acorde**: saca la elegida; si es la primera del acorde, la segunda toma su lugar (así no se pierden barras ni tresillos).
+- Los elementos nuevos van en el orden de la DTD de `<note>`. Al serializar se agrega `<?xml …?>` si falta.
+
+### Deshacer y rehacer
+
+`App.tsx` guarda `history = { past, future }` con versiones `{ musicxml, selected }` (hasta 100). Cada edición apila la versión anterior y vacía `future`. Deshacer / rehacer vuelve también la nota que estaba elegida. `history.past.length > 0` = la partitura tiene correcciones (para E2-05: guardar `screen.musicxml`).
+
+### Del dibujo al XML (`lib/noteMap.ts`)
+
+OSMD no guarda de qué `<note>` sale cada nota dibujada. Después de cada `render()` se recorren `GraphicSheet.MeasureList` → `staffEntries` → `graphicalVoiceEntries` → `notes` y se aparean con `indexNotes` por **parte** (`Instrument.IdString` = `id` del `<part>`), **compás** (`SourceMeasure.measureListIndex`), **pentagrama** (índice del `Staff` en el instrumento) y **voz** (`Voice.VoiceId` = `<voice>`). Dentro de eso: si hay la misma cantidad de momentos y las alturas coinciden, uno a uno en orden de tiempo; si no, por momento dentro del compás (`VoiceEntry.Timestamp`), juntando notas del XML que empiezan a la vez sin `<chord/>` (OSMD las junta), y lo que sobra por orden. Dentro de un acorde, por altura MIDI (`halfTone + 12`). Los adornos (`<grace/>`) van de a uno.
+
+- Probado con 20 MusicXML (el ejemplo, salidas de Audiveris, oemer y de la lectura con IA: dos voces en un pentagrama, voces repartidas entre pentagramas, acordes, tresillos, silencios de compás, adornos): todas las notas apareadas con la misma altura, voz y compás. Y 40 ediciones al azar por partitura: OSMD siempre dibuja y el apareo sigue completo.
+- El toque se pasa a coordenadas del SVG (`getScreenCTM().inverse()`); la posición de cada nota es `PositionAndShape.AbsolutePosition` (centro de la cabeza, en unidades de OSMD = 10 unidades del SVG). Cuenta hasta 28 px de pantalla.
+- La marca: el `<path>` de la cabeza de esa nota (en un acorde, la cabeza más cercana a su posición) se pinta con `style.fill`, y un `<rect>` va al principio del SVG (detrás de todo). Se vuelve a poner después de cada `render()` (zoom, ancho, corrección).
+- Una corrección en una partitura de ~300 notas tarda ~0,25 s hasta verse.
 
 ## Subida
 
@@ -57,7 +111,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…", y lupas −/+. La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…", **Corregir** (lápiz; se esconde mientras se corrige) y lupas −/+. En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 

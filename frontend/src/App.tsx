@@ -3,14 +3,17 @@ import {
   lazy,
   Suspense,
   useEffect,
+  useMemo,
   useRef,
   useState,
   useSyncExternalStore,
   type ChangeEvent,
   type ReactNode,
 } from 'react'
+import EditBar from './components/EditBar'
 import Player, { PianoCredits } from './components/Player'
 import { getHealth, readScore, type JobStatus } from './lib/api'
+import { applyEdit, indexNotes, isPartwise, parseMusicXml, type EditOp, type NoteInfo } from './lib/scoreEdit'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
@@ -19,6 +22,8 @@ const SAMPLE_URL = '/samples/oda-a-la-alegria.musicxml'
 const MAX_UPLOAD_MB = 20
 /** Zoom del usuario sobre el automático (ver ScoreView). */
 const ZOOM_LEVELS = [0.7, 0.85, 1, 1.2, 1.45, 1.75]
+/** Cuántas versiones se guardan para deshacer. */
+const UNDO_LIMIT = 100
 
 // Pantalla táctil (celular, tablet): ahí "Sacar una foto" es la acción principal.
 // En la compu la cámara no aplica y se ofrece elegir un archivo.
@@ -37,7 +42,13 @@ type Backend = 'checking' | 'ok' | 'down'
 type Screen =
   | { name: 'home' }
   | { name: 'reading'; filename: string; job: JobStatus | null }
+  /** `musicxml` es la versión actual, con las correcciones (la que se dibuja y se toca). */
   | { name: 'score'; musicxml: string; filename: string; warnings: string[] }
+
+/** Una versión de la partitura para deshacer / rehacer, con la nota que estaba elegida. */
+type Version = { musicxml: string; selected: number | null }
+type History = { past: Version[]; future: Version[] }
+const EMPTY_HISTORY: History = { past: [], future: [] }
 
 function isMusicXml(text: string): boolean {
   return /<score-(partwise|timewise)[\s>]/.test(text)
@@ -54,9 +65,25 @@ export default function App() {
   const [notice, setNotice] = useState<string | null>(null)
   // Instancia de OSMD de la partitura en pantalla; la usa el reproductor.
   const [osmd, setOsmd] = useState<OpenSheetMusicDisplay | null>(null)
+  // Título y compositor de la partitura (se guardan para que no parpadeen mientras se redibuja una corrección).
+  const [meta, setMeta] = useState({ title: '', composer: '' })
   const abortRef = useRef<AbortController | null>(null)
   const [zoom, setZoom] = useState(1)
   const touch = useTouch()
+
+  // Corrección (E2-01 a E2-03). Las versiones anteriores quedan en `history` para deshacer;
+  // `history.past.length > 0` quiere decir que la partitura tiene correcciones.
+  const [editing, setEditing] = useState(false)
+  const [selected, setSelected] = useState<number | null>(null)
+  const [overlapping, setOverlapping] = useState(0)
+  const [history, setHistory] = useState<History>(EMPTY_HISTORY)
+  const [editMessage, setEditMessage] = useState<string | null>(null)
+
+  const scoreXml = screen.name === 'score' ? screen.musicxml : null
+  const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
+  const editable = editDoc ? isPartwise(editDoc) : false
+  const notes: NoteInfo[] = useMemo(() => (editDoc ? indexNotes(editDoc) : []), [editDoc])
+  const selectedNote = selected !== null ? (notes[selected] ?? null) : null
 
   useEffect(() => {
     let alive = true
@@ -74,6 +101,26 @@ export default function App() {
   function resetMessages() {
     setError(null)
     setNotice(null)
+  }
+
+  function handleOsmdChange(instance: OpenSheetMusicDisplay | null) {
+    setOsmd(instance)
+    if (instance) {
+      setMeta({
+        title: instance.Sheet?.TitleString?.trim() ?? '',
+        composer: instance.Sheet?.ComposerString?.trim() ?? '',
+      })
+    }
+  }
+
+  /** Muestra una partitura nueva: sin correcciones ni historial. */
+  function openScore(musicxml: string, filename: string, warnings: string[]) {
+    setMeta({ title: '', composer: '' })
+    setEditing(false)
+    setSelected(null)
+    setHistory(EMPTY_HISTORY)
+    setEditMessage(null)
+    setScreen({ name: 'score', musicxml, filename, warnings })
   }
 
   async function handleScan(e: ChangeEvent<HTMLInputElement>) {
@@ -98,7 +145,7 @@ export default function App() {
         },
         controller.signal,
       )
-      setScreen({ name: 'score', musicxml: result.musicxml, filename: file.name, warnings: result.warnings })
+      openScore(result.musicxml, file.name, result.warnings)
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') {
         setNotice('Cancelaste la lectura.')
@@ -132,7 +179,7 @@ export default function App() {
       setError('Ese archivo no parece un MusicXML. Elegí un archivo .musicxml o .xml exportado de un editor de partituras.')
       return
     }
-    setScreen({ name: 'score', musicxml: text, filename: file.name, warnings: [] })
+    openScore(text, file.name, [])
   }
 
   async function handleSample() {
@@ -142,7 +189,7 @@ export default function App() {
       if (!res.ok) throw new Error()
       const text = await res.text()
       if (!isMusicXml(text)) throw new Error()
-      setScreen({ name: 'score', musicxml: text, filename: 'Oda a la alegría', warnings: [] })
+      openScore(text, 'Oda a la alegría', [])
     } catch {
       setError('No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.')
     }
@@ -153,15 +200,147 @@ export default function App() {
   }
 
   function handleShowError(message: string) {
+    // Si falla el dibujo después de una corrección, se vuelve a la versión anterior.
+    if (editing && history.past.length > 0) {
+      const prev = history.past[history.past.length - 1]
+      setHistory({ past: history.past.slice(0, -1), future: history.future })
+      setScoreXml(prev.musicxml)
+      setSelected(prev.selected)
+      setEditMessage(message)
+      return
+    }
     setError(message)
     setScreen({ name: 'home' })
   }
 
   function goHome() {
+    if (
+      history.past.length > 0 &&
+      !window.confirm('Si volvés, se pierden las correcciones de esta partitura (todavía no se guardan). ¿Volver igual?')
+    ) {
+      return
+    }
     resetMessages()
     setZoom(1)
+    setEditing(false)
+    setSelected(null)
+    setHistory(EMPTY_HISTORY)
     setScreen({ name: 'home' })
   }
+
+  function setScoreXml(musicxml: string) {
+    setScreen((s) => (s.name === 'score' ? { ...s, musicxml } : s))
+  }
+
+  // ---------- Corrección ----------
+
+  function startEditing() {
+    setEditMessage(null)
+    setSelected(null)
+    setEditing(true)
+  }
+
+  function stopEditing() {
+    setEditing(false)
+    setSelected(null)
+    setEditMessage(null)
+  }
+
+  function handleSelect(index: number | null, overlap: number) {
+    setEditMessage(null)
+    setSelected(index)
+    setOverlapping(overlap)
+  }
+
+  function handleEdit(op: EditOp) {
+    if (scoreXml === null || selected === null) return
+    const result = applyEdit(scoreXml, selected, op)
+    if (!result.ok) {
+      setEditMessage(result.error)
+      return
+    }
+    setEditMessage(null)
+    if (result.xml === scoreXml) return
+    setHistory((h) => ({ past: [...h.past, { musicxml: scoreXml, selected }].slice(-UNDO_LIMIT), future: [] }))
+    setScoreXml(result.xml)
+    setSelected(result.selected)
+    setOverlapping(0)
+  }
+
+  function handleUndo() {
+    if (scoreXml === null || history.past.length === 0) return
+    const prev = history.past[history.past.length - 1]
+    setHistory({ past: history.past.slice(0, -1), future: [{ musicxml: scoreXml, selected }, ...history.future] })
+    setScoreXml(prev.musicxml)
+    setSelected(prev.selected)
+    setOverlapping(0)
+    setEditMessage(null)
+  }
+
+  function handleRedo() {
+    if (scoreXml === null || history.future.length === 0) return
+    const next = history.future[0]
+    setHistory({ past: [...history.past, { musicxml: scoreXml, selected }], future: history.future.slice(1) })
+    setScoreXml(next.musicxml)
+    setSelected(next.selected)
+    setOverlapping(0)
+    setEditMessage(null)
+  }
+
+  /** La nota siguiente (o anterior) de la misma voz, saltando las otras notas del acorde. */
+  function moveSelection(delta: 1 | -1) {
+    if (!selectedNote) return
+    for (let i = selectedNote.index + delta; i >= 0 && i < notes.length; i += delta) {
+      const n = notes[i]
+      if (n.partId !== selectedNote.partId) break
+      if (n.voice === selectedNote.voice && n.staff === selectedNote.staff && !n.chord) {
+        handleSelect(i, 0)
+        return
+      }
+    }
+  }
+
+  // Atajos de teclado en la compu mientras se corrige.
+  const keyHandlerRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  useEffect(() => {
+    keyHandlerRef.current = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null
+      if (target?.closest('input, textarea, select')) return
+      const mod = e.ctrlKey || e.metaKey
+      if (mod && e.key.toLowerCase() === 'z') {
+        e.preventDefault()
+        if (e.shiftKey) handleRedo()
+        else handleUndo()
+        return
+      }
+      if (mod && e.key.toLowerCase() === 'y') {
+        e.preventDefault()
+        handleRedo()
+        return
+      }
+      if (mod || e.altKey || selected === null) return
+      const actions: Record<string, () => void> = {
+        ArrowUp: () => handleEdit(e.shiftKey ? { kind: 'semitone', delta: 1 } : { kind: 'step', delta: 1 }),
+        ArrowDown: () => handleEdit(e.shiftKey ? { kind: 'semitone', delta: -1 } : { kind: 'step', delta: -1 }),
+        ArrowLeft: () => moveSelection(-1),
+        ArrowRight: () => moveSelection(1),
+        Delete: () => handleEdit({ kind: 'delete' }),
+        Backspace: () => handleEdit({ kind: 'delete' }),
+        Escape: () => handleSelect(null, 0),
+      }
+      const action = actions[e.key]
+      if (action) {
+        e.preventDefault()
+        action()
+      }
+    }
+  })
+  useEffect(() => {
+    if (!editing) return
+    const onKey = (e: KeyboardEvent) => keyHandlerRef.current(e)
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [editing])
 
   function changeZoom(step: number) {
     setZoom((z) => {
@@ -175,11 +354,11 @@ export default function App() {
   }
 
   if (screen.name === 'score') {
-    const title = osmd?.Sheet?.TitleString?.trim() || stripExtension(screen.filename) || 'Partitura sin título'
-    const composer = osmd?.Sheet?.ComposerString?.trim() ?? ''
+    const title = meta.title || stripExtension(screen.filename) || 'Partitura sin título'
+    const composer = meta.composer
     const zoomIndex = ZOOM_LEVELS.indexOf(zoom)
     return (
-      <div className="score-screen">
+      <div className={`score-screen${editing ? ' is-editing' : ''}`}>
         <header className="topbar">
           <div className="topbar-inner">
             <button type="button" className="icon-btn" onClick={goHome} aria-label="Volver y abrir otra partitura">
@@ -189,6 +368,12 @@ export default function App() {
               <h1>{title}</h1>
               {composer && <p>{composer}</p>}
             </div>
+            {!editing && (
+              <button type="button" className="btn btn-quiet topbar-edit" onClick={startEditing} disabled={!osmd}>
+                <PencilIcon />
+                <span>Corregir</span>
+              </button>
+            )}
             <div className="zoom" role="group" aria-label="Tamaño de la partitura">
               <button
                 type="button"
@@ -232,15 +417,39 @@ export default function App() {
               </p>
             }
           >
-            <ScoreView musicxml={screen.musicxml} zoom={zoom} onOsmdChange={setOsmd} onError={handleShowError} />
+            <ScoreView
+              musicxml={screen.musicxml}
+              zoom={zoom}
+              onOsmdChange={handleOsmdChange}
+              onError={handleShowError}
+              editing={editing}
+              selected={selected}
+              onSelect={handleSelect}
+            />
           </Suspense>
 
           <PianoCredits />
         </main>
 
-        <section className="player-bar" aria-label="Reproducción">
-          <Player osmd={osmd} />
-        </section>
+        {editing ? (
+          <EditBar
+            note={selectedNote}
+            notes={notes}
+            editable={editable}
+            overlapping={overlapping}
+            message={editMessage}
+            canUndo={history.past.length > 0}
+            canRedo={history.future.length > 0}
+            onEdit={handleEdit}
+            onUndo={handleUndo}
+            onRedo={handleRedo}
+            onDone={stopEditing}
+          />
+        ) : (
+          <section className="player-bar" aria-label="Reproducción">
+            <Player osmd={osmd} />
+          </section>
+        )}
       </div>
     )
   }
@@ -429,6 +638,15 @@ function ZoomOutIcon() {
     <Icon>
       <circle cx="11" cy="11" r="6.5" />
       <path d="M8 11h6M16 16l4 4" />
+    </Icon>
+  )
+}
+
+function PencilIcon() {
+  return (
+    <Icon>
+      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
+      <path d="M13.5 6.5l4 4" />
     </Icon>
   )
 }

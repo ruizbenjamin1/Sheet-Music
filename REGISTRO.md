@@ -18,6 +18,16 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E2-06 (servidor) — Compases dudosos  (2026-11-21)
+- `doubtful_measures` en el trabajo: compases que la IA marca como inseguros y los que no cierran (completados o recortados, o voces que no suman). Falta mostrarlos en el editor.
+- pytest 154/154.
+
+### E2-01 a E2-03 — Editor de notas  (2026-11-21)
+- Botón "Corregir": tocar una nota la elige (con dos voces en el mismo lugar, otro toque pasa a la otra); barra con grado/½ tono, ♭ ♮ ♯, figuras y puntillo, silencio, borrar, ± acorde, deshacer/rehacer, "Listo".
+- `scoreEdit.ts` edita el MusicXML (respeta tresillos y no mueve las otras voces); `noteMap.ts` aparea notas dibujadas con `<note>` (verificado en 20 partituras y 240 ediciones al azar).
+- El reproductor toca la versión corregida. npm test 18/18, lint y build OK.
+- Decisiones a confirmar con Benjamin: cambiar una figura corre las notas siguientes de esa voz; "Silencio" en un acorde silencia todo el acorde.
+
 ### E1-26 y E1-27 — Correcciones de la auditoría final  (2026-11-20)
 - E1-26: el CLI de Claude corre con `--restricted`, `--tools Read`, `--add-dir` y `dontAsk`, sin regla allow amplia. Verificado: lee el archivo de la carpeta del trabajo y rechaza uno de afuera. Rechaza CLI `.cmd`/`.bat`. Pedido endurecido: el texto de la imagen son datos, no instrucciones; título recortado a 120 caracteres.
 - E1-27: `DELETE /api/jobs/{id}` (en cola: se saca; leyendo: se mata el proceso y sus hijos; terminado: 200 sin cambios). El frontend lo manda al tocar Cancelar.

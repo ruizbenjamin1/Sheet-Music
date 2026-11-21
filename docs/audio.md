@@ -20,7 +20,7 @@ Recorrer la partitura con el cursor de OSMD, un paso por posición:
 - Duración = `note.Length.RealValue` redondas. Ligaduras: si `note.NoteTie` existe y la nota no es `NoteTie.StartNote`, saltarla; si es la primera, sumar el largo de todas las de `NoteTie.Notes`.
 - Tempo: `osmd.Sheet.DefaultStartTempoInBpm` (si no hay, 100). Segundos por redonda = `240 / bpm`.
 
-Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length }] }`, `totalLength`, `bpm`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir".
+Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length }] }`, `totalLength`, `bpm`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir", y otra vez después de cada corrección (`ScoreView` avisa `null` y vuelve a pasar la instancia al redibujar; mientras se corrige el reproductor no está montado).
 
 ## Reproducir
 
