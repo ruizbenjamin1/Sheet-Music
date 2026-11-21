@@ -7,7 +7,8 @@ Todo en el navegador con Tone.js (`tone` 15).
 - `Tone.Sampler` con los samples **Salamander Grand Piano** (CC-BY 3.0, Alexander Holm) desde `https://tonejs.github.io/audio/salamander/`. Archivos `A0.mp3`, `C1.mp3`, `Ds1.mp3`, `Fs1.mp3`, `A1.mp3` … `C8.mp3` (el `#` va como `s` en el nombre del archivo).
 - `Tone.start()` tiene que llamarse desde un clic del usuario (política de audio de los navegadores), sin `await` antes: ver "Arrancar el audio".
 - Créditos de los samples: se muestran en chico abajo de la partitura (`PianoCredits` de `Player.tsx`: "Sonido de piano: Salamander Grand Piano, de Alexander Holm (CC BY 3.0)", con link a la licencia). Si después hay pantalla "Acerca de", repetirlos ahí.
-- Los samples se bajan recién al primer "Reproducir" (mientras tanto se ve "Cargando el piano…"; si fallan, un error que pide revisar la conexión). El `Sampler` se libera (`dispose()`) al salir de la pantalla de la partitura.
+- Los samples se bajan recién al primer "Reproducir" o al primer toque de una nota en Corregir (mientras tanto se ve "Cargando el piano…"; si fallan, un error que pide revisar la conexión).
+- **Piano compartido** (`src/lib/piano.ts`): Tone.js (`loadTone()`, `toneIfLoaded()`), `ensureRunning()`, un único `Sampler` (`loadPiano()`, `loadedSampler()`, estado con `onSamplesState()`), `stopAudio()` y `playNotesNow()`. Lo usan el reproductor y el sonido del editor, así los samples se bajan una sola vez aunque se entre y salga de Corregir. `App` llama `disposePiano()` al salir de la pantalla de la partitura (frena el Transport, cancela lo programado y hace `dispose()` del `Sampler`; si estaba cargando, la carga vieja se descarta).
 
 ## De OSMD a notas
 
@@ -20,14 +21,14 @@ Recorrer la partitura con el cursor de OSMD, un paso por posición:
 - Duración = `note.Length.RealValue` redondas. Ligaduras: si `note.NoteTie` existe y la nota no es `NoteTie.StartNote`, saltarla; si es la primera, sumar el largo de todas las de `NoteTie.Notes`.
 - Tempo: `osmd.Sheet.DefaultStartTempoInBpm` (si no hay, 100). Segundos por redonda = `240 / bpm`.
 
-Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length }] }`, `totalLength`, `bpm`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir", y otra vez después de cada corrección (`ScoreView` avisa `null` y vuelve a pasar la instancia al redibujar; mientras se corrige el reproductor no está montado).
+Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length }], measure }`, `totalLength`, `bpm`; `measure` = `Iterator.CurrentMeasureIndex`, desde 0, el mismo número que `measureListIndex` y que `NoteInfo.measure`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir" o al tocar un compás (y en Corregir, en cada "Tocar desde…"), y otra vez después de cada corrección (`ScoreView` avisa `null` y vuelve a pasar la instancia al redibujar; mientras se corrige el reproductor no está montado).
 
 ## Reproducir
 
 Componente `src/components/Player.tsx` (`<Player osmd={osmd} />`, dentro de la barra fija de abajo `<section className="player-bar">`). Un solo botón grande hace Reproducir / Seguir (`handlePlay`) o Pausa (`handlePause`) según el estado; al lado, Detener y Velocidad (desplegable).
 
 - Tone.js se carga con `import('tone')` cuando se monta el reproductor (pantalla de la partitura), no en la inicial. Así, al hacer clic, `Tone.start()` se llama directo en el clic, antes de cualquier espera. Si se toca "Reproducir" antes de que Tone termine de bajar, no se arranca nada: se ve "Cargando… En un momento tocá Reproducir otra vez" y, cuando está, "Listo. Tocá Reproducir otra vez" (arrancar el audio después de un `await` no anda en iOS).
-- Cada paso se programa con `transport.schedule(cb, "<ticks>i")` (redondas × `PPQ` × 4) y el cursor se mueve con `Tone.getDraw().schedule(() => cursor.next(), time)` en el mismo tiempo, así lo que se ve coincide con lo que suena.
+- La programación está en `schedulePlayback(tone, sampler, score, osmd, { fromStep, speed, isCurrent, onEnd })` de `playback.ts` (la usan el reproductor y "Tocar desde acá" del editor). Cada paso se programa con `transport.schedule(cb, "<ticks>i")` (redondas × `PPQ` × 4, restando el momento del primer paso) y el cursor se mueve con `Tone.getDraw().schedule(() => cursor.next(), time)` en el mismo tiempo, así lo que se ve coincide con lo que suena.
 - `Draw.expiration` se sube a 3600 s: por defecto Tone descarta los dibujos atrasados más de 0,25 s (pestaña en segundo plano, celular lento) y el cursor quedaría corrido.
 - Tone 15 a veces dispara dos veces el mismo evento del Transport (redondeo de ticks): cada paso guarda el último índice tocado y no repite.
 - Al final de la pieza hay un evento que frena todo y vuelve el cursor al principio.
@@ -36,6 +37,7 @@ Componente `src/components/Player.tsx` (`<Player osmd={osmd} />`, dentro de la b
 - Si la partitura cambia (`osmd` pasa a `null` u otra instancia) o se sale de la pantalla: Transport stop/cancel, `Draw.cancel()`, y los eventos ya programados no tocan el cursor viejo.
 - Al cambiar el ancho o el zoom, `ScoreView` redibuja (`render()`) y el cursor queda donde estaba (probado: sigue avanzando en el dibujo nuevo).
 - En desarrollo, cada paso con notas se loguea con `console.debug('[player] paso', …)` (nivel "Verbose" en la consola); en el build no está.
+- **Empezar desde un compás** (fuera de Corregir): tocar un compás de la partitura (`ScoreView` → `onMeasureTap`, con `measureAt()` de `lib/noteMap.ts`: el ancho del compás y todos los pentagramas del sistema, con 5 unidades de aire arriba y abajo) lleva el cursor al **primer paso de ese compás** (`firstStepOfMeasure`; con repeticiones, la primera vez que pasa) y en la barra se ve "Empieza en el compás N · Desde el principio". "Reproducir" arranca desde ahí. Si está sonando, salta y sigue desde ese compás; si estaba en pausa, queda frenado ahí. Detener, el final de la pieza o "Desde el principio" vuelven al compás 1. Abajo de la partitura dice "Tocá un compás para que el reproductor empiece desde ahí." Para llevar el cursor (escondido, así no mueve la pantalla en cada salto) se usa `moveCursorToStep` (`reset()` + `next()` N veces + `show()`).
 - Todavía no: repeticiones / saltos más allá de lo que haga el iterador de OSMD, cambios de tempo en el medio, dinámicas (todas las notas con la misma fuerza).
 
 ## Arrancar el audio (y el iPhone)
@@ -58,6 +60,20 @@ En dev por la red local (`http://192.168.x.x:5173`) el service worker no corre: 
 Con `import.meta.env.DEV`, arriba a la derecha de la barra del reproductor hay una pestañita "dev" (un `<details>` plegado) que al tocarla muestra: si Tone cargó, estado del `AudioContext`, estado de los samples (`sin pedir` / `cargando` / `cargados` / `error`), `navigator.audioSession.type` (o "no hay"), si se detectó iPhone/iPad y el último error. En el build no está.
 
 Probado en Chromium sin ventana (Playwright, `--autoplay-policy=user-gesture-required`, con un iPhone simulado por user agent): `resume()` y el `<audio>` salen con `navigator.userActivation.isActive` verdadero, `audioSession.type` pasa a `playback`, samples bloqueados y `resume()` colgado muestran su mensaje, suspender el contexto mientras suena deja "Seguir" y lo retoma. WebKit de Playwright no está instalado: en iPhone real falta probar.
+
+## Sonido al corregir (E2-04)
+
+Hook `useEditAudio(osmd)` (`src/lib/useEditAudio.ts`), usado por `App` con la instancia solo mientras se corrige (`editing ? osmd : null`).
+
+- **Elegir una nota** (tocarla o ← →) la hace sonar 0,6 s (`triggerAttackRelease` con todas las alturas a la vez); si es un acorde, suena entero (`chordOf`). Los silencios no suenan. Las alturas salen del MusicXML (`NoteInfo.midi`), no del dibujo.
+- **Cambiar la altura** (grado, ½ tono, ♯ ♭ ♮) o **+ Acorde**: suena solo la nota nueva, apenas se leen las notas nuevas (antes de que OSMD termine de redibujar). Figura, puntillo, silencio, borrar, deshacer y rehacer no suenan. Ir a un compás dudoso (‹ › / Revisar) tampoco.
+- **Primer toque**: `handleSelect` / `handleEdit` llaman `prime()` dentro del gesto: `unlockAppleAudio()` + `ensureRunning()` (sin `await` antes) y después baja los samples. Si el piano todavía no cargó, esa nota no suena (no queda sonando tarde) y la barra muestra "Cargando el sonido del piano…"; la siguiente ya suena. Si Tone.js todavía no bajó, ese toque solo lo pide. Si fallan los samples: "No pude cargar el sonido del piano. Revisá tu conexión." en chico, sin cortar la corrección; el próximo toque reintenta.
+- **Interruptor** "sonido / sin sonido" (parlante) a la derecha de "Tocar desde…": encendido por defecto, se guarda en `localStorage` (`partituras.sonidoAlCorregir` = `1` / `0`). Apaga solo el sonido al elegir y cambiar notas.
+- **"Tocar desde el compás N"** (fila arriba de las alturas): toca desde el primer paso del compás de la nota elegida (si está en un compás dudoso, es ese) o, sin nota elegida, desde el compás 1, hasta el final o hasta **Detener** (el mismo botón). El cursor de OSMD se muestra y sigue lo que suena (mismo `schedulePlayback`), a velocidad normal (100 %). Al terminar o detener, el cursor se vuelve a esconder.
+- **Sin fugas**: elegir otra nota, editar (la partitura se redibuja: `osmd` pasa a `null`), ir a un dudoso, "Listo", volver al inicio o abrir otra partitura frenan lo que suena (`transport.stop()` + `cancel()`, `Draw.cancel()`, `releaseAll()`). Una carga en curso que termina tarde no arranca nada (contador de corridas). Si el `AudioContext` deja de estar en `running` mientras toca, se frena.
+- En desarrollo se loguea `[editor] suena [midi…]`, `[editor] sin sonar (el piano no cargó todavía)` y `[editor] paso N compás M …`.
+
+Probado en Chromium sin ventana (Playwright, `--autoplay-policy=user-gesture-required`, 390 × 844 con iPhone emulado y 1280 × 800) con el ejemplo y un espía en `Sampler.prototype.triggerAttackRelease`: cada toque dispara una sola vez la altura MIDI de la nota que dice la barra (Mi4 = 64, Fa4 = 65), 0,6 s; subir un grado / ½ tono y + Acorde disparan la nota nueva; tocar el acorde dispara las dos; un silencio y el interruptor apagado no disparan nada; "Tocar desde el compás 5" y el reproductor desde el compás 5 empiezan en un paso del compás 5; después de Detener, Listo y volver al inicio el Transport queda `stopped` con 0 eventos y 0 dibujos pendientes.
 
 ## Más adelante
 

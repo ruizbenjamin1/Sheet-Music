@@ -20,6 +20,21 @@ type Props = {
   onDone: () => void
   /** Algo para mostrar arriba de la barra (por ejemplo, el aviso de compases dudosos). */
   top?: ReactNode
+  /** Sonido al corregir y "Tocar desde acá" (E2-04). */
+  sound?: SoundProps
+}
+
+export type SoundProps = {
+  /** Sonido al elegir o cambiar una nota. */
+  enabled: boolean
+  onToggle: () => void
+  state: 'idle' | 'loading' | 'playing'
+  /** Compás (desde 1) desde el que toca "Tocar desde acá". */
+  measure: number
+  onPlay: () => void
+  onStop: () => void
+  /** Aviso chico (cargando el piano, error). */
+  status: string | null
 }
 
 const FIGURES: { type: NoteType; label: string }[] = [
@@ -44,6 +59,7 @@ export default function EditBar({
   onRedo,
   onDone,
   top,
+  sound,
 }: Props) {
   const ref = useRef<HTMLElement>(null)
 
@@ -98,6 +114,8 @@ export default function EditBar({
             {message}
           </p>
         )}
+
+        {sound && <SoundRow {...sound} />}
 
         <div className="edit-row" role="group" aria-label="Altura">
           <ToolButton label="Bajar un grado" caption="grado" onClick={() => onEdit({ kind: 'step', delta: -1 })} disabled={!ops?.stepDown}>
@@ -169,6 +187,54 @@ export default function EditBar({
         </div>
       </div>
     </section>
+  )
+}
+
+/** "Tocar desde el compás N" / "Detener" y el interruptor de sonido al corregir. */
+function SoundRow({ enabled, onToggle, state, measure, onPlay, onStop, status }: SoundProps) {
+  const playing = state !== 'idle'
+  return (
+    <div className="edit-sound">
+      <div className="edit-row">
+        <button
+          type="button"
+          className={`btn edit-play${playing ? ' is-playing' : ''}`}
+          onClick={playing ? onStop : onPlay}
+        >
+          {state === 'loading' ? (
+            <span className="spinner" aria-hidden="true" />
+          ) : (
+            <Svg>
+              {playing ? (
+                <rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor" stroke="none" />
+              ) : (
+                <path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5Z" fill="currentColor" stroke="none" />
+              )}
+            </Svg>
+          )}
+          {playing ? 'Detener' : `Tocar desde el compás ${measure}`}
+        </button>
+        <button
+          type="button"
+          className="edit-tool edit-sound-toggle has-caption"
+          onClick={onToggle}
+          aria-pressed={enabled}
+          aria-label="Sonido al corregir"
+          title={enabled ? 'Sonido al corregir: encendido' : 'Sonido al corregir: apagado'}
+        >
+          <Svg>
+            <path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5Z" />
+            {enabled ? <path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11" /> : <path d="m16 9.5 5 5M21 9.5l-5 5" />}
+          </Svg>
+          <span className="edit-caption">{enabled ? 'sonido' : 'sin sonido'}</span>
+        </button>
+      </div>
+      {status && (
+        <p className="edit-sound-status" role="status">
+          {status}
+        </p>
+      )}
+    </div>
   )
 }
 

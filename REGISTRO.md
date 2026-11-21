@@ -18,6 +18,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E2-04 — Sonido al corregir y reproducir desde un compás  (2026-11-21)
+- En Corregir: la nota o acorde tocado suena 0,6 s; al cambiar altura suena la nueva; botón "Tocar desde el compás N" e interruptor de sonido (recordado). Fuera de Corregir: tocar un compás hace que el reproductor empiece ahí.
+- Piano compartido (`lib/piano.ts`) entre reproductor y editor. Probado con espías del sampler en Chromium; falta el iPhone.
+
 ### E2-10 — Duraciones como MuseScore  (2026-11-21)
 - Alargar se come las notas siguientes de esa voz (la tapada en parte pasa a silencio); acortar deja silencios. Las otras voces no se mueven. Si la figura no entra antes de la barra o del tresillo, se rechaza con un aviso que dice lo máximo que entra.
 - npm test 35/35; 3300 ediciones al azar sin romper compases.

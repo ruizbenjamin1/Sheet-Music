@@ -4,6 +4,7 @@ import {
   highlightNote,
   mapNotes,
   markMeasures,
+  measureAt,
   notesNear,
   type Highlight,
   type MappedNote,
@@ -38,6 +39,8 @@ export type ScoreViewProps = {
   onSelect?: (index: number | null, overlapping: number) => void
   /** Compases dudosos (números desde 1) para marcar con fondo amarillo (E2-06). */
   doubtful?: number[]
+  /** Fuera de Corregir: se tocó un compás (0 = el primero). El reproductor empieza desde ahí. */
+  onMeasureTap?: (measure: number) => void
 }
 
 type Phase = 'loading' | 'ready' | 'error'
@@ -71,6 +74,7 @@ export default function ScoreView({
   selected = null,
   onSelect,
   doubtful = NO_MEASURES,
+  onMeasureTap,
 }: ScoreViewProps) {
   const paperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -100,10 +104,12 @@ export default function ScoreView({
   const onOsmdChangeRef = useRef(onOsmdChange)
   const onErrorRef = useRef(onError)
   const onSelectRef = useRef(onSelect)
+  const onMeasureTapRef = useRef(onMeasureTap)
   useEffect(() => {
     onOsmdChangeRef.current = onOsmdChange
     onErrorRef.current = onError
     onSelectRef.current = onSelect
+    onMeasureTapRef.current = onMeasureTap
   })
 
   /** Las notas del dibujo actual con su `<note>` (se calcula una vez por dibujo). */
@@ -292,10 +298,17 @@ export default function ScoreView({
   }, [doubtfulKey])
 
   function handleTap(e: MouseEvent<HTMLDivElement>) {
-    if (!editingRef.current || !osmdRef.current) return
+    if (!osmdRef.current) return
     const target = e.target as Element
     const svg = target.closest('svg') ?? containerRef.current?.querySelector('svg')
     if (!svg) return
+    if (!editingRef.current) {
+      // Fuera de Corregir: tocar un compás elige desde dónde reproducir.
+      const container = containerRef.current
+      const measure = container ? measureAt(osmdRef.current, container, svg, e.clientX, e.clientY) : null
+      if (measure !== null) onMeasureTapRef.current?.(measure)
+      return
+    }
     const near = notesNear(mapped(), svg, e.clientX, e.clientY, TAP_RADIUS)
     if (near.length === 0) {
       onSelectRef.current?.(null, 0)
@@ -324,7 +337,7 @@ export default function ScoreView({
         className={`score-paper${editing ? ' is-editing' : ''}`}
         ref={paperRef}
         hidden={phase === 'error'}
-        onClick={editing ? handleTap : undefined}
+        onClick={editing || onMeasureTap ? handleTap : undefined}
       >
         <div ref={containerRef} />
       </div>

@@ -11,7 +11,7 @@ import {
   type ReactNode,
 } from 'react'
 import EditBar from './components/EditBar'
-import Player, { PianoCredits } from './components/Player'
+import Player, { PianoCredits, type StartRequest } from './components/Player'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
 import {
@@ -24,7 +24,9 @@ import {
   type SavedScore,
   type ScoreSummary,
 } from './lib/library'
-import { applyEdit, indexNotes, isPartwise, parseMusicXml, type EditOp, type NoteInfo } from './lib/scoreEdit'
+import { disposePiano } from './lib/piano'
+import { applyEdit, chordOf, indexNotes, isPartwise, parseMusicXml, type EditOp, type NoteInfo } from './lib/scoreEdit'
+import { useEditAudio } from './lib/useEditAudio'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
@@ -96,6 +98,13 @@ type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 type Version = { musicxml: string; selected: number | null }
 type History = { past: Version[]; future: Version[] }
 const EMPTY_HISTORY: History = { past: [], future: [] }
+/** Ediciones después de las que suena la nota cambiada (la altura nueva o la nota agregada al acorde). */
+const SOUNDING_EDITS = new Set<EditOp['kind']>(['step', 'semitone', 'alter', 'chordAdd'])
+
+/** Las alturas MIDI que suenan (sin silencios ni notas sin altura). */
+function midisOf(list: NoteInfo[]): number[] {
+  return list.filter((n) => !n.rest && n.midi !== null).map((n) => n.midi as number)
+}
 
 function isMusicXml(text: string): boolean {
   return /<score-(partwise|timewise)[\s>]/.test(text)
@@ -151,6 +160,12 @@ export default function App() {
   const [overlapping, setOverlapping] = useState(0)
   const [history, setHistory] = useState<History>(EMPTY_HISTORY)
   const [editMessage, setEditMessage] = useState<string | null>(null)
+  // Sonido al corregir y "Tocar desde acá" (E2-04): solo con la partitura dibujada en modo Corregir.
+  const editAudio = useEditAudio(editing ? osmd : null)
+  // Después de una edición que cambia la altura, la nota que tiene que sonar (cuando se lean las notas nuevas).
+  const previewRef = useRef<number | null>(null)
+  // Fuera de Corregir: se tocó un compás para que el reproductor empiece desde ahí.
+  const [startAt, setStartAt] = useState<StartRequest | null>(null)
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
@@ -186,6 +201,23 @@ export default function App() {
   // Si la app se cierra en medio de una lectura, cortar la espera.
   useEffect(() => () => abortRef.current?.abort(), [])
 
+  // Al salir de la pantalla de la partitura se frena todo y se liberan los samples del piano.
+  const onScoreScreen = screen.name === 'score'
+  useEffect(() => {
+    if (!onScoreScreen) return
+    return () => disposePiano()
+  }, [onScoreScreen])
+
+  // La nota cambiada suena apenas se leen las notas nuevas (antes de que OSMD termine de dibujar).
+  useEffect(() => {
+    const index = previewRef.current
+    if (index === null) return
+    previewRef.current = null
+    const note = notes[index]
+    if (note) editAudio.preview(midisOf([note]))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambian las notas
+  }, [notes])
+
   function resetMessages() {
     setError(null)
     setNotice(null)
@@ -206,6 +238,7 @@ export default function App() {
   function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved }: OpenOptions) {
     setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
+    setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
     setEditMessage(null)
@@ -463,6 +496,7 @@ export default function App() {
     setDownloadError(null)
     setZoom(1)
     setEditing(false)
+    setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
     setScreen({ name: 'home' })
@@ -477,6 +511,7 @@ export default function App() {
   function startEditing() {
     setEditMessage(null)
     setSelected(null)
+    setStartAt(null)
     setEditing(true)
   }
 
@@ -486,14 +521,31 @@ export default function App() {
     setEditMessage(null)
   }
 
+  /** Elegir una nota (tocándola o con ← →). Suena la nota, o el acorde entero; los silencios no. */
   function handleSelect(index: number | null, overlap: number) {
+    // Dentro del toque: el primero arranca el audio (iPhone) y empieza a bajar el piano.
+    editAudio.prime()
+    if (editAudio.playState !== 'idle') editAudio.stop()
     setEditMessage(null)
     setSelected(index)
     setOverlapping(overlap)
+    const note = index !== null ? notes[index] : undefined
+    if (note && !note.rest) editAudio.preview(midisOf(chordOf(notes, note)))
+  }
+
+  /** "Tocar desde el compás N": el de la nota elegida (o el dudoso que se está revisando), o el primero. */
+  function handlePlayFrom() {
+    editAudio.playFrom(selectedNote ? selectedNote.measure : 0)
+  }
+
+  /** Fuera de Corregir: tocar un compás pone el cursor ahí y el reproductor empieza desde ese compás. */
+  function handleMeasureTap(measure: number) {
+    setStartAt((s) => ({ measure, seq: (s?.seq ?? 0) + 1 }))
   }
 
   function handleEdit(op: EditOp) {
     if (scoreXml === null || selected === null) return
+    editAudio.prime()
     const result = applyEdit(scoreXml, selected, op)
     if (!result.ok) {
       setEditMessage(result.error)
@@ -504,6 +556,7 @@ export default function App() {
     setHistory((h) => ({ past: [...h.past, { musicxml: scoreXml, selected }].slice(-UNDO_LIMIT), future: [] }))
     // Corregir una nota de un compás dudoso cuenta como revisarlo.
     if (selectedNote) removeDoubt(selectedNote.measure + 1)
+    if (SOUNDING_EDITS.has(op.kind)) previewRef.current = result.selected
     setScoreXml(result.xml)
     setSelected(result.selected)
     setOverlapping(0)
@@ -544,6 +597,8 @@ export default function App() {
     if (scoreXml === null) return
     const infos = notes.length > 0 ? notes : indexNotes(parseMusicXml(scoreXml))
     const first = infos.find((n) => n.measure === measure - 1 && !n.chord && !n.grace) ?? infos.find((n) => n.measure === measure - 1)
+    if (editAudio.playState !== 'idle') editAudio.stop()
+    setStartAt(null)
     setEditing(true)
     setOverlapping(0)
     setSelected(first ? first.index : null)
@@ -775,9 +830,11 @@ export default function App() {
               selected={selected}
               onSelect={handleSelect}
               doubtful={doubtfulMeasures}
+              onMeasureTap={editing ? undefined : handleMeasureTap}
             />
           </Suspense>
 
+          {!editing && osmd && <p className="score-hint">Tocá un compás para que el reproductor empiece desde ahí.</p>}
           <PianoCredits />
         </main>
 
@@ -794,6 +851,19 @@ export default function App() {
             onUndo={handleUndo}
             onRedo={handleRedo}
             onDone={stopEditing}
+            sound={{
+              enabled: editAudio.enabled,
+              onToggle: () => editAudio.setEnabled(!editAudio.enabled),
+              state: editAudio.playState,
+              measure: editAudio.playState !== 'idle' && editAudio.playMeasure !== null
+                ? editAudio.playMeasure + 1
+                : selectedNote ? selectedNote.measure + 1 : 1,
+              onPlay: handlePlayFrom,
+              onStop: editAudio.stop,
+              status:
+                editAudio.error ??
+                (editAudio.enabled && editAudio.loadingPiano ? 'Cargando el sonido del piano…' : null),
+            }}
             top={
               doubtful.length > 0 && (
                 <div className="doubt-strip">
@@ -839,7 +909,7 @@ export default function App() {
           />
         ) : (
           <section className="player-bar" aria-label="Reproducción">
-            <Player osmd={osmd} />
+            <Player osmd={osmd} startAt={startAt} />
           </section>
         )}
       </div>

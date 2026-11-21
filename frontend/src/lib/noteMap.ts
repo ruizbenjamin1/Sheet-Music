@@ -244,23 +244,19 @@ export type MeasureMarks = {
  * de todo el sistema (todos los pentagramas). Como la marca de la nota, se pierde con cada
  * `render()`: hay que volver a llamarla.
  */
-export function markMeasures(
-  osmd: OpenSheetMusicDisplay,
-  container: HTMLElement,
-  measures: number[],
-  color: string,
-): MeasureMarks {
-  const rects = new Map<number, SVGRectElement>()
-  const wanted = new Set(measures.map((m) => m - 1))
-  const sheet = osmd.GraphicSheet
-  const svgs = Array.from(container.querySelectorAll('svg'))
-  if (!sheet || wanted.size === 0 || svgs.length === 0) return { rects, clear: () => {} }
+/** Recuadro de un compás en todo el sistema (todos los pentagramas), en unidades de OSMD. */
+type MeasureBox = { index: number; page: number; left: number; right: number; top: number; bottom: number }
 
+/** Los recuadros de los compases dibujados (uno por compás y renglón). */
+function measureBoxes(osmd: OpenSheetMusicDisplay): MeasureBox[] {
+  const sheet = osmd.GraphicSheet
+  const out: MeasureBox[] = []
+  if (!sheet) return out
   for (const row of sheet.MeasureList ?? []) {
     const staves = (row ?? []).filter(Boolean)
     if (staves.length === 0) continue
     const index = staves[0].parentSourceMeasure?.measureListIndex
-    if (index === undefined || !wanted.has(index)) continue
+    if (index === undefined) continue
     let left = Infinity
     let right = -Infinity
     let top = Infinity
@@ -277,8 +273,58 @@ export function markMeasures(
     }
     if (!Number.isFinite(left) || !Number.isFinite(top)) continue
     const page = staves[0].ParentMusicSystem?.Parent
-    const pageIndex = page ? sheet.MusicPages.indexOf(page) : 0
-    const svg = svgs[Math.max(0, pageIndex)] ?? svgs[0]
+    out.push({ index, page: page ? Math.max(0, sheet.MusicPages.indexOf(page)) : 0, left, right, top, bottom })
+  }
+  return out
+}
+
+/**
+ * El compás tocado (0 = el primero; `measureListIndex`), o `null` si el toque no cae en ninguno.
+ * Cuenta el ancho del compás y todos los pentagramas del sistema, con aire arriba y abajo
+ * (notas con líneas adicionales); si cae entre dos renglones, el más cercano.
+ */
+export function measureAt(
+  osmd: OpenSheetMusicDisplay,
+  container: HTMLElement,
+  svg: SVGSVGElement,
+  clientX: number,
+  clientY: number,
+): number | null {
+  const ctm = svg.getScreenCTM()
+  if (!ctm) return null
+  const page = Array.from(container.querySelectorAll('svg')).indexOf(svg)
+  const pt = new DOMPoint(clientX, clientY).matrixTransform(ctm.inverse())
+  const x = pt.x / 10
+  const y = pt.y / 10
+  const pad = 5
+  let best: number | null = null
+  let bestDist = Infinity
+  for (const b of measureBoxes(osmd)) {
+    if (b.page !== Math.max(0, page) || x < b.left || x > b.right) continue
+    if (y < b.top - pad || y > b.bottom + pad) continue
+    const dist = Math.abs(y - (b.top + b.bottom) / 2)
+    if (dist < bestDist) {
+      best = b.index
+      bestDist = dist
+    }
+  }
+  return best
+}
+
+export function markMeasures(
+  osmd: OpenSheetMusicDisplay,
+  container: HTMLElement,
+  measures: number[],
+  color: string,
+): MeasureMarks {
+  const rects = new Map<number, SVGRectElement>()
+  const wanted = new Set(measures.map((m) => m - 1))
+  const svgs = Array.from(container.querySelectorAll('svg'))
+  if (!osmd.GraphicSheet || wanted.size === 0 || svgs.length === 0) return { rects, clear: () => {} }
+
+  for (const { index, page, left, right, top, bottom } of measureBoxes(osmd)) {
+    if (!wanted.has(index)) continue
+    const svg = svgs[page] ?? svgs[0]
     // Un poco de aire arriba y abajo (plicas, notas con líneas adicionales).
     const pad = 2.5
     const rect = document.createElementNS(SVG_NS, 'rect')

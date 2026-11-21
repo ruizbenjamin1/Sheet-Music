@@ -10,7 +10,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | --- | --- | --- | --- | --- |
 | 0 | Base del proyecto | 10 | 10 | Cerrada |
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
-| 2 | Corregir (adelantada por pedido de Benjamin) | 10 | 6 | En curso |
+| 2 | Corregir (adelantada por pedido de Benjamin) | 10 | 7 | Falta la prueba de Benjamin |
 | 3 | Aprender | — | — | Pendiente |
 | 4 | Practicar (MIDI) | — | — | Pendiente |
 | 5 | Entender (IA) | — | — | Pendiente |
@@ -80,7 +80,7 @@ Objetivo: arreglar desde el celular las notas que la lectura sacó mal, escuchar
 - [x] **E2-01** `[ui]` Tocar una nota en la partitura la selecciona: se resalta y aparece una barra de edición abajo (en lugar del reproductor mientras se edita).
 - [x] **E2-02** `[ui]` Editar la nota elegida: subir o bajar (de a un grado y de a semitono), alteración (#, b, becuadro), duración, pasar a silencio, borrar, y agregar o sacar una nota de un acorde.
 - [x] **E2-03** `[ui]` Las ediciones cambian el MusicXML sin perder el resto, con deshacer y rehacer; la partitura se vuelve a dibujar y el reproductor toca la versión corregida.
-- [ ] **E2-04** `[audio]` Al elegir o cambiar una nota, que suene; y reproducir desde el compás elegido.
+- [x] **E2-04** `[audio]` Al elegir o cambiar una nota, que suene; y reproducir desde el compás elegido.
 - [x] **E2-05** `[ui]` Guardar en el dispositivo la partitura corregida (sin cuentas todavía), abrir las guardadas y descargar el MusicXML.
 - [x] **E2-06** `[omr]` Marcar los compases dudosos (los que no cierran o que la IA marca como inseguros) para revisarlos primero.
 - [x] **E2-10** `[ui]` Cambiar una duración funciona como MuseScore (decisión de Benjamin, 2026-11-21): el compás siempre queda completo; alargar se come el tiempo de las notas siguientes de esa voz y acortar deja un silencio. "Silencio" sigue silenciando todo el acorde y "Borrar" saca solo la nota.

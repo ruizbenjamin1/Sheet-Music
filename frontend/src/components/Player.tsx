@@ -2,36 +2,43 @@ import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Sampler } from 'tone'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { audioSessionType, isAppleMobile, unlockAppleAudio } from '../lib/audioUnlock'
-import { extractScore, SALAMANDER_BASE_URL, salamanderUrls, type PlayScore } from '../lib/playback'
-
-type ToneModule = typeof import('tone')
+import {
+  ensureRunning,
+  getSamplesState,
+  loadedSampler,
+  loadPiano,
+  loadTone,
+  LOAD_ERROR,
+  onSamplesState,
+  START_ERROR,
+  stopAudio,
+  type SamplesState,
+  type ToneModule,
+} from '../lib/piano'
+import {
+  extractScore,
+  firstStepOfMeasure,
+  moveCursorToStep,
+  schedulePlayback,
+  type PlayScore,
+} from '../lib/playback'
 
 type Phase = 'stopped' | 'loading' | 'playing' | 'paused'
-type SamplesState = 'sin pedir' | 'cargando' | 'cargados' | 'error'
 
 const MIN_SPEED = 50
 const MAX_SPEED = 150
-/** Si el AudioContext no arranca en este tiempo, se avisa (iOS a veces deja el resume() colgado). */
-const START_TIMEOUT_MS = 3000
 
-const LOAD_ERROR =
-  'No pude cargar el sonido del piano. Revisá tu conexión a internet y tocá "Reproducir" de nuevo.'
-const START_ERROR = isAppleMobile()
-  ? 'No pude activar el sonido. Si tenés el iPhone en silencio, sacalo y probá de nuevo.'
-  : 'No pude activar el sonido. Revisá que el volumen esté alto y tocá "Reproducir" de nuevo.'
+/** Pedido de empezar desde un compás (0 = el primero). `seq` cambia en cada toque, aunque sea el mismo compás. */
+export type StartRequest = { measure: number; seq: number }
 
-// Tone.js se baja recién en la pantalla de la partitura, no en la inicial.
-let tonePromise: Promise<ToneModule> | null = null
-function loadTone(): Promise<ToneModule> {
-  tonePromise ??= import('tone').catch((e: unknown) => {
-    tonePromise = null // para poder reintentar
-    throw e
-  })
-  return tonePromise
+type Props = {
+  osmd: OpenSheetMusicDisplay | null
+  /** Se tocó un compás de la partitura: el cursor va ahí y "Reproducir" empieza desde ese compás. */
+  startAt?: StartRequest | null
 }
 
 /** Controles para tocar la partitura con piano, con el cursor de OSMD siguiendo lo que suena. */
-export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null }) {
+export default function Player({ osmd, startAt = null }: Props) {
   const [phase, setPhase] = useState<Phase>('stopped')
   const [error, setError] = useState<string | null>(null)
   const [speed, setSpeed] = useState(100)
@@ -40,24 +47,32 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
   const [toneReady, setToneReady] = useState(false)
   // Se tocó "Reproducir" antes de que Tone.js terminara de bajar: hay que pedir otro toque.
   const [waitingTone, setWaitingTone] = useState(false)
+  // Compás elegido para empezar (0 = el primero), o `null` = desde el principio.
+  const [startMeasure, setStartMeasure] = useState<number | null>(null)
   // Para el diagnóstico de desarrollo.
   const [contextState, setContextState] = useState('sin crear')
-  const [samplesState, setSamplesState] = useState<SamplesState>('sin pedir')
+  const [samplesState, setSamplesState] = useState<SamplesState>(getSamplesState)
   const [lastError, setLastError] = useState<string | null>(null)
 
   const toneRef = useRef<ToneModule | null>(null)
-  const samplerRef = useRef<Sampler | null>(null)
   const scoreRef = useRef<{ osmd: OpenSheetMusicDisplay; score: PlayScore } | null>(null)
   // La instancia actual: los eventos ya programados no tocan un cursor viejo.
   const osmdRef = useRef(osmd)
   const speedRef = useRef(speed)
+  const phaseRef = useRef(phase)
+  // Paso desde donde empieza "Reproducir" (el primero del compás elegido).
+  const startStepRef = useRef(0)
   const mountedRef = useRef(true)
 
   useEffect(() => {
     speedRef.current = speed
   }, [speed])
+  useEffect(() => {
+    phaseRef.current = phase
+  }, [phase])
 
   // Precarga Tone.js para que Tone.start() pueda llamarse directo en el clic.
+  // Los samples son del piano compartido (lib/piano): se liberan al salir de la pantalla, no acá.
   useEffect(() => {
     mountedRef.current = true
     loadTone()
@@ -68,12 +83,14 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
       .catch(() => {
         /* se reintenta al tocar "Reproducir" */
       })
+    const unsubscribe = onSamplesState((st) => {
+      if (mountedRef.current) setSamplesState(st)
+    })
     return () => {
       mountedRef.current = false
+      unsubscribe()
       const tone = toneRef.current
-      if (tone) stopAudio(tone, samplerRef.current)
-      samplerRef.current?.dispose()
-      samplerRef.current = null
+      if (tone) stopAudio(tone)
     }
   }, [])
 
@@ -83,9 +100,11 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
     return () => {
       osmdRef.current = null
       scoreRef.current = null
+      startStepRef.current = 0
       const tone = toneRef.current
-      if (tone) stopAudio(tone, samplerRef.current)
+      if (tone) stopAudio(tone)
       setPhase('stopped')
+      setStartMeasure(null)
     }
   }, [osmd])
 
@@ -101,7 +120,7 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
       const transport = tone.getTransport()
       if (state !== 'running' && transport.state === 'started') {
         transport.pause()
-        samplerRef.current?.releaseAll()
+        loadedSampler()?.releaseAll()
         setPhase('paused')
       }
     }
@@ -112,45 +131,57 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
     }
   }, [toneReady])
 
+  // Se tocó un compás de la partitura (fuera de Corregir): empezar desde ahí.
+  useEffect(() => {
+    if (startAt) jumpToMeasure(startAt.measure)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando llega un pedido nuevo
+  }, [startAt])
+
   function fail(message: string, e: unknown) {
     console.error(message, e)
     setLastError(e instanceof Error ? `${e.name}: ${e.message}` : String(e))
   }
 
-  async function getSampler(tone: ToneModule): Promise<Sampler> {
-    if (samplerRef.current?.loaded) return samplerRef.current
-    samplerRef.current?.dispose()
-    samplerRef.current = null
-    setSamplesState('cargando')
-    let sampler: Sampler
-    try {
-      sampler = await new Promise<Sampler>((resolve, reject) => {
-        let failed = false
-        const s: Sampler = new tone.Sampler({
-          urls: salamanderUrls(),
-          baseUrl: SALAMANDER_BASE_URL,
-          release: 1,
-          onload: () => resolve(s),
-          // Se llama una vez por cada archivo que falla.
-          onerror: (e) => {
-            if (failed) return
-            failed = true
-            s.dispose()
-            reject(e)
-          },
-        }).toDestination()
-      })
-    } catch (e) {
-      if (mountedRef.current) setSamplesState('error')
-      throw e
+  /** Los pasos de la partitura actual (se calculan una vez por dibujo). */
+  function scoreFor(current: OpenSheetMusicDisplay): PlayScore {
+    if (scoreRef.current?.osmd !== current) {
+      scoreRef.current = { osmd: current, score: extractScore(current) }
     }
-    if (!mountedRef.current) {
-      sampler.dispose()
-      throw new Error('desmontado')
+    return scoreRef.current.score
+  }
+
+  function jumpToMeasure(measure: number) {
+    const current = osmdRef.current
+    if (!current) return
+    const now = phaseRef.current
+    // Recorrer la partitura mueve el cursor: mientras suena, ya está calculada.
+    const score = scoreFor(current)
+    if (score.steps.length === 0) return
+    const step = firstStepOfMeasure(score, measure)
+    startStepRef.current = step
+    setStartMeasure(step > 0 ? score.steps[step].measure : null)
+    setError(null)
+    const tone = toneRef.current
+    const sampler = loadedSampler()
+    if (now === 'playing' && tone && sampler) {
+      // Sonando: salta y sigue desde ahí (el audio ya está andando).
+      moveCursorToStep(current, step)
+      start(tone, sampler, current, score, step)
+      return
     }
-    setSamplesState('cargados')
-    samplerRef.current = sampler
-    return sampler
+    if (now === 'paused' && tone) {
+      stopAudio(tone)
+      setPhase('stopped')
+    }
+    // Si está cargando, el paso queda guardado y se empieza desde ahí al terminar.
+    if (now !== 'loading') moveCursorToStep(current, step)
+  }
+
+  function clearStart() {
+    startStepRef.current = 0
+    setStartMeasure(null)
+    const current = osmdRef.current
+    if (current) current.cursor.reset()
   }
 
   function handlePlay() {
@@ -214,7 +245,7 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
     }
     let sampler: Sampler
     try {
-      sampler = await getSampler(tone)
+      sampler = await loadPiano(tone)
     } catch (e) {
       if (!mountedRef.current) return
       fail('No se pudieron cargar los samples del piano', e)
@@ -225,86 +256,51 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
     // Mientras cargaba, pudo haber cambiado la partitura o haberse ido de la pantalla.
     if (!mountedRef.current || osmdRef.current !== current) return
 
-    if (scoreRef.current?.osmd !== current) {
-      scoreRef.current = { osmd: current, score: extractScore(current) }
-    }
-    const { score } = scoreRef.current
+    const score = scoreFor(current)
     if (score.steps.every((s) => s.notes.length === 0)) {
       setError('Esta partitura no tiene notas para tocar.')
       setPhase('stopped')
       return
     }
 
-    schedule(tone, sampler, current, score)
-    setPhase('playing')
+    const step = Math.min(startStepRef.current, score.steps.length - 1)
+    moveCursorToStep(current, step)
+    start(tone, sampler, current, score, step)
   }
 
-  function schedule(tone: ToneModule, sampler: Sampler, current: OpenSheetMusicDisplay, score: PlayScore) {
-    const transport = tone.getTransport()
-    const draw = tone.getDraw()
-    // Por defecto Draw descarta lo atrasado más de 0,25 s (pestaña en segundo plano, celular lento)
-    // y el cursor quedaría corrido: mejor que se ponga al día.
-    draw.expiration = 3600
-    stopAudio(tone, sampler)
-    transport.position = 0
-    // La velocidad se maneja con el tempo del Transport: los pasos se programan en ticks.
-    transport.bpm.value = score.bpm * (speedRef.current / 100)
-    const ticksPerWhole = transport.PPQ * 4
-    const toTicks = (wholes: number) => `${Math.round(wholes * ticksPerWhole)}i`
-
-    const cursor = current.cursor
-    cursor.reset()
-    cursor.show()
-
-    // Tone 15 a veces dispara dos veces el mismo evento (redondeo de ticks entre dos vueltas del reloj):
-    // cada paso se toca una sola vez y en orden.
-    let lastIndex = -1
-    score.steps.forEach((step, index) => {
-      transport.schedule((time) => {
-        if (index <= lastIndex) return
-        lastIndex = index
-        // Segundos por redonda con el tempo de ahora (puede cambiar mientras suena).
-        const secondsPerWhole = 240 / transport.bpm.value
-        for (const note of step.notes) {
-          const name = tone.Frequency(note.midi, 'midi').toNote()
-          sampler.triggerAttackRelease(name, note.length * secondsPerWhole, time)
-        }
-        if (import.meta.env.DEV && step.notes.length > 0) {
-          console.debug('[player] paso', index, 'redonda', step.time, 'notas', step.notes, 'a los', time)
-        }
-        // El primer paso es donde el cursor ya está (reset).
-        if (index > 0) {
-          draw.schedule(() => {
-            if (osmdRef.current === current) current.cursor.next()
-          }, time)
-        }
-      }, toTicks(step.time))
-    })
-
-    // Al terminar, volver al principio.
-    transport.schedule((time) => {
-      draw.schedule(() => {
-        if (osmdRef.current !== current) return
+  function start(tone: ToneModule, sampler: Sampler, current: OpenSheetMusicDisplay, score: PlayScore, step: number) {
+    schedulePlayback(tone, sampler, score, current, {
+      fromStep: step,
+      speed: speedRef.current,
+      isCurrent: () => osmdRef.current === current,
+      // Al terminar, volver al principio.
+      onEnd: () => {
         stopAudio(tone, null)
+        startStepRef.current = 0
         current.cursor.reset()
-        if (mountedRef.current) setPhase('stopped')
-      }, time)
-    }, toTicks(score.totalLength))
-
-    transport.start()
+        if (mountedRef.current) {
+          setStartMeasure(null)
+          setPhase('stopped')
+        }
+      },
+    })
+    phaseRef.current = 'playing'
+    setPhase('playing')
   }
 
   function handlePause() {
     const tone = toneRef.current
     if (!tone) return
     tone.getTransport().pause()
-    samplerRef.current?.releaseAll()
+    loadedSampler()?.releaseAll()
     setPhase('paused')
   }
 
   function handleStop() {
     const tone = toneRef.current
-    if (tone) stopAudio(tone, samplerRef.current)
+    if (tone) stopAudio(tone)
+    startStepRef.current = 0
+    setStartMeasure(null)
     if (osmd && osmdRef.current === osmd) osmd.cursor.reset()
     setPhase('stopped')
   }
@@ -378,10 +374,20 @@ export default function Player({ osmd }: { osmd: OpenSheetMusicDisplay | null })
         </div>
       )}
 
-      {status && (
+      {status ? (
         <p className="player-status" role="status" aria-live="polite">
           {status}
         </p>
+      ) : (
+        startMeasure !== null &&
+        phase === 'stopped' && (
+          <p className="player-status player-start" role="status" aria-live="polite">
+            Empieza en el compás {startMeasure + 1} ·{' '}
+            <button type="button" className="link-btn" onClick={clearStart}>
+              Desde el principio
+            </button>
+          </p>
+        )
       )}
       {error && (
         <p className="player-error" role="alert">
@@ -492,40 +498,4 @@ function PlusIcon() {
       <path d="M12 5v14M5 12h14" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" />
     </svg>
   )
-}
-
-/**
- * Arranca (o retoma) el AudioContext. Hay que llamarla dentro del toque, sin `await` antes:
- * el `resume()` sale en el momento. Sirve también para "interrupted" (iOS después de bloquear
- * la pantalla o cambiar de app). Falla si no queda en "running" a los pocos segundos.
- */
-function ensureRunning(tone: ToneModule): Promise<void> {
-  const context = tone.getContext()
-  if (context.state === 'running') return Promise.resolve()
-  const resumed = tone.start()
-  return new Promise<void>((resolve, reject) => {
-    const timer = setTimeout(() => {
-      reject(new Error(`el AudioContext quedó en "${String(context.state)}"`))
-    }, START_TIMEOUT_MS)
-    resumed.then(
-      () => {
-        clearTimeout(timer)
-        if (context.state === 'running') resolve()
-        else reject(new Error(`el AudioContext quedó en "${String(context.state)}"`))
-      },
-      (e: unknown) => {
-        clearTimeout(timer)
-        reject(e instanceof Error ? e : new Error(String(e)))
-      },
-    )
-  })
-}
-
-/** Frena el Transport, borra lo programado y corta las notas que suenan. */
-function stopAudio(tone: ToneModule, sampler: Sampler | null) {
-  const transport = tone.getTransport()
-  transport.stop()
-  transport.cancel()
-  tone.getDraw().cancel()
-  sampler?.releaseAll()
 }

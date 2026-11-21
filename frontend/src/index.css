@@ -954,6 +954,81 @@ summary:focus-visible {
   }
 }
 
+/* Sonido al corregir (E2-04): "Tocar desde el compás N" y el interruptor. */
+.edit-play {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.92rem;
+  white-space: nowrap;
+}
+
+.edit-play .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.edit-play.is-playing {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.edit-play .spinner {
+  width: 16px;
+  height: 16px;
+}
+
+.edit-sound-toggle {
+  flex: none;
+  width: 64px;
+  min-height: 44px;
+}
+
+.edit-sound-toggle[aria-pressed='false'] {
+  color: var(--muted);
+}
+
+.edit-sound-status {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+/* Fuera de Corregir: cómo empezar desde un compás. */
+.score-hint {
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+}
+
+@media (max-width: 599px) {
+  .score-main > .score-hint {
+    margin-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right));
+  }
+}
+
+.player-start {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 2px;
+}
+
+.player-start .link-btn {
+  min-height: 36px;
+  font-size: 0.88rem;
+}
+
+.score-paper:not(.is-editing) {
+  cursor: pointer;
+}
+
 /* ---------- Guardado y menú ⋯ (E2-05) ---------- */
 
 .topbar-title p.topbar-saved {
