@@ -32,7 +32,7 @@ Revisar **todo lo que cambió en la etapa** (`git diff main...HEAD`):
 - **Contenido:** nada con copyright en el repo (partituras, samples, imágenes).
 - **Código muerto o duplicado**, nombres claros, comentarios útiles.
 - **Coherencia con `docs/`:** si el código cambió algo documentado, actualizar el doc.
-- **Celular:** la pantalla se usa bien a 360 px de ancho.
+- **Celular y diseño:** la pantalla se usa bien a 360 px de ancho, y las pantallas nuevas o cambiadas se ven prolijas en celular y compu, claro y oscuro (con capturas).
 
 ## Resultado
 

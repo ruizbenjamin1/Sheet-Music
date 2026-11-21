@@ -10,7 +10,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | --- | --- | --- | --- | --- |
 | 0 | Base del proyecto | 10 | 10 | Cerrada |
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
-| 2 | Corregir (adelantada por pedido de Benjamin) | 9 | 0 | Espera el OK de Benjamin |
+| 2 | Corregir (adelantada por pedido de Benjamin) | 9 | 0 | En curso |
 | 3 | Aprender | — | — | Pendiente |
 | 4 | Practicar (MIDI) | — | — | Pendiente |
 | 5 | Entender (IA) | — | — | Pendiente |
@@ -18,6 +18,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
 | 9 | Escalar | — | — | Pendiente |
+| D | Diseño e identidad (antes de publicar; propuesta, fecha a definir) | — | — | Pendiente |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -106,3 +107,6 @@ Lectura de partituras escritas a mano con un LLM con visión.
 
 ## Etapa 9 — Escalar
 Cuentas de usuario y progreso guardado (Supabase); después, otros instrumentos.
+
+## Etapa D — Diseño e identidad
+Nombre de la app, logo, colores, tipografía y una pasada prolija por todas las pantallas. Propuesta del 2026-11-20; Benjamin decide cuándo.
