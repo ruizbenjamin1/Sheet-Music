@@ -18,7 +18,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
 | 9 | Escalar | — | — | Pendiente |
-| D | Diseño e identidad (antes de publicar; propuesta, fecha a definir) | — | — | Pendiente |
+| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | — | — | Pendiente |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -109,4 +109,4 @@ Lectura de partituras escritas a mano con un LLM con visión.
 Cuentas de usuario y progreso guardado (Supabase); después, otros instrumentos.
 
 ## Etapa D — Diseño e identidad
-Nombre de la app, logo, colores, tipografía y una pasada prolija por todas las pantallas. Propuesta del 2026-11-20; Benjamin decide cuándo.
+Nombre de la app, logo, colores, tipografía y una pasada prolija por todas las pantallas. Va al final, antes de publicar: Benjamin prefiere que primero todo funcione (2026-11-21).
