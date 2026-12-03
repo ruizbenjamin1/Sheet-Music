@@ -19,6 +19,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E3-04 y E3-05 — Manos separadas y tempo  (2026-12-03)
+- Selector "Las dos / Derecha / Izquierda" en la fila del teclado (`HandPicker.tsx`, 44 px, la barra no crece); la mano se consulta en cada paso, así cambiarla mientras suena vale desde la nota siguiente sin notas colgadas.
+- Velocidad de 25 % a 150 % con el tempo real a la vista ("♩ = 25"); velocidad y mano se recuerdan por partitura (hash del MusicXML original, `lib/scorePrefs.ts`, últimas 200).
+- npm test 80/80, lint y build OK; probado en Chromium a 360 y 1280 px con espía del Sampler.
+- Pendiente: cambios de tempo en el medio de la pieza siguen sin estar; falta iPhone real.
+
 ### E3-02 y E3-03 — Teclado animado y nombres de notas  (2026-12-03)
 - Teclado en la barra de abajo con el rango de la pieza (teclas blancas de 28 a 46 px, se desliza y sigue a lo que suena), azul derecha / naranja izquierda, mitad y mitad si suena en las dos; cada ataque se ve (contador `attack`). Botón "Teclado" recordado; no aparece al corregir.
 - Nombres: en las teclas que suenan y los Do de referencia; en la partitura con "Nombres en la partitura" del menú ⋯ (color por mano, alteraciones). Do Re Mi / C D E en el mismo menú. Preferencias en `lib/prefs.ts`.
