@@ -1,6 +1,6 @@
 import type { GraphicalNote, GraphicalVoiceEntry, OpenSheetMusicDisplay, VexFlowGraphicalNote } from 'opensheetmusicdisplay'
 import type { NoteInfo } from './scoreEdit'
-import { handForStaff, type Hand } from './activeKeys'
+import { handForStaff, type Hand, type StaffClef } from './activeKeys'
 import { noteName, type NameStyle } from './noteNames'
 
 /** Una nota dibujada y el `<note>` del MusicXML que le corresponde. */
@@ -372,9 +372,21 @@ export function drawNoteNames(
   style: NameStyle,
   colors: Record<Hand, string>,
 ): { clear: () => void } {
-  // Pentagramas por parte (para saber la mano).
+  // Mano de cada pentagrama, con la misma regla que el reproductor (`staffHands` en playback.ts):
+  // con un solo pentagrama en la parte vale la **primera** clave de ese pentagrama, así un cambio de
+  // clave en el medio no cambia el color. (`firstClef` de playback.ts no se exporta y trabaja sobre
+  // OSMD; acá sale del MusicXML: la clave de la primera nota o silencio de cada pentagrama.)
   const staffCount = new Map<string, number>()
-  for (const info of infos) staffCount.set(info.partId, Math.max(staffCount.get(info.partId) ?? 1, info.staff))
+  const firstClef = new Map<string, StaffClef>()
+  for (const info of infos) {
+    staffCount.set(info.partId, Math.max(staffCount.get(info.partId) ?? 1, info.staff))
+    const staffKey = `${info.partId}|${info.staff}`
+    if (!firstClef.has(staffKey)) {
+      firstClef.set(staffKey, info.clef.sign === 'F' ? 'F' : info.clef.sign === 'G' ? 'G' : 'other')
+    }
+  }
+  const handOf = (info: NoteInfo): Hand =>
+    handForStaff(info.staff - 1, staffCount.get(info.partId) ?? 1, firstClef.get(`${info.partId}|${info.staff}`) ?? null)
 
   type Group = { svg: SVGSVGElement; row: string; x: number[]; items: NoteInfo[] }
   const groups = new Map<string, Group>()
@@ -426,8 +438,7 @@ export function drawNoteNames(
     let line = 0
     for (const info of items) {
       const text = noteName({ step: info.step!, alter: info.alter }, style)
-      const clef = info.clef.sign === 'F' ? 'F' : info.clef.sign === 'G' ? 'G' : 'other'
-      const hand = handForStaff(info.staff - 1, staffCount.get(info.partId) ?? 1, clef)
+      const hand = handOf(info)
       if (seen.has(`${text}|${hand}`)) continue
       seen.add(`${text}|${hand}`)
       const el = document.createElementNS(SVG_NS, 'text')

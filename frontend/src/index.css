@@ -759,9 +759,11 @@ summary:focus-visible {
 /* ---------- Teclado animado (E3-02) ---------- */
 
 :root {
-  /* Manos: azul la derecha, naranja la izquierda (se distinguen también con daltonismo). */
+  /* Manos: azul la derecha, naranja la izquierda (se distinguen también con daltonismo).
+     Profundos para que una tecla prendida se distinga de una apagada (≥ 3:1) tanto en las blancas
+     como en las negras: claro 5,2 y 3,3 (azul), 3,6 y 4,7 (naranja). */
   --hand-right: #2563eb;
-  --hand-left: #f08a14;
+  --hand-left: #d9650a;
   --kb-white: #ffffff;
   --kb-white-edge: #c4c0cc;
   --kb-black: #1d1b20;
@@ -770,8 +772,9 @@ summary:focus-visible {
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --hand-right: #5b8dff;
-    --hand-left: #ff9d3a;
+    /* Sobre blancas #e6e3ec y negras #0b0a0e: azul 4,0 y 3,9; naranja 3,5 y 4,4. */
+    --hand-right: #3366e6;
+    --hand-left: #c2570c;
     --kb-white: #e6e3ec;
     --kb-white-edge: #0d0c10;
     --kb-black: #0b0a0e;
@@ -966,6 +969,8 @@ summary:focus-visible {
 .kb-lit.half.is-right {
   left: 50%;
   border-bottom-left-radius: 0;
+  /* Una rayita clara entre las dos mitades: se ve el corte aunque los dos colores sean parecidos de brillo. */
+  box-shadow: inset 1px 0 0 rgb(255 255 255 / 0.75);
 }
 
 /* Nombres (E3-03): en las teclas que suenan, en una etiqueta clara; en los Do, de referencia. */
@@ -975,7 +980,8 @@ summary:focus-visible {
   left: 50%;
   z-index: 1;
   transform: translateX(-50%);
-  color: #6b6773;
+  /* 7,7:1 sobre la blanca del modo claro y 6,1:1 sobre la del oscuro. */
+  color: #55515c;
   font-size: 0.62rem;
   font-weight: 600;
   line-height: 1;
@@ -1390,7 +1396,7 @@ summary:focus-visible {
 }
 
 .segmented button {
-  min-height: 40px;
+  min-height: 44px;
   padding: 0 10px;
   border: 0;
   border-radius: 8px;

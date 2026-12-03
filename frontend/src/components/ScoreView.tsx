@@ -359,11 +359,15 @@ export default function ScoreView({
   // Nombres de notas: prender, apagar o cambiar Do Re Mi / C D E.
   // Prender o apagar cambia el lugar entre pentagramas: se vuelve a dibujar; cambiar el idioma, no.
   const namesOn = noteNames !== null
+  const namesOnRef = useRef(namesOn)
   useEffect(() => {
     noteNamesRef.current = noteNames
+    // Al prender o apagar, el efecto de abajo vuelve a dibujar todo (y los nombres): no dos veces.
+    if (namesOnRef.current !== namesOn) return
     if (osmdRef.current) applyNames()
-  }, [noteNames])
+  }, [noteNames, namesOn])
   useEffect(() => {
+    namesOnRef.current = namesOn
     if (osmdRef.current) layout(osmdRef.current, true)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al prender o apagar
   }, [namesOn])

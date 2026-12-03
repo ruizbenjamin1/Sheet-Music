@@ -1,6 +1,6 @@
 /**
  * Preferencias chicas que se recuerdan en el dispositivo (localStorage, claves `partituras.…`).
- * Si no hay localStorage (modo privado, bloqueado), valen mientras la app está abierta.
+ * Si no hay localStorage (modo privado, bloqueado) o está lleno, valen mientras la app está abierta.
  */
 import { useSyncExternalStore } from 'react'
 
@@ -16,15 +16,19 @@ export const SCORE_PREFS_PREF = 'partituras.porPartitura'
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
 
-/** El valor guardado (o `null`). */
+/**
+ * El valor guardado (o `null`). Primero el que se eligió en esta sesión (en memoria): si guardar en
+ * localStorage falló (lleno o bloqueado), ahí queda el valor viejo y el cambio no se vería.
+ */
 export function readPref(key: string): string | null {
+  const remembered = memory.get(key)
+  if (remembered !== undefined) return remembered
   try {
-    const value = localStorage.getItem(key)
-    if (value !== null) return value
+    return localStorage.getItem(key)
   } catch {
     /* sin localStorage */
+    return null
   }
-  return memory.get(key) ?? null
 }
 
 export function setPref(key: string, value: string) {
