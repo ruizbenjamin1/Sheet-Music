@@ -19,6 +19,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E3-02 y E3-03 — Teclado animado y nombres de notas  (2026-12-03)
+- Teclado en la barra de abajo con el rango de la pieza (teclas blancas de 28 a 46 px, se desliza y sigue a lo que suena), azul derecha / naranja izquierda, mitad y mitad si suena en las dos; cada ataque se ve (contador `attack`). Botón "Teclado" recordado; no aparece al corregir.
+- Nombres: en las teclas que suenan y los Do de referencia; en la partitura con "Nombres en la partitura" del menú ⋯ (color por mano, alteraciones). Do Re Mi / C D E en el mismo menú. Preferencias en `lib/prefs.ts`.
+- npm test 69/69, lint y build OK; probado en Chromium a 360/390/1280 px claro y oscuro.
+- Pendiente: acordes de 3+ notas pueden pegar el tercer nombre al pentagrama de abajo; la barra con teclado ocupa ~227 px en el celular (revisar en la etapa de diseño).
+
 ### E3-01 — Mano de cada nota y teclas que suenan  (2026-12-03)
 - `extractScore` agrega la mano a cada nota (pentagrama de arriba = derecha, los demás = izquierda; con un solo pentagrama decide la primera clave: fa = izquierda). Store `lib/activeKeys.ts` (`useActiveKeys()`) con las teclas que suenan, prendidas y apagadas con `Tone.getDraw()` junto al sonido; pausa, detener y saltar las apagan. `schedulePlayback(..., { hands })` ya filtra por mano para E3-04.
 - npm test 54/54, lint y build OK; probado en Chromium con espía del Sampler.

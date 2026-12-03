@@ -11,7 +11,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 0 | Base del proyecto | 10 | 10 | Cerrada |
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
-| 3 | Aprender | 8 | 1 | Abierta |
+| 3 | Aprender | 8 | 3 | Abierta |
 | 4 | Practicar (MIDI) | — | — | Pendiente |
 | 5 | Entender (IA) | — | — | Pendiente |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
@@ -98,8 +98,8 @@ Objetivo: mirar y escuchar cómo se toca la pieza: un teclado que se ilumina con
 Decisiones tomadas por defecto (2026-12-03, Benjamin puede cambiarlas): mano derecha = pentagrama de arriba, mano izquierda = pentagrama de abajo (con un solo pentagrama, por la clave: sol = derecha, fa = izquierda); nombres en Do Re Mi con opción C D E; la mano que no se practica no suena.
 
 - [x] **E3-01** `[audio]` Saber de qué mano es cada nota: `extractScore` agrega la mano a cada nota y el reproductor avisa qué teclas están sonando en cada momento (empiezan y terminan sincronizadas con el sonido, también al pausar, detener, saltar de compás y cambiar velocidad).
-- [ ] **E3-02** `[ui]` Teclado animado arriba del reproductor: las teclas que suenan se iluminan, azul la mano derecha y naranja la izquierda. Muestra solo el rango de la pieza (con aire a los costados), entra en 360 px sin teclas diminutas, y se muestra u oculta con un botón "Teclado" (se recuerda). No aparece mientras se corrige.
-- [ ] **E3-03** `[ui]` Nombres de notas: en las teclas que suenan (y en los Do como referencia) y, con un interruptor, abajo de cada nota en la partitura. Do Re Mi o C D E (se recuerda).
+- [x] **E3-02** `[ui]` Teclado animado arriba del reproductor: las teclas que suenan se iluminan, azul la mano derecha y naranja la izquierda. Muestra solo el rango de la pieza (con aire a los costados), entra en 360 px sin teclas diminutas, y se muestra u oculta con un botón "Teclado" (se recuerda). No aparece mientras se corrige.
+- [x] **E3-03** `[ui]` Nombres de notas: en las teclas que suenan (y en los Do como referencia) y, con un interruptor, abajo de cada nota en la partitura. Do Re Mi o C D E (se recuerda).
 - [ ] **E3-04** `[audio]` Manos separadas: elegir Las dos / Derecha / Izquierda. La mano elegida suena y se ilumina; la otra no suena y sus teclas no se encienden. Se puede cambiar mientras suena.
 - [ ] **E3-05** `[audio]` Tempo ajustable: velocidad de 25 % a 150 % y que se vea el tempo real ("negra = 60"). Se recuerda por partitura.
 - [ ] **E3-06** `[test]` Pruebas de la etapa.
