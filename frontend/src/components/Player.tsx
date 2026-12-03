@@ -1,6 +1,7 @@
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Sampler } from 'tone'
 import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { handsFor, type HandChoice } from '../lib/activeKeys'
 import { audioSessionType, isAppleMobile, unlockAppleAudio } from '../lib/audioUnlock'
 import {
   ensureRunning,
@@ -36,10 +37,12 @@ type Props = {
   osmd: OpenSheetMusicDisplay | null
   /** Se tocó un compás de la partitura: el cursor va ahí y "Reproducir" empieza desde ese compás. */
   startAt?: StartRequest | null
+  /** Qué mano suena y se ilumina (E3-04). Se puede cambiar mientras suena: vale desde la nota siguiente. */
+  hands?: HandChoice
 }
 
 /** Controles para tocar la partitura con piano, con el cursor de OSMD siguiendo lo que suena. */
-export default function Player({ osmd, startAt = null }: Props) {
+export default function Player({ osmd, startAt = null, hands = 'both' }: Props) {
   const [phase, setPhase] = useState<Phase>('stopped')
   const [error, setError] = useState<string | null>(null)
   const [speed, setSpeed] = useState(100)
@@ -60,6 +63,8 @@ export default function Player({ osmd, startAt = null }: Props) {
   // La instancia actual: los eventos ya programados no tocan un cursor viejo.
   const osmdRef = useRef(osmd)
   const speedRef = useRef(speed)
+  // La mano elegida: cada paso la consulta en el momento de tocar (ver `schedulePlayback`).
+  const handsRef = useRef(handsFor(hands))
   const phaseRef = useRef(phase)
   // Paso desde donde empieza "Reproducir" (el primero del compás elegido).
   const startStepRef = useRef(0)
@@ -71,6 +76,9 @@ export default function Player({ osmd, startAt = null }: Props) {
   useEffect(() => {
     phaseRef.current = phase
   }, [phase])
+  useEffect(() => {
+    handsRef.current = handsFor(hands)
+  }, [hands])
 
   // Precarga Tone.js para que Tone.start() pueda llamarse directo en el clic.
   // Los samples son del piano compartido (lib/piano): se liberan al salir de la pantalla, no acá.
@@ -272,6 +280,7 @@ export default function Player({ osmd, startAt = null }: Props) {
     schedulePlayback(tone, sampler, score, current, {
       fromStep: step,
       speed: speedRef.current,
+      hands: () => handsRef.current,
       isCurrent: () => osmdRef.current === current,
       // Al terminar, volver al principio.
       onEnd: () => {

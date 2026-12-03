@@ -12,8 +12,10 @@ import {
 } from 'react'
 import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
-import Keyboard, { KeyLegend } from './components/Keyboard'
+import HandPicker from './components/HandPicker'
+import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
+import type { HandChoice } from './lib/activeKeys'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
 import {
@@ -218,6 +220,8 @@ export default function App() {
   const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
   const [nameStyle, setNameStyle] = usePref(NAME_STYLE_PREF, NAME_STYLES)
   const [scoreNames, setScoreNames] = useFlagPref(SCORE_NAMES_PREF, false)
+  // Manos separadas (E3-04): qué mano suena en el reproductor.
+  const [handChoice, setHandChoice] = useState<HandChoice>('both')
   const piece = useMemo(() => {
     if (editing || !scoreXml) return { notes: [], fifths: 0 }
     const all = indexNotes(parseMusicXml(scoreXml)).filter((n) => !n.rest && n.midi !== null)
@@ -304,6 +308,7 @@ export default function App() {
     setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
     setStartAt(null)
+    setHandChoice('both')
     setSelected(null)
     setHistory(EMPTY_HISTORY)
     setEditMessage(null)
@@ -1017,10 +1022,10 @@ export default function App() {
                 <KeyboardIcon />
                 Teclado
               </button>
-              {keyboardOn && <KeyLegend />}
+              <HandPicker value={handChoice} onChange={setHandChoice} />
             </div>
             {keyboardOn && <Keyboard notes={piece.notes} fifths={piece.fifths} nameStyle={nameStyle} />}
-            <Player osmd={osmd} startAt={startAt} />
+            <Player osmd={osmd} startAt={startAt} hands={handChoice} />
           </PlayerBar>
         )}
       </div>

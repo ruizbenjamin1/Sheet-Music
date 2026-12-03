@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/keyboard, lib/noteNames y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/keyboard, lib/noteNames y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -25,6 +25,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/ke
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
 - `src/lib/activeKeys.ts`: mano de cada nota y qué teclas suenan ahora (`useActiveKeys()`), para el teclado animado. Ver `docs/audio.md`, "Teclas que suenan". Pruebas en `tests/activeKeys.test.ts`.
 - `src/components/Keyboard.tsx` y `src/lib/keyboard.ts`: teclado animado arriba del reproductor (ver "Teclado animado"). Pruebas de las cuentas en `tests/keyboard.test.ts`.
+- `src/components/HandPicker.tsx`: selector "Las dos / Derecha / Izquierda" (ver "Manos separadas"). Pruebas en `tests/hands.test.ts`.
 - `src/lib/noteNames.ts`: nombres de notas Do Re Mi / C D E con alteraciones (ver "Nombres de notas"). Pruebas en `tests/noteNames.test.ts`.
 - `src/lib/prefs.ts`: preferencias que se recuerdan en el dispositivo (`usePref`, `useFlagPref`; ver "Preferencias").
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
@@ -127,13 +128,22 @@ OSMD no guarda de qué `<note>` sale cada nota dibujada. Después de cada `rende
 
 Arriba del reproductor, dentro de la barra fija de abajo (`PlayerBar` en `App.tsx`). No aparece mientras se corrige (la barra del reproductor se cambia por la de corrección).
 
-- **Fila de arriba** (`.player-tools`): botón **Teclado** (`aria-pressed`, se recuerda en `partituras.teclado`, visible de fábrica) y, con el teclado a la vista, la leyenda "■ Derecha ■ Izquierda" (para no depender solo del color). El botón no entra en la fila de Detener / Reproducir / Velocidad a 360 px sin achicar "Reproducir", por eso va en su propia fila.
+- **Fila de arriba** (`.player-tools`, 44 px de alto): botón **Teclado** (`aria-pressed`, se recuerda en `partituras.teclado`, visible de fábrica) y, a la derecha, el selector de **manos** (ver "Manos separadas"), que con sus colores hace también de leyenda. El botón no entra en la fila de Detener / Reproducir / Velocidad a 360 px sin achicar "Reproducir", por eso va en su propia fila.
 - **Qué teclas**: solo el rango de la pieza (`keyboardRange` en `lib/keyboard.ts`): de la nota más grave a la más aguda del MusicXML (`indexNotes`, sin silencios), con **2 teclas blancas de aire** a cada lado, empezando y terminando en blanca, al menos **15 blancas** (se agrega parejo a los dos lados) y dentro del piano de 88 (La0–Do8). Sin notas: Do3 a Do6. El ejemplo queda en 19 blancas.
 - **Ancho**: la tecla blanca ocupa `ancho disponible / blancas`, entre **28 px** (más angosta no se sigue con el ojo ni con el dedo) y **46 px** (en la compu no hace falta un teclado gigante). Si no entra (a 360 px, el ejemplo: 19 × 28 = 532 px en 336), se puede deslizar a lo ancho: aparece centrado y **sigue a las notas que suenan** (`followScroll`: si ya se ven no se mueve; si no, las centra, con scroll suave salvo `prefers-reduced-motion`). Si las dos manos están tan lejos que no entran juntas, sigue a la derecha. Teclas negras de 0,6 del ancho, centradas sobre la unión de sus blancas, al 60 % del alto. Alto: 92 px en el celular, 112 px desde 600 px. En la compu, hasta 960 px de ancho y centrado.
 - **Colores** (variables `--hand-right` / `--hand-left` en `index.css`): claro azul `#2563eb` y naranja `#f08a14`; oscuro `#5b8dff` y `#ff9d3a` (azul y naranja se distinguen también con daltonismo). Las teclas blancas en oscuro son gris claro (`#e6e3ec`) para no encandilar. **Las dos manos en la misma tecla**: mitad y mitad, la izquierda a la izquierda y la derecha a la derecha.
 - **Cada ataque se ve** (Mi Mi): cada tecla prendida es una capa `.kb-lit` con `key` = el `attack` del store (`docs/audio.md`, "Teclas que suenan"), así que con cada ataque nuevo se vuelve a montar y su animación arranca de nuevo: aparece al 25 % y llega al color lleno en 0,16 s. Esa animación se deja también con `prefers-reduced-motion` (es un cambio de brillo, no un movimiento; si no, las notas repetidas no se verían).
 - **Alto de la barra**: `PlayerBar` mide su alto con un `ResizeObserver` y lo pone en `--bar-h` (como la barra de corrección), así la partitura deja lugar abajo y el cursor no queda tapado. Con el teclado: ~227 px a 360 px de ancho y ~247 px en la compu.
 - Para lectores de pantalla el teclado es una imagen (`role="img"`) con una descripción; no anuncia cada nota.
+
+## Manos separadas (E3-04)
+
+`components/HandPicker.tsx`: selector segmentado **"Las dos / Derecha / Izquierda"** en la fila del botón Teclado (en lugar de la leyenda de colores de E3-02: cada opción lleva su cuadradito, azul, naranja o mitad y mitad). Se ve también con el teclado oculto.
+
+- Grupo (`role="group"`, "Qué mano suena") de tres botones con `aria-pressed`, como "Notas: Do Re Mi | C D E". La elegida es una pastilla clara con sombra sobre el fondo gris.
+- 44 px de alto (el borde transparente de 3 px deja la pastilla un poco adentro sin achicar el toque). La fila pasó de 40 + 8 a 44 + 4 px: la barra mide lo mismo (~227 px a 360 px, ~247 px en la compu).
+- A 360 px entra justo: hasta 400 px de ancho se achican un poco las letras (0,76 rem), el relleno, el borde y el botón Teclado (sobran ~6 px).
+- La elección vive en `App` (`handChoice`) y se pasa al `Player` (`hands`); se puede cambiar mientras suena (ver `docs/audio.md`, "Manos separadas"). Al abrir otra partitura vuelve a "Las dos".
 
 ## Nombres de notas (E3-03)
 

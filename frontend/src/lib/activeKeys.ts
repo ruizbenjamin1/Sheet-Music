@@ -29,6 +29,19 @@ export type SoundingKey = ActiveKey & { attack: number }
 
 export const BOTH_HANDS: readonly Hand[] = ['right', 'left']
 
+/** Qué manos suenan en el reproductor (E3-04): las dos, solo la derecha o solo la izquierda. */
+export type HandChoice = 'both' | 'right' | 'left'
+
+export const HAND_CHOICES: readonly HandChoice[] = ['both', 'right', 'left']
+
+const ONLY_RIGHT: readonly Hand[] = ['right']
+const ONLY_LEFT: readonly Hand[] = ['left']
+
+/** Las manos que suenan y se iluminan con esa elección. */
+export function handsFor(choice: HandChoice): readonly Hand[] {
+  return choice === 'right' ? ONLY_RIGHT : choice === 'left' ? ONLY_LEFT : BOTH_HANDS
+}
+
 /** Clave de un pentagrama, lo que importa para saber la mano. */
 export type StaffClef = 'G' | 'F' | 'other' | null
 

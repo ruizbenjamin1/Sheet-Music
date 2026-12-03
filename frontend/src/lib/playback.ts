@@ -174,9 +174,11 @@ export type ScheduleOptions = {
   logTag?: string
   /**
    * Manos que suenan y se iluminan (por defecto las dos). Las notas de la otra mano no suenan
-   * ni prenden teclas, pero el cursor avanza igual.
+   * ni prenden teclas, pero el cursor avanza igual. Si es una función, se consulta en cada paso
+   * (cuando el Transport lo dispara): así se puede cambiar de mano mientras suena y vale desde la
+   * nota siguiente, sin reprogramar ni cortar lo que ya está sonando.
    */
-  hands?: readonly Hand[]
+  hands?: readonly Hand[] | (() => readonly Hand[])
 }
 
 /**
@@ -191,6 +193,7 @@ export function schedulePlayback(
   osmd: OpenSheetMusicDisplay,
   { fromStep, speed, isCurrent, onEnd, logTag = '[player]', hands = BOTH_HANDS }: ScheduleOptions,
 ) {
+  const handsNow = typeof hands === 'function' ? hands : () => hands
   const transport = tone.getTransport()
   const draw = tone.getDraw()
   // Por defecto Draw descarta lo atrasado más de 0,25 s (pestaña en segundo plano, celular lento)
@@ -222,7 +225,8 @@ export function schedulePlayback(
       // Las teclas se prenden y apagan con el reloj de dibujo, al mismo tiempo que el sonido.
       // Si antes de que lleguen se pausa, detiene o salta (`clearActiveKeys`), no hacen nada.
       const gen = keysGeneration()
-      const notes = step.notes.filter((n) => hands.includes(n.hand))
+      const playing = handsNow()
+      const notes = step.notes.filter((n) => playing.includes(n.hand))
       for (const note of notes) {
         const name = tone.Frequency(note.midi, 'midi').toNote()
         const seconds = note.length * secondsPerWhole
@@ -234,7 +238,8 @@ export function schedulePlayback(
         // Apagar no depende de `isCurrent`: si cambió la partitura ya se limpió todo (y `gen` no coincide).
         draw.schedule(() => releaseKeys(key, gen), time + seconds)
       }
-      if (import.meta.env.DEV && notes.length > 0) {
+      // `?.`: en las pruebas (node --test) no hay `import.meta.env`.
+      if (import.meta.env?.DEV && notes.length > 0) {
         console.debug(`${logTag} paso`, index, 'compás', step.measure + 1, 'redonda', step.time, 'notas', notes, 'a los', time)
       }
       // El primer paso es donde el cursor ya está.

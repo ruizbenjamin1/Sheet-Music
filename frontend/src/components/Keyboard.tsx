@@ -130,15 +130,3 @@ function LitLayers({ right, left }: { right?: number; left?: number }) {
     </>
   )
 }
-
-/** Leyenda corta de los colores (para no depender solo del color). */
-export function KeyLegend() {
-  return (
-    <p className="kb-legend">
-      <span className="kb-swatch is-right" aria-hidden="true" />
-      Derecha
-      <span className="kb-swatch is-left" aria-hidden="true" />
-      Izquierda
-    </p>
-  )
-}

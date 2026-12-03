@@ -765,13 +765,13 @@ summary:focus-visible {
   align-items: center;
   gap: 12px;
   max-width: 960px;
-  margin: 0 auto 8px;
+  margin: 0 auto 4px;
 }
 
 .kb-toggle {
   flex: none;
   gap: 8px;
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 14px 6px 10px;
   border-radius: 999px;
   color: var(--muted);
@@ -788,24 +788,76 @@ summary:focus-visible {
   color: var(--accent);
 }
 
-.kb-legend {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-left: auto;
-  color: var(--muted);
-  font-size: 0.8rem;
-  white-space: nowrap;
-}
-
 .kb-swatch {
+  flex: none;
   width: 12px;
   height: 12px;
   border-radius: 3px;
 }
 
-.kb-legend .kb-swatch.is-left {
-  margin-left: 8px;
+/* Manos separadas (E3-04): selector segmentado en la fila del botón Teclado (hace de leyenda). */
+.hand-picker {
+  display: flex;
+  flex: 0 1 auto;
+  min-width: 0;
+  margin-left: auto;
+  border-radius: 999px;
+  background: var(--surface-2);
+}
+
+.hand-opt {
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-width: 0;
+  /* 44 px para el dedo; el borde transparente deja la pastilla elegida un poco adentro. */
+  min-height: 44px;
+  padding: 0 8px;
+  border: 3px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  background-clip: padding-box;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hand-opt[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+}
+
+.hand-opt:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* A 360 px tienen que entrar "Teclado" y las tres opciones: un poco más justos. */
+@media (max-width: 400px) {
+  .player-tools {
+    gap: 6px;
+  }
+
+  .kb-toggle {
+    gap: 5px;
+    padding-inline: 8px 10px;
+    font-size: 0.84rem;
+  }
+
+  .hand-opt {
+    gap: 4px;
+    padding: 0 4px;
+    border-width: 2px;
+    font-size: 0.76rem;
+  }
 }
 
 .kb-swatch.is-right {
@@ -814,6 +866,10 @@ summary:focus-visible {
 
 .kb-swatch.is-left {
   background: var(--hand-left);
+}
+
+.kb-swatch.is-both {
+  background: linear-gradient(90deg, var(--hand-left) 50%, var(--hand-right) 50%);
 }
 
 .kb {
