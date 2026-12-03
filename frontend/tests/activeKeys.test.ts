@@ -19,6 +19,9 @@ import { extractScore } from '../src/lib/playback.ts'
 
 beforeEach(() => clearActiveKeys())
 
+/** Las teclas sin el número de ataque (para comparar). */
+const plain = (keys: readonly ActiveKey[]) => keys.map(({ midi, hand }) => ({ midi, hand }))
+
 test('handForStaff: dos pentagramas = arriba derecha, abajo izquierda', () => {
   assert.equal(handForStaff(0, 2, null), 'right')
   assert.equal(handForStaff(1, 2, null), 'left')
@@ -52,13 +55,13 @@ test('store: prender, apagar y avisar', () => {
   pressKeys([{ midi: 64, hand: 'right' }], gen)
   pressKeys([{ midi: 48, hand: 'left' }, { midi: 64, hand: 'left' }], gen)
   // Ordenadas por altura; en la misma altura, izquierda primero.
-  assert.deepEqual(getActiveKeys(), [
+  assert.deepEqual(plain(getActiveKeys()), [
     { midi: 48, hand: 'left' },
     { midi: 64, hand: 'left' },
     { midi: 64, hand: 'right' },
   ])
   releaseKeys([{ midi: 64, hand: 'right' }], gen)
-  assert.deepEqual(getActiveKeys(), [
+  assert.deepEqual(plain(getActiveKeys()), [
     { midi: 48, hand: 'left' },
     { midi: 64, hand: 'left' },
   ])
@@ -80,28 +83,48 @@ test('store: una nota que vuelve a empezar antes de terminar la anterior queda p
   pressKeys(key, gen)
   pressKeys(key, gen)
   releaseKeys(key, gen)
-  assert.deepEqual(getActiveKeys(), key)
+  assert.deepEqual(plain(getActiveKeys()), key)
   releaseKeys(key, gen)
-  assert.deepEqual(getActiveKeys(), [])
+  assert.deepEqual(plain(getActiveKeys()), [])
   // Apagar de más no deja la cuenta negativa.
   releaseKeys(key, gen)
   pressKeys(key, gen)
-  assert.deepEqual(getActiveKeys(), key)
+  assert.deepEqual(plain(getActiveKeys()), key)
+})
+
+test('store: cada ataque tiene su número (nota repetida en el mismo cuadro)', () => {
+  const gen = keysGeneration()
+  const key: ActiveKey[] = [{ midi: 64, hand: 'right' }]
+  pressKeys(key, gen)
+  const first = getActiveKeys()[0].attack
+  // Mi Mi: la primera termina y la segunda empieza a la vez. La tecla sigue prendida, con otro ataque.
+  releaseKeys(key, gen)
+  pressKeys(key, gen)
+  const second = getActiveKeys()[0].attack
+  assert.notEqual(second, first)
+  // Si vuelve a empezar antes de terminar la anterior, también cambia.
+  pressKeys(key, gen)
+  assert.notEqual(getActiveKeys()[0].attack, second)
+  // La otra mano en la misma altura tiene su propio ataque.
+  pressKeys([{ midi: 64, hand: 'left' }], gen)
+  const [left, right] = getActiveKeys()
+  assert.equal(left.hand, 'left')
+  assert.notEqual(left.attack, right.attack)
 })
 
 test('store: al pausar / detener / saltar se apaga todo y lo programado antes no hace nada', () => {
   const before = keysGeneration()
   pressKeys([{ midi: 60, hand: 'right' }], before)
   clearActiveKeys()
-  assert.deepEqual(getActiveKeys(), [])
+  assert.deepEqual(plain(getActiveKeys()), [])
   // Encendidos y apagados que estaban programados de antes: sin efecto.
   pressKeys([{ midi: 62, hand: 'right' }], before)
-  assert.deepEqual(getActiveKeys(), [])
+  assert.deepEqual(plain(getActiveKeys()), [])
   // Lo que se programa después anda normal, y un apagado viejo no lo apaga.
   const after = keysGeneration()
   pressKeys([{ midi: 60, hand: 'right' }], after)
   releaseKeys([{ midi: 60, hand: 'right' }], before)
-  assert.deepEqual(getActiveKeys(), [{ midi: 60, hand: 'right' }])
+  assert.deepEqual(plain(getActiveKeys()), [{ midi: 60, hand: 'right' }])
 })
 
 // ---------- extractScore con un OSMD de mentira ----------

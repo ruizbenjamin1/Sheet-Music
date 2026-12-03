@@ -12,6 +12,7 @@ import {
 } from 'react'
 import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
+import Keyboard, { KeyLegend } from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
@@ -27,6 +28,7 @@ import {
   type ScoreSummary,
 } from './lib/library'
 import { disposePiano } from './lib/piano'
+import { KEYBOARD_PREF, useFlagPref } from './lib/prefs'
 import {
   applyEdit,
   checkMusicXml,
@@ -210,6 +212,14 @@ export default function App() {
   const editable = editDoc ? isPartwise(editDoc) && !hasParserError(editDoc) : false
   const notes: NoteInfo[] = useMemo(() => (editDoc ? indexNotes(editDoc) : []), [editDoc])
   const selectedNote = selected !== null ? (notes[selected] ?? null) : null
+  // Teclado animado (E3-02): las alturas de la pieza para su rango. Solo fuera de Corregir.
+  const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
+  const piecePitches = useMemo(() => {
+    if (editing || !scoreXml) return []
+    const out: number[] = []
+    for (const n of indexNotes(parseMusicXml(scoreXml))) if (!n.rest && n.midi !== null) out.push(n.midi)
+    return out
+  }, [editing, scoreXml])
   const doubtfulList = screen.name === 'score' ? screen.doubtful : null
   const doubtfulMeasures = useMemo(() => (doubtfulList ?? []).map((d) => d.measure), [doubtfulList])
 
@@ -969,9 +979,22 @@ export default function App() {
             }
           />
         ) : (
-          <section className="player-bar" aria-label="Reproducción">
+          <PlayerBar>
+            <div className="player-tools">
+              <button
+                type="button"
+                className="btn btn-quiet kb-toggle"
+                aria-pressed={keyboardOn}
+                onClick={() => setKeyboardOn(!keyboardOn)}
+              >
+                <KeyboardIcon />
+                Teclado
+              </button>
+              {keyboardOn && <KeyLegend />}
+            </div>
+            {keyboardOn && <Keyboard pitches={piecePitches} />}
             <Player osmd={osmd} startAt={startAt} />
-          </section>
+          </PlayerBar>
         )}
       </div>
     )
@@ -1079,6 +1102,32 @@ export default function App() {
         </section>
       )}
     </main>
+  )
+}
+
+/**
+ * Barra fija de abajo con el teclado y el reproductor. Mide su alto y lo pone en `--bar-h`
+ * (la partitura deja ese lugar abajo; el teclado y la velocidad la agrandan).
+ */
+function PlayerBar({ children }: { children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null)
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const root = document.documentElement
+    const observer = new ResizeObserver(() => {
+      root.style.setProperty('--bar-h', `${Math.ceil(el.getBoundingClientRect().height)}px`)
+    })
+    observer.observe(el)
+    return () => {
+      observer.disconnect()
+      root.style.removeProperty('--bar-h')
+    }
+  }, [])
+  return (
+    <section className="player-bar" aria-label="Reproducción" ref={ref}>
+      {children}
+    </section>
   )
 }
 
@@ -1268,6 +1317,16 @@ function DownloadIcon() {
   return (
     <Icon>
       <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+    </Icon>
+  )
+}
+
+function KeyboardIcon() {
+  return (
+    <Icon>
+      <rect x="3" y="5.5" width="18" height="13" rx="2" />
+      <path d="M8 5.5v13M12 5.5v13M16 5.5v13" />
+      <path d="M8 5.5v7M12 5.5v7M16 5.5v7" strokeWidth="3.2" />
     </Icon>
   )
 }

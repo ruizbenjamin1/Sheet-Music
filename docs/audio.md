@@ -51,9 +51,10 @@ Para el teclado animado. `src/lib/activeKeys.ts` es un store chico y global (com
 ```ts
 type Hand = 'right' | 'left'
 type ActiveKey = { midi: number; hand: Hand }   // la misma altura puede estar dos veces, una por mano
+type SoundingKey = ActiveKey & { attack: number } // número del último ataque de esa tecla (E3-02)
 
-useActiveKeys(): readonly ActiveKey[]            // hook de React (useSyncExternalStore)
-getActiveKeys(): readonly ActiveKey[]            // las de ahora; el mismo arreglo mientras no cambie
+useActiveKeys(): readonly SoundingKey[]          // hook de React (useSyncExternalStore)
+getActiveKeys(): readonly SoundingKey[]          // las de ahora; el mismo arreglo mientras no cambie
 subscribeActiveKeys(fn: (keys) => void): () => void   // fuera de React; devuelve "dejar de escuchar"
 ```
 
@@ -61,7 +62,7 @@ Vienen ordenadas por altura (en la misma altura, izquierda primero). Las llena `
 
 - **Prender**: en cada paso, por cada nota, `Draw.schedule(pressKeys, time)` con el mismo `time` con el que se manda a sonar.
 - **Apagar**: `Draw.schedule(releaseKeys, time + duración)`, con la duración en segundos calculada con el tempo de ese momento (la misma que se le pasa a `triggerAttackRelease`). Si se cambia la velocidad mientras suena una nota, esa nota se apaga cuando termina de sonar (con el tempo con que empezó); las siguientes ya van con el nuevo.
-- Cada tecla lleva una cuenta: si la misma altura y mano vuelve a empezar antes de que termine la anterior, queda prendida hasta que terminen todas. Una nota repetida (Mi Mi) se apaga y se prende en el mismo cuadro: no se ve un parpadeo entre las dos.
+- Cada tecla lleva una cuenta: si la misma altura y mano vuelve a empezar antes de que termine la anterior, queda prendida hasta que terminen todas. Una nota repetida (Mi Mi) se apaga y se prende en el mismo cuadro, así que la lista queda igual; por eso cada tecla lleva `attack`, un número que cambia con cada `pressKeys` de esa altura y mano (nunca se repite; se borra al apagarse del todo). El teclado lo usa para volver a arrancar la animación de la tecla (ver `docs/frontend.md`, "Teclado animado").
 - **Todo se apaga** con `clearActiveKeys()`: lo llaman `stopAudio()` (detener, final de la pieza, cambio de partitura, salir de Corregir, editar), `pauseAudio()` (Pausa, o el `AudioContext` que se corta), `schedulePlayback()` al empezar (también al saltar de compás mientras suena) y `disposePiano()` (salir de la pantalla). Además sube un contador (`keysGeneration()`): los encendidos y apagados que ya estaban programados con el contador viejo no hacen nada, así nada queda prendido. Al seguir después de una pausa, las notas que sonaban no vuelven a sonar ni a prenderse; se prenden las siguientes.
 
 Pruebas: `tests/activeKeys.test.ts` (mano por pentagrama y clave, juntar notas, el store, y `extractScore` con un OSMD de mentira de dos pentagramas y de partes de un pentagrama).

@@ -1,0 +1,58 @@
+/**
+ * Preferencias chicas que se recuerdan en el dispositivo (localStorage, claves `partituras.…`).
+ * Si no hay localStorage (modo privado, bloqueado), valen mientras la app está abierta.
+ */
+import { useSyncExternalStore } from 'react'
+
+/** Teclado animado arriba del reproductor: '1' visible, '0' oculto (E3-02). */
+export const KEYBOARD_PREF = 'partituras.teclado'
+
+const memory = new Map<string, string>()
+const listeners = new Set<() => void>()
+
+function read(key: string): string | null {
+  try {
+    const value = localStorage.getItem(key)
+    if (value !== null) return value
+  } catch {
+    /* sin localStorage */
+  }
+  return memory.get(key) ?? null
+}
+
+export function setPref(key: string, value: string) {
+  memory.set(key, value)
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    /* sin localStorage (modo privado): vale para esta vez */
+  }
+  for (const l of listeners) l()
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener)
+  return () => {
+    listeners.delete(listener)
+  }
+}
+
+/**
+ * Una preferencia de texto entre `allowed` (la primera es la de fábrica). Cambia en todos los
+ * componentes que la usan a la vez.
+ */
+export function usePref<T extends string>(key: string, allowed: readonly T[]): [T, (value: T) => void] {
+  const raw = useSyncExternalStore(
+    subscribe,
+    () => read(key),
+    () => null,
+  )
+  const value = allowed.includes(raw as T) ? (raw as T) : allowed[0]
+  return [value, (v: T) => setPref(key, v)]
+}
+
+/** Una preferencia de sí / no ('1' / '0'). */
+export function useFlagPref(key: string, fallback: boolean): [boolean, (on: boolean) => void] {
+  const [value, set] = usePref(key, fallback ? (['1', '0'] as const) : (['0', '1'] as const))
+  return [value === '1', (on: boolean) => set(on ? '1' : '0')]
+}

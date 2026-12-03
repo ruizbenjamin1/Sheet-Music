@@ -7,7 +7,7 @@
  * Lo usan el reproductor y "Tocar desde el compás N" del editor.
  *
  * Para la UI:
- *   const keys = useActiveKeys()            // [{ midi: 60, hand: 'right' }, …], ordenadas por altura
+ *   const keys = useActiveKeys()            // [{ midi: 60, hand: 'right', attack: 7 }, …], ordenadas por altura
  *   const off = subscribeActiveKeys((keys) => …)  // fuera de React
  *
  * Sin dependencias de Tone ni de OSMD: se puede probar con `node --test`.
@@ -19,6 +19,13 @@ export type Hand = 'right' | 'left'
 
 /** Una tecla que está sonando. La misma altura puede estar dos veces, una por mano. */
 export type ActiveKey = { midi: number; hand: Hand }
+
+/**
+ * Una tecla que suena, como la publica el store. `attack` cambia cada vez que esa tecla (altura y
+ * mano) vuelve a empezar: una nota repetida (Mi Mi) se apaga y se prende en el mismo cuadro, y
+ * sin esto el teclado no podría mostrar el corte.
+ */
+export type SoundingKey = ActiveKey & { attack: number }
 
 export const BOTH_HANDS: readonly Hand[] = ['right', 'left']
 
@@ -56,17 +63,20 @@ const keyOf = (midi: number, hand: Hand) => `${midi}:${hand}`
 // Cuántas veces está apretada cada tecla (una nota puede volver a empezar antes de que termine
 // la anterior de la misma altura y mano: queda prendida hasta que terminen todas).
 const counts = new Map<string, number>()
-let snapshot: readonly ActiveKey[] = []
+// Número del último ataque de cada tecla (sube con cada `pressKeys`, nunca se repite).
+const attacks = new Map<string, number>()
+let attackSeq = 0
+let snapshot: readonly SoundingKey[] = []
 // Sube con cada `clearActiveKeys()`: los encendidos y apagados ya programados quedan sin efecto.
 let generation = 0
-const listeners = new Set<(keys: readonly ActiveKey[]) => void>()
+const listeners = new Set<(keys: readonly SoundingKey[]) => void>()
 
 function publish() {
-  const keys: ActiveKey[] = []
+  const keys: SoundingKey[] = []
   for (const [key, n] of counts) {
     if (n <= 0) continue
     const [midi, hand] = key.split(':')
-    keys.push({ midi: Number(midi), hand: hand as Hand })
+    keys.push({ midi: Number(midi), hand: hand as Hand, attack: attacks.get(key) ?? 0 })
   }
   keys.sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
   snapshot = keys
@@ -74,12 +84,12 @@ function publish() {
 }
 
 /** Las teclas que suenan ahora (el mismo arreglo mientras no cambie). */
-export function getActiveKeys(): readonly ActiveKey[] {
+export function getActiveKeys(): readonly SoundingKey[] {
   return snapshot
 }
 
 /** Avisa cada vez que cambian las teclas que suenan. Devuelve la función para dejar de escuchar. */
-export function subscribeActiveKeys(listener: (keys: readonly ActiveKey[]) => void): () => void {
+export function subscribeActiveKeys(listener: (keys: readonly SoundingKey[]) => void): () => void {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -87,7 +97,7 @@ export function subscribeActiveKeys(listener: (keys: readonly ActiveKey[]) => vo
 }
 
 /** Hook de React: las teclas que suenan ahora, ordenadas por altura (izquierda antes que derecha). */
-export function useActiveKeys(): readonly ActiveKey[] {
+export function useActiveKeys(): readonly SoundingKey[] {
   return useSyncExternalStore(subscribeActiveKeys, getActiveKeys, getActiveKeys)
 }
 
@@ -105,6 +115,7 @@ export function pressKeys(keys: readonly ActiveKey[], gen: number) {
   for (const k of keys) {
     const id = keyOf(k.midi, k.hand)
     counts.set(id, (counts.get(id) ?? 0) + 1)
+    attacks.set(id, ++attackSeq)
   }
   publish()
 }
@@ -116,7 +127,10 @@ export function releaseKeys(keys: readonly ActiveKey[], gen: number) {
     const id = keyOf(k.midi, k.hand)
     const n = (counts.get(id) ?? 0) - 1
     if (n > 0) counts.set(id, n)
-    else counts.delete(id)
+    else {
+      counts.delete(id)
+      attacks.delete(id)
+    }
   }
   publish()
 }
@@ -126,5 +140,6 @@ export function clearActiveKeys() {
   generation++
   const had = counts.size > 0
   counts.clear()
+  attacks.clear()
   if (had || snapshot.length > 0) publish()
 }

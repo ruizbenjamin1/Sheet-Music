@@ -737,6 +737,170 @@ summary:focus-visible {
   font-size: 0.88rem;
 }
 
+/* ---------- Teclado animado (E3-02) ---------- */
+
+:root {
+  /* Manos: azul la derecha, naranja la izquierda (se distinguen también con daltonismo). */
+  --hand-right: #2563eb;
+  --hand-left: #f08a14;
+  --kb-white: #ffffff;
+  --kb-white-edge: #c4c0cc;
+  --kb-black: #1d1b20;
+  --kb-frame: #2a2730;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --hand-right: #5b8dff;
+    --hand-left: #ff9d3a;
+    --kb-white: #e6e3ec;
+    --kb-white-edge: #0d0c10;
+    --kb-black: #0b0a0e;
+    --kb-frame: #0b0a0e;
+  }
+}
+
+.player-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto 8px;
+}
+
+.kb-toggle {
+  flex: none;
+  gap: 8px;
+  min-height: 40px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.kb-toggle .icon {
+  width: 20px;
+  height: 20px;
+}
+
+.kb-toggle[aria-pressed='true'] {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.kb-legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+  color: var(--muted);
+  font-size: 0.8rem;
+  white-space: nowrap;
+}
+
+.kb-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+}
+
+.kb-legend .kb-swatch.is-left {
+  margin-left: 8px;
+}
+
+.kb-swatch.is-right {
+  background: var(--hand-right);
+}
+
+.kb-swatch.is-left {
+  background: var(--hand-left);
+}
+
+.kb {
+  max-width: 960px;
+  margin: 0 auto 10px;
+}
+
+.kb-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  border-radius: 10px;
+}
+
+.kb-keys {
+  position: relative;
+  height: 92px;
+  margin: 0 auto;
+  border-top: 4px solid var(--kb-frame);
+  border-radius: 8px 8px 6px 6px;
+  background: var(--kb-frame);
+  /* El dibujo no se elige ni se arrastra. */
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+@media (min-width: 600px) {
+  .kb-keys {
+    height: 112px;
+  }
+}
+
+.kb-key {
+  position: absolute;
+  top: 0;
+  overflow: hidden;
+}
+
+.kb-key.is-white {
+  bottom: 0;
+  border: 1px solid var(--kb-white-edge);
+  border-top: 0;
+  border-radius: 0 0 5px 5px;
+  background: var(--kb-white);
+}
+
+.kb-key.is-black {
+  z-index: 1;
+  height: 60%;
+  border-radius: 0 0 4px 4px;
+  background: var(--kb-black);
+  box-shadow: inset 0 -3px 0 rgb(255 255 255 / 0.12);
+}
+
+.kb-lit {
+  position: absolute;
+  inset: 0;
+  animation: kb-hit 0.16s ease-out;
+}
+
+.kb-lit.is-right {
+  background: var(--hand-right);
+}
+
+.kb-lit.is-left {
+  background: var(--hand-left);
+}
+
+/* Las dos manos en la misma tecla: izquierda a la izquierda, derecha a la derecha. */
+.kb-lit.half.is-left {
+  right: 50%;
+}
+
+.kb-lit.half.is-right {
+  left: 50%;
+}
+
+/* Cada ataque arranca más claro: una nota repetida (Mi Mi) se ve como dos toques. */
+@keyframes kb-hit {
+  from {
+    opacity: 0.25;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
 /* Diagnóstico de audio (solo en desarrollo): una pestañita arriba de la barra. */
 .player-debug {
   position: absolute;
@@ -1358,5 +1522,10 @@ summary:focus-visible {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition: none !important;
+  }
+
+  /* El cambio de brillo de cada ataque no es un movimiento: se deja (si no, no se ven las notas repetidas). */
+  .kb-lit {
+    animation-duration: 0.16s !important;
   }
 }
