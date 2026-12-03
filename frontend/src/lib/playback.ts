@@ -92,9 +92,13 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
 
   cursor.reset()
 
-  const sheetBpm = osmd.Sheet?.DefaultStartTempoInBpm
-  const bpm = sheetBpm && Number.isFinite(sheetBpm) && sheetBpm > 0 ? sheetBpm : DEFAULT_BPM
-  return { steps, totalLength, bpm }
+  return { steps, totalLength, bpm: sheetBpm(osmd) }
+}
+
+/** Tempo inicial de la partitura en negras por minuto (si no dice, 100). No mueve el cursor. */
+export function sheetBpm(osmd: OpenSheetMusicDisplay): number {
+  const bpm = osmd.Sheet?.DefaultStartTempoInBpm
+  return bpm && Number.isFinite(bpm) && bpm > 0 ? bpm : DEFAULT_BPM
 }
 
 /**

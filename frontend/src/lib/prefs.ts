@@ -10,11 +10,14 @@ export const KEYBOARD_PREF = 'partituras.teclado'
 export const NAME_STYLE_PREF = 'partituras.nombresNotas'
 /** Nombres abajo de cada nota en la partitura: '1' sí, '0' no (E3-03). */
 export const SCORE_NAMES_PREF = 'partituras.nombresEnPartitura'
+/** Velocidad y mano de cada partitura (JSON; ver `lib/scorePrefs.ts`) (E3-05). */
+export const SCORE_PREFS_PREF = 'partituras.porPartitura'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
 
-function read(key: string): string | null {
+/** El valor guardado (o `null`). */
+export function readPref(key: string): string | null {
   try {
     const value = localStorage.getItem(key)
     if (value !== null) return value
@@ -34,7 +37,8 @@ export function setPref(key: string, value: string) {
   for (const l of listeners) l()
 }
 
-function subscribe(listener: () => void) {
+/** Avisa cuando cambia cualquier preferencia (para `useSyncExternalStore`). */
+export function subscribePrefs(listener: () => void) {
   listeners.add(listener)
   return () => {
     listeners.delete(listener)
@@ -47,8 +51,8 @@ function subscribe(listener: () => void) {
  */
 export function usePref<T extends string>(key: string, allowed: readonly T[]): [T, (value: T) => void] {
   const raw = useSyncExternalStore(
-    subscribe,
-    () => read(key),
+    subscribePrefs,
+    () => readPref(key),
     () => null,
   )
   const value = allowed.includes(raw as T) ? (raw as T) : allowed[0]

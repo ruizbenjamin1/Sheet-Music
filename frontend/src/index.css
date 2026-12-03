@@ -684,6 +684,8 @@ summary:focus-visible {
 
 .player-speed-label {
   color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
   font-size: 0.7rem;
   font-weight: 600;
   letter-spacing: 0.02em;
@@ -700,6 +702,7 @@ summary:focus-visible {
 
 .player-speed {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
   margin-bottom: 10px;
@@ -715,8 +718,24 @@ summary:focus-visible {
   accent-color: var(--accent);
 }
 
+.player-speed-info {
+  flex-basis: 100%;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+.player-speed-info strong {
+  color: var(--text);
+}
+
+.player-speed-base {
+  white-space: nowrap;
+}
+
 .player-speed-reset {
-  min-height: 40px;
+  min-height: 44px;
   padding: 6px 12px;
   font-size: 0.85rem;
 }

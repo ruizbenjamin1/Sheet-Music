@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/keyboard, lib/noteNames y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -28,6 +28,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/components/HandPicker.tsx`: selector "Las dos / Derecha / Izquierda" (ver "Manos separadas"). Pruebas en `tests/hands.test.ts`.
 - `src/lib/noteNames.ts`: nombres de notas Do Re Mi / C D E con alteraciones (ver "Nombres de notas"). Pruebas en `tests/noteNames.test.ts`.
 - `src/lib/prefs.ts`: preferencias que se recuerdan en el dispositivo (`usePref`, `useFlagPref`; ver "Preferencias").
+- `src/lib/scorePrefs.ts`: velocidad y mano recordadas por partitura (ver "Lo que se recuerda de cada partitura").
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
@@ -143,7 +144,15 @@ Arriba del reproductor, dentro de la barra fija de abajo (`PlayerBar` en `App.ts
 - Grupo (`role="group"`, "Qué mano suena") de tres botones con `aria-pressed`, como "Notas: Do Re Mi | C D E". La elegida es una pastilla clara con sombra sobre el fondo gris.
 - 44 px de alto (el borde transparente de 3 px deja la pastilla un poco adentro sin achicar el toque). La fila pasó de 40 + 8 a 44 + 4 px: la barra mide lo mismo (~227 px a 360 px, ~247 px en la compu).
 - A 360 px entra justo: hasta 400 px de ancho se achican un poco las letras (0,76 rem), el relleno, el borde y el botón Teclado (sobran ~6 px).
-- La elección vive en `App` (`handChoice`) y se pasa al `Player` (`hands`); se puede cambiar mientras suena (ver `docs/audio.md`, "Manos separadas"). Al abrir otra partitura vuelve a "Las dos".
+- La elección se recuerda por partitura (ver "Lo que se recuerda de cada partitura") y se pasa al `Player` (`hands`); se puede cambiar mientras suena (ver `docs/audio.md`, "Manos separadas"). Una partitura nueva empieza en "Las dos".
+
+## Lo que se recuerda de cada partitura (E3-05)
+
+`lib/scorePrefs.ts`: velocidad (25–150 %) y mano ("Las dos / Derecha / Izquierda") de cada partitura, en `localStorage` (`partituras.porPartitura`, un JSON `{ clave: { s: velocidad, h: mano, t: ms } }`).
+
+- **Clave** = `scoreKey(original)`: hash (cyrb53) del **MusicXML original** de la partitura + su largo. Se eligió esto en vez del `id` de IndexedDB porque el ejemplo y los MusicXML abiertos directo no se guardan hasta la primera corrección (y cada vez que se abren tienen otro `id`); el original es el mismo cada vez que se abre el mismo archivo, se conserva en la partitura guardada y no cambia al corregir. Dos lecturas iguales comparten lo recordado (está bien: es la misma partitura).
+- `useScorePrefs(clave)` → `[{ speed, hands }, update(cambio)]` (con `useSyncExternalStore` sobre `lib/prefs.ts`: `readPref`, `setPref`, `subscribePrefs`). Lo que no está o está mal vale de fábrica (100 %, las dos); si vuelve a quedar todo de fábrica se borra la entrada. Se recuerdan las últimas 200 partituras tocadas; las más viejas se olvidan. Borrar una partitura de "Tus partituras" no borra su entrada (es chica y se va sola con ese límite).
+- Funciones puras (`clampSpeed`, `nudgeSpeed`, `realTempo`, `scoreKey`, `parseStore`, `prefsFrom`, `withPrefs`) con pruebas en `tests/scorePrefs.test.ts`.
 
 ## Nombres de notas (E3-03)
 
@@ -169,6 +178,7 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.teclado` | `1` / `0` (de fábrica `1`) | Teclado animado visible |
 | `partituras.nombresNotas` | `es` / `en` (de fábrica `es`) | Nombres Do Re Mi o C D E (teclado y partitura) |
 | `partituras.nombresEnPartitura` | `1` / `0` (de fábrica `0`) | Nombres abajo de cada nota en la partitura |
+| `partituras.porPartitura` | JSON (ver "Lo que se recuerda de cada partitura") | Velocidad y mano de cada partitura (E3-05) |
 
 ## Guardado en el dispositivo (E2-05)
 
@@ -240,7 +250,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 

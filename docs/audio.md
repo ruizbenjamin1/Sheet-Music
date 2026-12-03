@@ -36,7 +36,8 @@ Componente `src/components/Player.tsx` (`<Player osmd={osmd} />`, dentro de la b
 - Tone 15 a veces dispara dos veces el mismo evento del Transport (redondeo de ticks): cada paso guarda el último índice tocado y no repite.
 - Al final de la pieza hay un evento que frena todo y vuelve el cursor al principio.
 - Pausa (`pauseAudio`): `transport.pause()` + `sampler.releaseAll()` + apagar las teclas. Detener: `transport.stop()`, `transport.cancel()`, `Draw.cancel()`, `releaseAll()`, `cursor.reset()`.
-- Velocidad (50 % a 150 %, de a 10): se maneja con el tempo del Transport (`transport.bpm.value = bpm × velocidad`). Como los pasos están en ticks, se puede cambiar mientras suena; la duración de cada nota se calcula con el tempo del momento en que se toca.
+- **Velocidad** (E3-05: 25 % a 150 %): se maneja con el tempo del Transport (`transport.bpm.value = bpm × velocidad`). Como los pasos están en ticks, se puede cambiar mientras suena; la duración de cada nota se calcula con el tempo del momento en que se toca. Slider de a 5; los botones − / + van por paradas: de a 5 hasta 50 % y de a 10 desde ahí (`nudgeSpeed`, `SPEED_STEPS` de `lib/scorePrefs.ts`). El botón de Velocidad muestra arriba el **tempo que suena** ("♩ = 25": `realTempo(bpm, velocidad)` = tempo de la partitura × velocidad, redondeado; `sheetBpm(osmd)` de `playback.ts` lee el tempo sin mover el cursor) y abajo el %; el panel desplegado dice "Velocidad 25 % · ♩ = 25 (original: ♩ = 100)". "Tocar desde el compás N" del editor sigue siempre a 100 %.
+- **Se recuerdan por partitura** la velocidad y la mano (ver `docs/frontend.md`, "Lo que se recuerda de cada partitura"): `App` los lee con `useScorePrefs` y se los pasa al `Player` (`speed`, `onSpeedChange`, `hands`).
 - Si la partitura cambia (`osmd` pasa a `null` u otra instancia) o se sale de la pantalla: Transport stop/cancel, `Draw.cancel()`, y los eventos ya programados no tocan el cursor viejo.
 - Al cambiar el ancho o el zoom, `ScoreView` redibuja (`render()`) y el cursor queda donde estaba (probado: sigue avanzando en el dibujo nuevo).
 - En desarrollo, cada paso con notas se loguea con `console.debug('[player] paso', …)` (nivel "Verbose" en la consola); en el build no está.
@@ -70,6 +71,8 @@ Pruebas: `tests/activeKeys.test.ts` (mano por pentagrama y clave, juntar notas, 
 Probado en Chromium sin ventana (Playwright) con el ejemplo y un espía en el `Sampler`: cada tecla se prende en el mismo cuadro en que sale la nota (`currentTime` 4,811 contra nota programada a 4,812) y se apaga cuando termina (Do3 redonda 4,812 → 7,212: apagada a 7,211); a 50 % las nuevas notas duran el doble y las teclas igual; Pausa, Detener, saltar de compás mientras suena y volver al inicio dejan la lista vacía; Seguir vuelve a prender desde la nota siguiente.
 
 Manos separadas (E3-04), probado igual con el ejemplo: con "Derecha" el `Sampler` recibe solo Mi4, Fa4, Sol4… y se prenden solo teclas de la derecha; al pasar a "Izquierda" mientras suena, la nota de la derecha que sonaba se apaga al terminar y la siguiente que suena y se prende es Do3 (izquierda); "Las dos" vuelve a tocar las dos; con el teclado oculto el selector sigue y anda; Detener deja la lista vacía.
+
+Velocidad (E3-05), probado igual a 360 y 1280 px: a 100 % las negras salen cada 0,60 s (♩ = 100); bajando con − hasta 25 % el botón dice "♩ = 25 / 25 %", el Transport queda en 25 bpm, y al volver a abrir el ejemplo (y después de recargar la página) sigue en 25 % con la mano elegida; tocando desde ahí las negras salen cada 2,40 s y duran 2,40 s (un cuarto de la velocidad). "Normal" + "Las dos" borran lo guardado de esa partitura.
 
 ## Arrancar el audio (y el iPhone)
 

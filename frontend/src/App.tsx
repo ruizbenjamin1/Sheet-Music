@@ -15,7 +15,6 @@ import EditBar from './components/EditBar'
 import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
-import type { HandChoice } from './lib/activeKeys'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
 import {
@@ -44,6 +43,7 @@ import {
   type MusicXmlCheck,
   type NoteInfo,
 } from './lib/scoreEdit'
+import { scoreKey, useScorePrefs } from './lib/scorePrefs'
 import { useEditAudio } from './lib/useEditAudio'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
@@ -220,8 +220,11 @@ export default function App() {
   const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
   const [nameStyle, setNameStyle] = usePref(NAME_STYLE_PREF, NAME_STYLES)
   const [scoreNames, setScoreNames] = useFlagPref(SCORE_NAMES_PREF, false)
-  // Manos separadas (E3-04): qué mano suena en el reproductor.
-  const [handChoice, setHandChoice] = useState<HandChoice>('both')
+  // Manos separadas (E3-04) y velocidad (E3-05): se recuerdan por partitura, con una clave
+  // sacada de su MusicXML original (no cambia al corregir; ver lib/scorePrefs).
+  const scoreOriginal = screen.name === 'score' ? screen.original : null
+  const prefsKey = useMemo(() => (scoreOriginal === null ? null : scoreKey(scoreOriginal)), [scoreOriginal])
+  const [scorePrefs, updateScorePrefs] = useScorePrefs(prefsKey)
   const piece = useMemo(() => {
     if (editing || !scoreXml) return { notes: [], fifths: 0 }
     const all = indexNotes(parseMusicXml(scoreXml)).filter((n) => !n.rest && n.midi !== null)
@@ -308,7 +311,6 @@ export default function App() {
     setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
     setStartAt(null)
-    setHandChoice('both')
     setSelected(null)
     setHistory(EMPTY_HISTORY)
     setEditMessage(null)
@@ -1022,10 +1024,16 @@ export default function App() {
                 <KeyboardIcon />
                 Teclado
               </button>
-              <HandPicker value={handChoice} onChange={setHandChoice} />
+              <HandPicker value={scorePrefs.hands} onChange={(hands) => updateScorePrefs({ hands })} />
             </div>
             {keyboardOn && <Keyboard notes={piece.notes} fifths={piece.fifths} nameStyle={nameStyle} />}
-            <Player osmd={osmd} startAt={startAt} hands={handChoice} />
+            <Player
+              osmd={osmd}
+              startAt={startAt}
+              hands={scorePrefs.hands}
+              speed={scorePrefs.speed}
+              onSpeedChange={(speed) => updateScorePrefs({ speed })}
+            />
           </PlayerBar>
         )}
       </div>

@@ -1,6 +1,6 @@
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Sampler } from 'tone'
-import { useEffect, useRef, useState, type ChangeEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type ChangeEvent } from 'react'
 import { handsFor, type HandChoice } from '../lib/activeKeys'
 import { audioSessionType, isAppleMobile, unlockAppleAudio } from '../lib/audioUnlock'
 import {
@@ -22,13 +22,12 @@ import {
   firstStepOfMeasure,
   moveCursorToStep,
   schedulePlayback,
+  sheetBpm,
   type PlayScore,
 } from '../lib/playback'
+import { clampSpeed, MAX_SPEED, MIN_SPEED, nudgeSpeed, realTempo } from '../lib/scorePrefs'
 
 type Phase = 'stopped' | 'loading' | 'playing' | 'paused'
-
-const MIN_SPEED = 50
-const MAX_SPEED = 150
 
 /** Pedido de empezar desde un compás (0 = el primero). `seq` cambia en cada toque, aunque sea el mismo compás. */
 export type StartRequest = { measure: number; seq: number }
@@ -39,13 +38,15 @@ type Props = {
   startAt?: StartRequest | null
   /** Qué mano suena y se ilumina (E3-04). Se puede cambiar mientras suena: vale desde la nota siguiente. */
   hands?: HandChoice
+  /** Velocidad en % (25 a 150; 100 = el tempo de la partitura). La recuerda `App` por partitura (E3-05). */
+  speed?: number
+  onSpeedChange?: (speed: number) => void
 }
 
 /** Controles para tocar la partitura con piano, con el cursor de OSMD siguiendo lo que suena. */
-export default function Player({ osmd, startAt = null, hands = 'both' }: Props) {
+export default function Player({ osmd, startAt = null, hands = 'both', speed = 100, onSpeedChange }: Props) {
   const [phase, setPhase] = useState<Phase>('stopped')
   const [error, setError] = useState<string | null>(null)
-  const [speed, setSpeed] = useState(100)
   // Control de velocidad desplegado (en el celular no entra siempre a la vista).
   const [speedOpen, setSpeedOpen] = useState(false)
   const [toneReady, setToneReady] = useState(false)
@@ -314,8 +315,9 @@ export default function Player({ osmd, startAt = null, hands = 'both' }: Props) 
   }
 
   function changeSpeed(value: number) {
-    const clamped = Math.min(MAX_SPEED, Math.max(MIN_SPEED, value))
-    setSpeed(clamped)
+    const clamped = clampSpeed(value)
+    speedRef.current = clamped
+    onSpeedChange?.(clamped)
     const tone = toneRef.current
     const score = scoreRef.current?.score
     if (tone && score && phase !== 'stopped') tone.getTransport().bpm.value = score.bpm * (clamped / 100)
@@ -324,6 +326,10 @@ export default function Player({ osmd, startAt = null, hands = 'both' }: Props) 
   function handleSpeed(e: ChangeEvent<HTMLInputElement>) {
     changeSpeed(Number(e.target.value))
   }
+
+  // Tempo que suena de verdad ("♩ = 60"): el de la partitura × la velocidad.
+  const baseBpm = useMemo(() => (osmd ? sheetBpm(osmd) : null), [osmd])
+  const tempo = baseBpm === null ? null : realTempo(baseBpm, speed)
 
   const ready = osmd !== null
   const busy = phase === 'loading'
@@ -343,10 +349,20 @@ export default function Player({ osmd, startAt = null, hands = 'both' }: Props) 
     <div className="player">
       {speedOpen && (
         <div className="player-speed" id="player-speed">
+          <p className="player-speed-info">
+            Velocidad <strong>{speed} %</strong>
+            {tempo !== null && baseBpm !== null && (
+              <>
+                {' '}
+                · ♩ = {tempo}
+                {speed !== 100 && <span className="player-speed-base"> (original: ♩ = {Math.round(baseBpm)})</span>}
+              </>
+            )}
+          </p>
           <button
             type="button"
             className="icon-btn"
-            onClick={() => changeSpeed(speed - 10)}
+            onClick={() => changeSpeed(nudgeSpeed(speed, -1))}
             disabled={speed <= MIN_SPEED}
             aria-label="Más lento"
           >
@@ -356,16 +372,16 @@ export default function Player({ osmd, startAt = null, hands = 'both' }: Props) 
             type="range"
             min={MIN_SPEED}
             max={MAX_SPEED}
-            step={10}
+            step={5}
             value={speed}
             onChange={handleSpeed}
             aria-label="Velocidad"
-            aria-valuetext={`${speed} %`}
+            aria-valuetext={tempo === null ? `${speed} %` : `${speed} %, negra = ${tempo}`}
           />
           <button
             type="button"
             className="icon-btn"
-            onClick={() => changeSpeed(speed + 10)}
+            onClick={() => changeSpeed(nudgeSpeed(speed, 1))}
             disabled={speed >= MAX_SPEED}
             aria-label="Más rápido"
           >
@@ -434,8 +450,10 @@ export default function Player({ osmd, startAt = null, hands = 'both' }: Props) 
           aria-expanded={speedOpen}
           aria-controls="player-speed"
           title="Velocidad"
+          aria-label={tempo === null ? `Velocidad: ${speed} %` : `Velocidad: ${speed} %, negra = ${tempo}`}
         >
-          <span className="player-speed-label">Velocidad</span>
+          {/* Arriba el tempo que suena (con el de la partitura × la velocidad); abajo el %. */}
+          <span className="player-speed-label">{tempo === null ? 'Velocidad' : `♩ = ${tempo}`}</span>
           <span className="player-speed-value">{speed} %</span>
         </button>
       </div>
