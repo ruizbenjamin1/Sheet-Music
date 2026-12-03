@@ -19,6 +19,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E3-01 — Mano de cada nota y teclas que suenan  (2026-12-03)
+- `extractScore` agrega la mano a cada nota (pentagrama de arriba = derecha, los demás = izquierda; con un solo pentagrama decide la primera clave: fa = izquierda). Store `lib/activeKeys.ts` (`useActiveKeys()`) con las teclas que suenan, prendidas y apagadas con `Tone.getDraw()` junto al sonido; pausa, detener y saltar las apagan. `schedulePlayback(..., { hands })` ya filtra por mano para E3-04.
+- npm test 54/54, lint y build OK; probado en Chromium con espía del Sampler.
+- Pendiente: una nota repetida no muestra el corte entre ataques (ver en E3-02).
+
 ### E2-11 a E2-13 — Correcciones de la auditoría de la Etapa 2  (2026-11-21)
 - MusicXML cortado o inválido: no se abre y nunca se guarda con `parsererror`. Motivo de compás dudoso legible completo; botones de 44 px. Acorde sin `<voice>`, `<divisions>` inválido, dudosos fuera de rango y reconexión de IndexedDB.
 - pytest 154/154, npm test 45/45, lint y build OK.
