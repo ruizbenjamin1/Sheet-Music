@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit y lib/library, y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -23,6 +23,7 @@ npm test         # pruebas de lib/scoreEdit y lib/library, y MusicXML roto (node
 - `src/lib/noteMap.ts`: relaciona cada nota dibujada por OSMD con su `<note>` del XML, busca la nota más cercana a un toque y dibuja la marca de la elegida.
 - `src/components/Player.tsx`: reproductor (reproducir / pausa / detener / velocidad) con el cursor de OSMD. Detalle en `docs/audio.md`. Exporta también `PianoCredits` (créditos de los samples).
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
+- `src/lib/activeKeys.ts`: mano de cada nota y qué teclas suenan ahora (`useActiveKeys()`), para el teclado animado. Ver `docs/audio.md`, "Teclas que suenan". Pruebas en `tests/activeKeys.test.ts`.
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).

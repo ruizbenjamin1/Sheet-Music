@@ -1,5 +1,18 @@
-import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
+import type { Note, OpenSheetMusicDisplay, Staff } from 'opensheetmusicdisplay'
 import type { Sampler } from 'tone'
+// Con extensión para que las pruebas (`node --test`) puedan importar este archivo.
+import {
+  addNote,
+  BOTH_HANDS,
+  clearActiveKeys,
+  handForStaff,
+  keysGeneration,
+  pressKeys,
+  releaseKeys,
+  type ActiveKey,
+  type Hand,
+  type StaffClef,
+} from './activeKeys.ts'
 import type { ToneModule } from './piano'
 
 /** Una nota para tocar. Tiempos en redondas (1 = una redonda). */
@@ -8,6 +21,8 @@ export type PlayNote = {
   midi: number
   /** Duración en redondas, con las ligaduras ya sumadas. */
   length: number
+  /** Mano que la toca (ver `handForStaff`). */
+  hand: Hand
 }
 
 /** Una posición del cursor de OSMD: el reproductor hace `cursor.next()` una vez por paso. */
@@ -43,6 +58,7 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
 
   const steps: PlayStep[] = []
   let totalLength = 0
+  const handOf = staffHands(osmd)
   // Tope por si el iterador no llega nunca al final (partitura rara).
   for (let guard = 0; !cursor.Iterator.EndReached && guard < 100_000; guard++) {
     const it = cursor.Iterator
@@ -64,11 +80,9 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
           if (tie.StartNote !== note) continue
           length = tie.Notes.reduce((sum, n) => sum + n.Length.RealValue, 0)
         }
-        const midi = note.halfTone + 12
-        // Si dos voces tocan la misma nota a la vez, queda la más larga.
-        const same = notes.find((n) => n.midi === midi)
-        if (same) same.length = Math.max(same.length, length)
-        else notes.push({ midi, length })
+        // Si dos voces de la misma mano tocan la misma nota a la vez, queda la más larga;
+        // si son de manos distintas, quedan las dos.
+        addNote(notes, { midi: note.halfTone + 12, length, hand: handOf(note) })
       }
     }
 
@@ -81,6 +95,47 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
   const sheetBpm = osmd.Sheet?.DefaultStartTempoInBpm
   const bpm = sheetBpm && Number.isFinite(sheetBpm) && sheetBpm > 0 ? sheetBpm : DEFAULT_BPM
   return { steps, totalLength, bpm }
+}
+
+/**
+ * Arma la función que dice de qué mano es una nota, según su pentagrama (con caché por pentagrama).
+ * Con un solo pentagrama en la parte se usa la primera clave de ese pentagrama: un cambio de clave
+ * en el medio no cambia la mano.
+ */
+function staffHands(osmd: OpenSheetMusicDisplay): (note: Note) => Hand {
+  const cache = new Map<Staff, Hand>()
+  return (note) => {
+    let staff: Staff | undefined
+    try {
+      staff = note.ParentStaff
+    } catch {
+      staff = undefined
+    }
+    if (!staff) return 'right'
+    const known = cache.get(staff)
+    if (known) return known
+    const staves = staff.ParentInstrument?.Staves ?? [staff]
+    const index = Math.max(0, staves.indexOf(staff))
+    const hand = handForStaff(index, staves.length, staves.length >= 2 ? null : firstClef(osmd, staff))
+    cache.set(staff, hand)
+    return hand
+  }
+}
+
+/** La primera clave de un pentagrama (la del principio de la pieza). */
+function firstClef(osmd: OpenSheetMusicDisplay, staff: Staff): StaffClef {
+  const sheet = osmd.Sheet
+  const staffIndex = sheet?.Staves?.indexOf(staff) ?? -1
+  if (!sheet || staffIndex < 0) return null
+  for (const measure of sheet.SourceMeasures ?? []) {
+    const instructions = measure.FirstInstructionsStaffEntries?.[staffIndex]?.Instructions ?? []
+    for (const instruction of instructions) {
+      // ClefInstruction (sin importar OSMD acá: se carga aparte). ClefEnum: G = 0, F = 1.
+      const clefType = (instruction as { ClefType?: unknown }).ClefType
+      if (typeof clefType === 'number') return clefType === 0 ? 'G' : clefType === 1 ? 'F' : 'other'
+    }
+  }
+  return null
 }
 
 /**
@@ -117,6 +172,11 @@ export type ScheduleOptions = {
   onEnd: () => void
   /** Prefijo del log de desarrollo. */
   logTag?: string
+  /**
+   * Manos que suenan y se iluminan (por defecto las dos). Las notas de la otra mano no suenan
+   * ni prenden teclas, pero el cursor avanza igual.
+   */
+  hands?: readonly Hand[]
 }
 
 /**
@@ -129,7 +189,7 @@ export function schedulePlayback(
   sampler: Sampler,
   score: PlayScore,
   osmd: OpenSheetMusicDisplay,
-  { fromStep, speed, isCurrent, onEnd, logTag = '[player]' }: ScheduleOptions,
+  { fromStep, speed, isCurrent, onEnd, logTag = '[player]', hands = BOTH_HANDS }: ScheduleOptions,
 ) {
   const transport = tone.getTransport()
   const draw = tone.getDraw()
@@ -140,6 +200,7 @@ export function schedulePlayback(
   transport.cancel()
   draw.cancel()
   sampler.releaseAll()
+  clearActiveKeys()
   transport.position = 0
   // La velocidad se maneja con el tempo del Transport: los pasos se programan en ticks.
   transport.bpm.value = score.bpm * (speed / 100)
@@ -158,12 +219,23 @@ export function schedulePlayback(
       lastIndex = index
       // Segundos por redonda con el tempo de ahora (puede cambiar mientras suena).
       const secondsPerWhole = 240 / transport.bpm.value
-      for (const note of step.notes) {
+      // Las teclas se prenden y apagan con el reloj de dibujo, al mismo tiempo que el sonido.
+      // Si antes de que lleguen se pausa, detiene o salta (`clearActiveKeys`), no hacen nada.
+      const gen = keysGeneration()
+      const notes = step.notes.filter((n) => hands.includes(n.hand))
+      for (const note of notes) {
         const name = tone.Frequency(note.midi, 'midi').toNote()
-        sampler.triggerAttackRelease(name, note.length * secondsPerWhole, time)
+        const seconds = note.length * secondsPerWhole
+        sampler.triggerAttackRelease(name, seconds, time)
+        const key: ActiveKey[] = [{ midi: note.midi, hand: note.hand }]
+        draw.schedule(() => {
+          if (isCurrent()) pressKeys(key, gen)
+        }, time)
+        // Apagar no depende de `isCurrent`: si cambió la partitura ya se limpió todo (y `gen` no coincide).
+        draw.schedule(() => releaseKeys(key, gen), time + seconds)
       }
-      if (import.meta.env.DEV && step.notes.length > 0) {
-        console.debug(`${logTag} paso`, index, 'compás', step.measure + 1, 'redonda', step.time, 'notas', step.notes, 'a los', time)
+      if (import.meta.env.DEV && notes.length > 0) {
+        console.debug(`${logTag} paso`, index, 'compás', step.measure + 1, 'redonda', step.time, 'notas', notes, 'a los', time)
       }
       // El primer paso es donde el cursor ya está.
       if (index > start) {

@@ -21,7 +21,10 @@ Recorrer la partitura con el cursor de OSMD, un paso por posición:
 - Duración = `note.Length.RealValue` redondas. Ligaduras: si `note.NoteTie` existe y la nota no es `NoteTie.StartNote`, saltarla; si es la primera, sumar el largo de todas las de `NoteTie.Notes`.
 - Tempo: `osmd.Sheet.DefaultStartTempoInBpm` (si no hay, 100). Segundos por redonda = `240 / bpm`.
 
-Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length }], measure }`, `totalLength`, `bpm`; `measure` = `Iterator.CurrentMeasureIndex`, desde 0, el mismo número que `measureListIndex` y que `NoteInfo.measure`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir" o al tocar un compás (y en Corregir, en cada "Tocar desde…"), y otra vez después de cada corrección (`ScoreView` avisa `null` y vuelve a pasar la instancia al redibujar; mientras se corrige el reproductor no está montado).
+- **Mano de cada nota** (E3-01): según el pentagrama de la nota (`note.ParentStaff`). Si su parte (`Instrument.Staves`) tiene dos o más pentagramas, el de arriba es la **derecha** y los demás la **izquierda**. Si la parte tiene un solo pentagrama, por su **primera clave** (`FirstInstructionsStaffEntries` del primer compás que tenga `ClefInstruction`): fa = izquierda; sol, do, otra o ninguna = derecha. Un cambio de clave en el medio no cambia la mano. Lógica pura en `handForStaff` (`src/lib/activeKeys.ts`).
+- Dos voces que tocan la misma altura a la vez: si son de la **misma mano** queda una sola (la más larga); si son de **manos distintas** quedan las dos (`addNote`).
+
+Implementado en `src/lib/playback.ts` (`extractScore(osmd)` → pasos `{ time, notes: [{ midi, length, hand }], measure }`, `totalLength`, `bpm`; `measure` = `Iterator.CurrentMeasureIndex`, desde 0, el mismo número que `measureListIndex` y que `NoteInfo.measure`). Recorre con el mismo cursor (`cursor.next()`), escondido para que no se dibuje ni mueva la pantalla, y lo deja al principio: el paso N del reproductor es la posición N del cursor. Se calcula una vez por partitura, al primer "Reproducir" o al tocar un compás (y en Corregir, en cada "Tocar desde…"), y otra vez después de cada corrección (`ScoreView` avisa `null` y vuelve a pasar la instancia al redibujar; mientras se corrige el reproductor no está montado).
 
 ## Reproducir
 
@@ -32,13 +35,38 @@ Componente `src/components/Player.tsx` (`<Player osmd={osmd} />`, dentro de la b
 - `Draw.expiration` se sube a 3600 s: por defecto Tone descarta los dibujos atrasados más de 0,25 s (pestaña en segundo plano, celular lento) y el cursor quedaría corrido.
 - Tone 15 a veces dispara dos veces el mismo evento del Transport (redondeo de ticks): cada paso guarda el último índice tocado y no repite.
 - Al final de la pieza hay un evento que frena todo y vuelve el cursor al principio.
-- Pausa: `transport.pause()` + `sampler.releaseAll()`. Detener: `transport.stop()`, `transport.cancel()`, `Draw.cancel()`, `releaseAll()`, `cursor.reset()`.
+- Pausa (`pauseAudio`): `transport.pause()` + `sampler.releaseAll()` + apagar las teclas. Detener: `transport.stop()`, `transport.cancel()`, `Draw.cancel()`, `releaseAll()`, `cursor.reset()`.
 - Velocidad (50 % a 150 %, de a 10): se maneja con el tempo del Transport (`transport.bpm.value = bpm × velocidad`). Como los pasos están en ticks, se puede cambiar mientras suena; la duración de cada nota se calcula con el tempo del momento en que se toca.
 - Si la partitura cambia (`osmd` pasa a `null` u otra instancia) o se sale de la pantalla: Transport stop/cancel, `Draw.cancel()`, y los eventos ya programados no tocan el cursor viejo.
 - Al cambiar el ancho o el zoom, `ScoreView` redibuja (`render()`) y el cursor queda donde estaba (probado: sigue avanzando en el dibujo nuevo).
 - En desarrollo, cada paso con notas se loguea con `console.debug('[player] paso', …)` (nivel "Verbose" en la consola); en el build no está.
 - **Empezar desde un compás** (fuera de Corregir): tocar un compás de la partitura (`ScoreView` → `onMeasureTap`, con `measureAt()` de `lib/noteMap.ts`: el ancho del compás y todos los pentagramas del sistema, con 5 unidades de aire arriba y abajo) lleva el cursor al **primer paso de ese compás** (`firstStepOfMeasure`; con repeticiones, la primera vez que pasa) y en la barra se ve "Empieza en el compás N · Desde el principio". "Reproducir" arranca desde ahí. Si está sonando, salta y sigue desde ese compás; si estaba en pausa, queda frenado ahí. Detener, el final de la pieza o "Desde el principio" vuelven al compás 1. Abajo de la partitura dice "Tocá un compás para que el reproductor empiece desde ahí." Para llevar el cursor (escondido, así no mueve la pantalla en cada salto) se usa `moveCursorToStep` (`reset()` + `next()` N veces + `show()`).
+- **Solo una mano** (para E3-04): `schedulePlayback(…, { hands: ['right'] })` toca y prende solo esa mano (por defecto `['right', 'left']`); el cursor avanza igual. Todavía no hay control en la pantalla.
 - Todavía no: repeticiones / saltos más allá de lo que haga el iterador de OSMD, cambios de tempo en el medio, dinámicas (todas las notas con la misma fuerza).
+
+## Teclas que suenan (E3-01)
+
+Para el teclado animado. `src/lib/activeKeys.ts` es un store chico y global (como el piano compartido), sin Tone ni OSMD:
+
+```ts
+type Hand = 'right' | 'left'
+type ActiveKey = { midi: number; hand: Hand }   // la misma altura puede estar dos veces, una por mano
+
+useActiveKeys(): readonly ActiveKey[]            // hook de React (useSyncExternalStore)
+getActiveKeys(): readonly ActiveKey[]            // las de ahora; el mismo arreglo mientras no cambie
+subscribeActiveKeys(fn: (keys) => void): () => void   // fuera de React; devuelve "dejar de escuchar"
+```
+
+Vienen ordenadas por altura (en la misma altura, izquierda primero). Las llena `schedulePlayback`, así que andan igual con el reproductor y con "Tocar desde el compás N" del editor.
+
+- **Prender**: en cada paso, por cada nota, `Draw.schedule(pressKeys, time)` con el mismo `time` con el que se manda a sonar.
+- **Apagar**: `Draw.schedule(releaseKeys, time + duración)`, con la duración en segundos calculada con el tempo de ese momento (la misma que se le pasa a `triggerAttackRelease`). Si se cambia la velocidad mientras suena una nota, esa nota se apaga cuando termina de sonar (con el tempo con que empezó); las siguientes ya van con el nuevo.
+- Cada tecla lleva una cuenta: si la misma altura y mano vuelve a empezar antes de que termine la anterior, queda prendida hasta que terminen todas. Una nota repetida (Mi Mi) se apaga y se prende en el mismo cuadro: no se ve un parpadeo entre las dos.
+- **Todo se apaga** con `clearActiveKeys()`: lo llaman `stopAudio()` (detener, final de la pieza, cambio de partitura, salir de Corregir, editar), `pauseAudio()` (Pausa, o el `AudioContext` que se corta), `schedulePlayback()` al empezar (también al saltar de compás mientras suena) y `disposePiano()` (salir de la pantalla). Además sube un contador (`keysGeneration()`): los encendidos y apagados que ya estaban programados con el contador viejo no hacen nada, así nada queda prendido. Al seguir después de una pausa, las notas que sonaban no vuelven a sonar ni a prenderse; se prenden las siguientes.
+
+Pruebas: `tests/activeKeys.test.ts` (mano por pentagrama y clave, juntar notas, el store, y `extractScore` con un OSMD de mentira de dos pentagramas y de partes de un pentagrama).
+
+Probado en Chromium sin ventana (Playwright) con el ejemplo y un espía en el `Sampler`: cada tecla se prende en el mismo cuadro en que sale la nota (`currentTime` 4,811 contra nota programada a 4,812) y se apaga cuando termina (Do3 redonda 4,812 → 7,212: apagada a 7,211); a 50 % las nuevas notas duran el doble y las teclas igual; Pausa, Detener, saltar de compás mientras suena y volver al inicio dejan la lista vacía; Seguir vuelve a prender desde la nota siguiente.
 
 ## Arrancar el audio (y el iPhone)
 

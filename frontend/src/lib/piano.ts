@@ -5,6 +5,7 @@
  * de Corregir. `disposePiano()` lo libera al salir de la pantalla.
  */
 import type { Sampler } from 'tone'
+import { clearActiveKeys } from './activeKeys'
 import { isAppleMobile } from './audioUnlock'
 import { SALAMANDER_BASE_URL, salamanderUrls } from './playback'
 
@@ -148,13 +149,21 @@ export function loadPiano(tone: ToneModule): Promise<Sampler> {
 
 // ---------- Transport ----------
 
-/** Frena el Transport, borra lo programado y corta las notas que suenan. */
+/** Frena el Transport, borra lo programado, corta las notas que suenan y apaga las teclas. */
 export function stopAudio(tone: ToneModule, s: Sampler | null = sampler) {
   const transport = tone.getTransport()
   transport.stop()
   transport.cancel()
   tone.getDraw().cancel()
   s?.releaseAll()
+  clearActiveKeys()
+}
+
+/** Pausa el Transport (se puede seguir), corta las notas que suenan y apaga las teclas. */
+export function pauseAudio(tone: ToneModule) {
+  tone.getTransport().pause()
+  loadedSampler()?.releaseAll()
+  clearActiveKeys()
 }
 
 /** Toca unas notas cortas ya (vista previa del editor). `false` si el piano todavía no cargó. */
@@ -170,6 +179,7 @@ export function playNotesNow(tone: ToneModule, midis: number[], seconds: number)
 export function disposePiano() {
   generation++
   if (toneModule) stopAudio(toneModule, sampler)
+  clearActiveKeys()
   sampler?.dispose()
   sampler = null
   samplerPromise = null

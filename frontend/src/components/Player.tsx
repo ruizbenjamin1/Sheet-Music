@@ -10,6 +10,7 @@ import {
   loadTone,
   LOAD_ERROR,
   onSamplesState,
+  pauseAudio,
   START_ERROR,
   stopAudio,
   type SamplesState,
@@ -119,8 +120,7 @@ export default function Player({ osmd, startAt = null }: Props) {
       setContextState(state)
       const transport = tone.getTransport()
       if (state !== 'running' && transport.state === 'started') {
-        transport.pause()
-        loadedSampler()?.releaseAll()
+        pauseAudio(tone)
         setPhase('paused')
       }
     }
@@ -291,8 +291,7 @@ export default function Player({ osmd, startAt = null }: Props) {
   function handlePause() {
     const tone = toneRef.current
     if (!tone) return
-    tone.getTransport().pause()
-    loadedSampler()?.releaseAll()
+    pauseAudio(tone)
     setPhase('paused')
   }
 
