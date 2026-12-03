@@ -19,6 +19,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E3-06 y E3-07 — Pruebas y auditoría de la Etapa 3  (2026-12-03)
+- Pruebas: pytest 154/154, npm test 80/80, lint, build y humo OK; manual a 360/390/1280 px claro y oscuro con espía del Sampler: teclado, nombres, manos, tempo y lo de etapas anteriores OK. Fallas: botones de 40 px, `npm audit` crítica (cross-spawn) y un arranque intermitente desde el compás 3.
+- Auditoría: aprobada con correcciones, 0 bloqueantes; 4 a corregir y sugerencias. → E3-09 a E3-11.
+
 ### E3-04 y E3-05 — Manos separadas y tempo  (2026-12-03)
 - Selector "Las dos / Derecha / Izquierda" en la fila del teclado (`HandPicker.tsx`, 44 px, la barra no crece); la mano se consulta en cada paso, así cambiarla mientras suena vale desde la nota siguiente sin notas colgadas.
 - Velocidad de 25 % a 150 % con el tempo real a la vista ("♩ = 25"); velocidad y mano se recuerdan por partitura (hash del MusicXML original, `lib/scorePrefs.ts`, últimas 200).
