@@ -13,11 +13,17 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
 | 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
 | 1 | 2026-11-20 | OK: pytest 140/140, lint, build, humo, manual a 360/390/1280 px claro y oscuro; lectura real con IA 16/16 compases | Aprobada: 0 bloqueantes; 1 de seguridad a corregir (lectura de archivos de la IA) | E1-14 a E1-16, E1-26, E1-27 | Sin PR: fusión local en `main` |
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E3-09 a E3-11 — Correcciones de la auditoría y las pruebas de la Etapa 3  (2026-12-03)
+- Preferencias que cambian aunque localStorage esté lleno; menú "Do Re Mi | C D E" a 44 px; colores de mano con contraste ≥ 3:1 (claro azul #2563eb / naranja #d9650a; oscuro #3366e6 / #c2570c); nombres con la mano de la primera clave; gris de los Do a #55515c. `npm audit fix` (cross-spawn 7.1.2; quedan 4 moderadas de workbox-build, como en la Etapa 2).
+- "Reproducir" después de Detener arrancaba a veces en el compás 3: Tone 15 borra el stop anterior si se llama `stop()` con el Transport ya frenado. `stopTransport()` solo frena si hace falta; 0 fallas en 24 corridas (antes 1 de 20).
+- pytest 154/154, npm test 87/87, lint, build y `npm audit --audit-level=high` OK.
 
 ### E3-06 y E3-07 — Pruebas y auditoría de la Etapa 3  (2026-12-03)
 - Pruebas: pytest 154/154, npm test 80/80, lint, build y humo OK; manual a 360/390/1280 px claro y oscuro con espía del Sampler: teclado, nombres, manos, tempo y lo de etapas anteriores OK. Fallas: botones de 40 px, `npm audit` crítica (cross-spawn) y un arranque intermitente desde el compás 3.

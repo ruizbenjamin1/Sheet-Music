@@ -11,7 +11,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 0 | Base del proyecto | 10 | 10 | Cerrada |
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
-| 3 | Aprender | 11 | 7 | Abierta |
+| 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
 | 4 | Practicar (MIDI) | — | — | Pendiente |
 | 5 | Entender (IA) | — | — | Pendiente |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
@@ -102,12 +102,12 @@ Decisiones tomadas por defecto (2026-12-03, Benjamin puede cambiarlas): mano der
 - [x] **E3-03** `[ui]` Nombres de notas: en las teclas que suenan (y en los Do como referencia) y, con un interruptor, abajo de cada nota en la partitura. Do Re Mi o C D E (se recuerda).
 - [x] **E3-04** `[audio]` Manos separadas: elegir Las dos / Derecha / Izquierda. La mano elegida suena y se ilumina; la otra no suena y sus teclas no se encienden. Se puede cambiar mientras suena.
 - [x] **E3-05** `[audio]` Tempo ajustable: velocidad de 25 % a 150 % y que se vea el tempo real ("negra = 60"). Se recuerda por partitura.
-- [ ] **E3-09** `[ui]` Corrección de auditoría: una preferencia que no se puede guardar (localStorage lleno) igual tiene que cambiar mientras la app está abierta; "Do Re Mi | C D E" a 44 px; teclas iluminadas que se distingan bien en oscuro y el naranja en claro (contraste 3:1); color de los nombres con la primera clave, como el teclado; gris de los Do en oscuro.
-- [ ] **E3-10** `[ui]` Corrección de auditoría: `npm audit` marca crítica a `cross-spawn` 7.0.6 (solo al compilar): `npm audit fix`.
-- [ ] **E3-11** `[audio]` Corrección de pruebas: a veces "Reproducir" después de Detener arranca desde el compás 3 y no desde el principio (intermitente, ~4 de 12 corridas: tocar hasta el final, Reproducir, Pausa, Seguir, Detener, Reproducir).
+- [x] **E3-09** `[ui]` Corrección de auditoría: una preferencia que no se puede guardar (localStorage lleno) igual tiene que cambiar mientras la app está abierta; "Do Re Mi | C D E" a 44 px; teclas iluminadas que se distingan bien en oscuro y el naranja en claro (contraste 3:1); color de los nombres con la primera clave, como el teclado; gris de los Do en oscuro.
+- [x] **E3-10** `[ui]` Corrección de auditoría: `npm audit` marca crítica a `cross-spawn` 7.0.6 (solo al compilar): `npm audit fix`.
+- [x] **E3-11** `[audio]` Corrección de pruebas: a veces "Reproducir" después de Detener arranca desde el compás 3 y no desde el principio (intermitente, ~4 de 12 corridas: tocar hasta el final, Reproducir, Pausa, Seguir, Detener, Reproducir).
 - [x] **E3-06** `[test]` Pruebas de la etapa.
 - [x] **E3-07** `[test]` Auditoría de la etapa.
-- [ ] **E3-08** `[yo]` Benjamin prueba en el celular (http://192.168.100.6:5173) con el ejemplo y una partitura suya y cuenta si se entiende.
+- [ ] **E3-08** `[yo]` (no bloquea el cierre) Benjamin prueba en el celular (http://192.168.100.6:5173) con el ejemplo y una partitura suya y cuenta si se entiende.
 
 ## Etapa 4 — Practicar (MIDI)
 Modo práctica con el teclado por Web MIDI: la app espera la nota correcta, marca errores y mide el tempo. El Casio CT-670 necesita un adaptador USB-MIDI (DIN de 5 pines). Se puede adelantar si Benjamin consigue el adaptador.
