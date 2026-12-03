@@ -7,7 +7,7 @@
 import type { Sampler } from 'tone'
 import { clearActiveKeys } from './activeKeys'
 import { isAppleMobile } from './audioUnlock'
-import { SALAMANDER_BASE_URL, salamanderUrls } from './playback'
+import { SALAMANDER_BASE_URL, salamanderUrls, stopTransport } from './playback'
 
 export type ToneModule = typeof import('tone')
 export type SamplesState = 'sin pedir' | 'cargando' | 'cargados' | 'error'
@@ -152,7 +152,8 @@ export function loadPiano(tone: ToneModule): Promise<Sampler> {
 /** Frena el Transport, borra lo programado, corta las notas que suenan y apaga las teclas. */
 export function stopAudio(tone: ToneModule, s: Sampler | null = sampler) {
   const transport = tone.getTransport()
-  transport.stop()
+  // Un `stop()` sobre el Transport ya frenado borra el stop anterior en Tone 15 (ver `stopTransport`).
+  stopTransport(transport)
   transport.cancel()
   tone.getDraw().cancel()
   s?.releaseAll()

@@ -165,6 +165,20 @@ export function moveCursorToStep(osmd: OpenSheetMusicDisplay, step: number) {
   cursor.show()
 }
 
+/**
+ * Frena el Transport, pero solo si no está frenado ya.
+ *
+ * En Tone 15, `stop()` sobre un Transport que ya está frenado **borra el stop anterior**
+ * (`TickSource.stop`, "cancel the previous stop") y pone uno nuevo ahora: para Tone, el reloj
+ * siguió andando desde el último arranque hasta este momento. Al volver a arrancar, la primera
+ * vuelta del reloj recorre ese pedazo "fantasma" con los ticks viejos y puede disparar un paso
+ * de más adelante (con la pausa y Detener del revisor, el paso 8 del compás 3); como cada paso se
+ * toca una sola vez y en orden (`lastIndex`), todos los anteriores se salteaban (E3-11).
+ */
+export function stopTransport(transport: { readonly state: string; stop(): unknown }) {
+  if (transport.state !== 'stopped') transport.stop()
+}
+
 export type ScheduleOptions = {
   /** Paso desde donde empezar (el cursor tiene que estar ahí: ver `moveCursorToStep`). */
   fromStep: number
@@ -203,7 +217,8 @@ export function schedulePlayback(
   // Por defecto Draw descarta lo atrasado más de 0,25 s (pestaña en segundo plano, celular lento)
   // y el cursor quedaría corrido: mejor que se ponga al día.
   draw.expiration = 3600
-  transport.stop()
+  // Si ya estaba frenado (Detener, final de la pieza), un `stop()` de más corre el reloj: ver `stopTransport`.
+  stopTransport(transport)
   transport.cancel()
   draw.cancel()
   sampler.releaseAll()

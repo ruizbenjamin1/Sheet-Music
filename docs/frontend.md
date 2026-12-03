@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
