@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/keyboard y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/keyboard, lib/noteNames y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -20,11 +20,12 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/ke
 - `src/components/EditBar.tsx`: barra de corrección (ver "Corrección").
 - `src/components/DoubtText.tsx`: motivo del compás dudoso en la barra de corrección (2 líneas, "más" para verlo entero; ver "Compases dudosos").
 - `src/lib/scoreEdit.ts`: ediciones sobre el MusicXML (DOM del XML, sin OSMD) y `checkMusicXml` (ver "MusicXML roto"). Pruebas en `tests/scoreEdit.test.ts` y `tests/musicxml.test.ts` (con `@xmldom/xmldom` como DOM en Node).
-- `src/lib/noteMap.ts`: relaciona cada nota dibujada por OSMD con su `<note>` del XML, busca la nota más cercana a un toque y dibuja la marca de la elegida.
+- `src/lib/noteMap.ts`: relaciona cada nota dibujada por OSMD con su `<note>` del XML, busca la nota más cercana a un toque, dibuja la marca de la elegida y escribe los nombres de las notas (`drawNoteNames`).
 - `src/components/Player.tsx`: reproductor (reproducir / pausa / detener / velocidad) con el cursor de OSMD. Detalle en `docs/audio.md`. Exporta también `PianoCredits` (créditos de los samples).
 - `src/lib/playback.ts`: saca las notas de la partitura con el cursor de OSMD y arma la lista de samples del piano.
 - `src/lib/activeKeys.ts`: mano de cada nota y qué teclas suenan ahora (`useActiveKeys()`), para el teclado animado. Ver `docs/audio.md`, "Teclas que suenan". Pruebas en `tests/activeKeys.test.ts`.
 - `src/components/Keyboard.tsx` y `src/lib/keyboard.ts`: teclado animado arriba del reproductor (ver "Teclado animado"). Pruebas de las cuentas en `tests/keyboard.test.ts`.
+- `src/lib/noteNames.ts`: nombres de notas Do Re Mi / C D E con alteraciones (ver "Nombres de notas"). Pruebas en `tests/noteNames.test.ts`.
 - `src/lib/prefs.ts`: preferencias que se recuerdan en el dispositivo (`usePref`, `useFlagPref`; ver "Preferencias").
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
@@ -55,6 +56,8 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, lib/ke
   selected?={number | null}         // índice del <note> elegido (ver indexNotes)
   onSelect?={(index: number | null, overlapping: number) => void}
   doubtful?={number[]}              // compases dudosos (desde 1) para marcar en amarillo
+  onMeasureTap?={(compás: number) => void}  // fuera de Corregir: tocar un compás (0 = el primero)
+  noteNames?={'es' | 'en' | null}   // nombres abajo de cada nota (E3-03); null = sin nombres
 />
 ```
 
@@ -132,6 +135,20 @@ Arriba del reproductor, dentro de la barra fija de abajo (`PlayerBar` en `App.ts
 - **Alto de la barra**: `PlayerBar` mide su alto con un `ResizeObserver` y lo pone en `--bar-h` (como la barra de corrección), así la partitura deja lugar abajo y el cursor no queda tapado. Con el teclado: ~227 px a 360 px de ancho y ~247 px en la compu.
 - Para lectores de pantalla el teclado es una imagen (`role="img"`) con una descripción; no anuncia cada nota.
 
+## Nombres de notas (E3-03)
+
+`lib/noteNames.ts`: `noteName({ step, alter }, 'es' | 'en', octava?)` → "Do", "Fa♯", "Si♭", "C", "F♯", "B♭", "Do4" (octava 4 = la del do central, como en el editor). Alteraciones dobles con dos signos (♯♯, ♭♭).
+
+- **En el teclado**: cada tecla que suena muestra su nombre en una etiqueta clara abajo (en las negras puede salirse un poco a los costados), y los **Do** muestran siempre "Do3", "Do4"… en gris como referencia (un Do que suena lleva también la octava). Las teclas solo tienen la altura MIDI: el nombre sale de **cómo la escribe la pieza** (`pieceSpellings`: para cada clase de altura, la forma más usada en el MusicXML, así una pieza con Fa♯ no muestra Sol♭); si la pieza no usa esa altura, blancas naturales y negras con ♯ (con ♭ si la armadura del principio tiene bemoles).
+- **En la partitura** (menú ⋯ → **Nombres en la partitura**, apagado de fábrica): `drawNoteNames` (`lib/noteMap.ts`) escribe el nombre de cada nota con la altura escrita en el MusicXML (grado y `<alter>`, el sonido real: un Fa con la armadura de Sol mayor dice "Fa♯"). Usa las notas apareadas de `mapNotes` (posición de la cabeza en unidades de OSMD).
+  - Van **abajo de cada pentagrama**, todos los de un renglón a la misma altura (más abajo si alguna nota baja con líneas adicionales). Las notas que suenan juntas en el mismo pentagrama (acorde, dos voces) van una debajo de la otra, la más aguda arriba; la misma nota en dos voces, una vez. Sin adornos ni silencios.
+  - Color según la mano (como el teclado, pero oscuros para leerse sobre el papel blanco): derecha `#1d4ed8`, izquierda `#b45309`; con borde blanco (`paint-order: stroke`) por si pasan sobre una línea o una plica. Letra del sistema, seminegrita, 1,25 espacios de pentagrama, pero nunca menos de **10 px en la pantalla** (en el celular, con el zoom chico, se agranda).
+  - Para que entren, con los nombres prendidos se agrandan las distancias entre pentagramas y sistemas de OSMD (`BetweenStaffDistance`, `MinSkyBottomDistBetweenStaves`, `StaffDistance`, `MinSkyBottomDistBetweenSystems`) en `max(1,25, 1 / zoom) × 2,3` unidades, y se vuelve a dibujar. Cambiar Do Re Mi / C D E no redibuja, solo reescribe los nombres.
+  - Se vuelven a escribir después de cada `render()` (zoom, ancho, corrección), en un `<g class="note-names">` al final del SVG (encima de todo, sin recibir toques).
+  - **Mientras se corrige no se ven** (estorban para tocar las notas), pero el lugar entre pentagramas queda, así la partitura no salta al entrar y salir.
+  - Acordes de 3 o más notas: la tercera línea puede quedar cerca del pentagrama de abajo (solo se deja lugar para una línea).
+- **Menú ⋯**: "Nombres en la partitura" (`menuitemcheckbox` con un tilde) y "Notas: Do Re Mi | C D E" (dos botones con `aria-pressed`; vale para el teclado y la partitura). Tocarlos no cierra el menú.
+
 ## Preferencias
 
 Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no hay localStorage, valen mientras la app está abierta). `usePref` / `useFlagPref` las comparten entre componentes (`useSyncExternalStore`).
@@ -140,6 +157,8 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | --- | --- | --- |
 | `partituras.sonidoAlCorregir` | `1` / `0` | Sonido al corregir (`useEditAudio`, ver `docs/audio.md`) |
 | `partituras.teclado` | `1` / `0` (de fábrica `1`) | Teclado animado visible |
+| `partituras.nombresNotas` | `es` / `en` (de fábrica `es`) | Nombres Do Re Mi o C D E (teclado y partitura) |
+| `partituras.nombresEnPartitura` | `1` / `0` (de fábrica `0`) | Nombres abajo de cada nota en la partitura |
 
 ## Guardado en el dispositivo (E2-05)
 
@@ -177,7 +196,7 @@ Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción qued
 
 **Descargar MusicXML**: en el menú **⋯** del encabezado. Nombre = título sin `\ / : * ? " < > |` ni caracteres de control, hasta 80 letras, `.musicxml` (si queda vacío, `partitura.musicxml`). En pantallas táctiles, si el navegador puede compartir archivos (`navigator.canShare({ files })`, el iPhone) abre la hoja de compartir ("Guardar en Archivos", etc.); si no, o en la compu (donde compartir abriría un diálogo en vez de bajarlo), descarga con un link (`<a download>` con un Blob `application/vnd.recordare.musicxml+xml`).
 
-**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado.
+**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado. Después: "Nombres en la partitura", "Notas: Do Re Mi | C D E" (ver "Nombres de notas") y "Descargar MusicXML".
 
 ## Compases dudosos (E2-06)
 
@@ -211,7 +230,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra el %; al tocarla se despliega arriba un control −, slider, + y "Normal"). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 

@@ -1,6 +1,7 @@
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import {
+  drawNoteNames,
   highlightNote,
   mapNotes,
   markMeasures,
@@ -10,7 +11,8 @@ import {
   type MappedNote,
   type MeasureMarks,
 } from '../lib/noteMap'
-import { indexNotes, parseMusicXml } from '../lib/scoreEdit'
+import type { NameStyle } from '../lib/noteNames'
+import { indexNotes, parseMusicXml, type NoteInfo } from '../lib/scoreEdit'
 
 export type ScoreViewProps = {
   /** MusicXML (sin comprimir) como texto. */
@@ -41,6 +43,11 @@ export type ScoreViewProps = {
   doubtful?: number[]
   /** Fuera de Corregir: se tocó un compás (0 = el primero). El reproductor empieza desde ahí. */
   onMeasureTap?: (measure: number) => void
+  /**
+   * Nombres abajo de cada nota (E3-03): Do Re Mi (`es`) o C D E (`en`); `null` = sin nombres.
+   * En modo corrección no se ven, pero queda el lugar (así la partitura no salta al entrar).
+   */
+  noteNames?: NameStyle | null
 }
 
 type Phase = 'loading' | 'ready' | 'error'
@@ -55,6 +62,17 @@ const HIGHLIGHT_COLOR = '#3b4cca'
 /** Fondo de los compases dudosos (amarillo suave sobre el papel blanco). */
 const DOUBT_COLOR = '#ffc93c'
 const NO_MEASURES: number[] = []
+/** Distancias de OSMD que se agrandan cuando hay nombres de notas (para que entren abajo de cada pentagrama). */
+const SPACING_RULES = [
+  'BetweenStaffDistance',
+  'MinSkyBottomDistBetweenStaves',
+  'StaffDistance',
+  'MinSkyBottomDistBetweenSystems',
+] as const
+type SpacingRule = (typeof SPACING_RULES)[number]
+
+/** Color de los nombres de notas según la mano (azul y naranja oscuros, legibles sobre el papel blanco). */
+const NAME_COLORS = { right: '#1d4ed8', left: '#b45309' } as const
 
 /**
  * Zoom automático según el ancho disponible. A zoom 1, en un celular (360–430 px) entra
@@ -75,6 +93,7 @@ export default function ScoreView({
   onSelect,
   doubtful = NO_MEASURES,
   onMeasureTap,
+  noteNames = null,
 }: ScoreViewProps) {
   const paperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -98,6 +117,12 @@ export default function ScoreView({
   // Compases dudosos marcados.
   const doubtfulRef = useRef(doubtful)
   const marksRef = useRef<MeasureMarks | null>(null)
+  // Nombres de notas escritos en el dibujo.
+  const infosRef = useRef<NoteInfo[] | null>(null)
+  const noteNamesRef = useRef(noteNames)
+  const namesRef = useRef<{ clear: () => void } | null>(null)
+  // Distancias originales de OSMD (antes de agrandarlas para los nombres).
+  const baseSpacingRef = useRef<Record<SpacingRule, number> | null>(null)
 
   // Guardamos los callbacks en refs para que el efecto dependa solo del MusicXML
   // y no vuelva a dibujar cada vez que el padre crea funciones nuevas.
@@ -117,8 +142,36 @@ export default function ScoreView({
     const osmd = osmdRef.current
     const xml = drawnXmlRef.current
     if (!osmd || xml === null) return []
-    mappedRef.current ??= mapNotes(osmd, indexNotes(parseMusicXml(xml)))
+    if (!mappedRef.current) {
+      infosRef.current = indexNotes(parseMusicXml(xml))
+      mappedRef.current = mapNotes(osmd, infosRef.current)
+    }
     return mappedRef.current
+  }
+
+  /**
+   * Con nombres de notas, más lugar abajo de cada pentagrama: el alto de una línea de nombres
+   * (que en el celular se agranda para no bajar de 10 px; ver `drawNoteNames`) y un poco de aire.
+   */
+  function applySpacing(osmd: OpenSheetMusicDisplay, zoom: number) {
+    const rules = osmd.EngravingRules as unknown as Record<SpacingRule, number>
+    if (!baseSpacingRef.current) {
+      baseSpacingRef.current = Object.fromEntries(SPACING_RULES.map((r) => [r, rules[r]])) as Record<SpacingRule, number>
+    }
+    const extra = noteNamesRef.current ? Math.max(1.25, 1 / zoom) * 2.3 : 0
+    for (const r of SPACING_RULES) rules[r] = baseSpacingRef.current[r] + extra
+  }
+
+  /** Escribe los nombres de las notas (otra vez, después de cada `render()`). */
+  function applyNames() {
+    namesRef.current?.clear()
+    namesRef.current = null
+    const style = noteNamesRef.current
+    // Mientras se corrige no se muestran (estorban para tocar las notas), pero el lugar queda.
+    if (!style || editingRef.current || !osmdRef.current) return
+    const notes = mapped()
+    if (!infosRef.current) return
+    namesRef.current = drawNoteNames(notes, infosRef.current, style, NAME_COLORS)
   }
 
   /** Marca la nota elegida (otra vez, después de cada `render()`). */
@@ -158,15 +211,18 @@ export default function ScoreView({
     if (!force && last.width === width && last.zoom === target) return
     lastLayoutRef.current = { width, zoom: target }
     osmd.zoom = target
+    applySpacing(osmd, target)
     // render() deja el cursor donde estaba (sigue andando si está sonando).
     osmd.render()
     // El dibujo es nuevo: las posiciones de las notas cambiaron y la marca se borró.
     mappedRef.current = null
     highlightRef.current = null
     marksRef.current = null
+    namesRef.current = null
     if (osmdRef.current === osmd) {
       applyMarks()
       applyHighlight(false)
+      applyNames()
     }
   }
 
@@ -192,6 +248,8 @@ export default function ScoreView({
       mappedRef.current = null
       highlightRef.current = null
       marksRef.current = null
+      namesRef.current = null
+      infosRef.current = null
       lastLayoutRef.current = { width: 0, zoom: 0 }
       onOsmdChangeRef.current?.(null)
       try {
@@ -287,6 +345,7 @@ export default function ScoreView({
     if (!osmd) return
     if (editing) osmd.cursor?.hide()
     applyHighlight(true)
+    applyNames()
   }, [editing, selected])
 
   // Compases dudosos: volver a marcarlos cuando cambia la lista (por ejemplo, uno revisado).
@@ -296,6 +355,18 @@ export default function ScoreView({
     if (osmdRef.current) applyMarks()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
   }, [doubtfulKey])
+
+  // Nombres de notas: prender, apagar o cambiar Do Re Mi / C D E.
+  // Prender o apagar cambia el lugar entre pentagramas: se vuelve a dibujar; cambiar el idioma, no.
+  const namesOn = noteNames !== null
+  useEffect(() => {
+    noteNamesRef.current = noteNames
+    if (osmdRef.current) applyNames()
+  }, [noteNames])
+  useEffect(() => {
+    if (osmdRef.current) layout(osmdRef.current, true)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo al prender o apagar
+  }, [namesOn])
 
   function handleTap(e: MouseEvent<HTMLDivElement>) {
     if (!osmdRef.current) return

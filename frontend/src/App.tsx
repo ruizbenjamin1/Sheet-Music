@@ -28,7 +28,8 @@ import {
   type ScoreSummary,
 } from './lib/library'
 import { disposePiano } from './lib/piano'
-import { KEYBOARD_PREF, useFlagPref } from './lib/prefs'
+import { NAME_STYLES } from './lib/noteNames'
+import { KEYBOARD_PREF, NAME_STYLE_PREF, SCORE_NAMES_PREF, useFlagPref, usePref } from './lib/prefs'
 import {
   applyEdit,
   checkMusicXml,
@@ -212,13 +213,15 @@ export default function App() {
   const editable = editDoc ? isPartwise(editDoc) && !hasParserError(editDoc) : false
   const notes: NoteInfo[] = useMemo(() => (editDoc ? indexNotes(editDoc) : []), [editDoc])
   const selectedNote = selected !== null ? (notes[selected] ?? null) : null
-  // Teclado animado (E3-02): las alturas de la pieza para su rango. Solo fuera de Corregir.
+  // Teclado animado (E3-02) y nombres de notas (E3-03). Las notas de la pieza dan el rango del
+  // teclado y cómo se escribe cada altura (Fa♯ o Sol♭). Solo fuera de Corregir.
   const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
-  const piecePitches = useMemo(() => {
-    if (editing || !scoreXml) return []
-    const out: number[] = []
-    for (const n of indexNotes(parseMusicXml(scoreXml))) if (!n.rest && n.midi !== null) out.push(n.midi)
-    return out
+  const [nameStyle, setNameStyle] = usePref(NAME_STYLE_PREF, NAME_STYLES)
+  const [scoreNames, setScoreNames] = useFlagPref(SCORE_NAMES_PREF, false)
+  const piece = useMemo(() => {
+    if (editing || !scoreXml) return { notes: [], fifths: 0 }
+    const all = indexNotes(parseMusicXml(scoreXml)).filter((n) => !n.rest && n.midi !== null)
+    return { notes: all, fifths: all[0]?.fifths ?? 0 }
   }, [editing, scoreXml])
   const doubtfulList = screen.name === 'score' ? screen.doubtful : null
   const doubtfulMeasures = useMemo(() => (doubtfulList ?? []).map((d) => d.measure), [doubtfulList])
@@ -814,6 +817,29 @@ export default function App() {
                 <span>Tamaño</span>
                 <div className="zoom">{zoomButtons}</div>
               </div>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitemcheckbox"
+                aria-checked={scoreNames}
+                onClick={() => setScoreNames(!scoreNames)}
+              >
+                <span className={`menu-check${scoreNames ? ' is-on' : ''}`} aria-hidden="true">
+                  <CheckIcon />
+                </span>
+                Nombres en la partitura
+              </button>
+              <div className="menu-names" role="group" aria-label="Cómo nombrar las notas">
+                <span>Notas</span>
+                <div className="segmented">
+                  <button type="button" aria-pressed={nameStyle === 'es'} onClick={() => setNameStyle('es')}>
+                    Do Re Mi
+                  </button>
+                  <button type="button" aria-pressed={nameStyle === 'en'} onClick={() => setNameStyle('en')}>
+                    C D E
+                  </button>
+                </div>
+              </div>
               <button type="button" className="menu-item" role="menuitem" onClick={handleDownload}>
                 <DownloadIcon />
                 Descargar MusicXML
@@ -896,6 +922,7 @@ export default function App() {
               onSelect={handleSelect}
               doubtful={doubtfulMeasures}
               onMeasureTap={editing ? undefined : handleMeasureTap}
+              noteNames={scoreNames ? nameStyle : null}
             />
           </Suspense>
 
@@ -992,7 +1019,7 @@ export default function App() {
               </button>
               {keyboardOn && <KeyLegend />}
             </div>
-            {keyboardOn && <Keyboard pitches={piecePitches} />}
+            {keyboardOn && <Keyboard notes={piece.notes} fifths={piece.fifths} nameStyle={nameStyle} />}
             <Player osmd={osmd} startAt={startAt} />
           </PlayerBar>
         )}
@@ -1317,6 +1344,14 @@ function DownloadIcon() {
   return (
     <Icon>
       <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+    </Icon>
+  )
+}
+
+function CheckIcon() {
+  return (
+    <Icon>
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
     </Icon>
   )
 }

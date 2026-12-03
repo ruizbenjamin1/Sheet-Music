@@ -1,5 +1,7 @@
 import type { GraphicalNote, GraphicalVoiceEntry, OpenSheetMusicDisplay, VexFlowGraphicalNote } from 'opensheetmusicdisplay'
 import type { NoteInfo } from './scoreEdit'
+import { handForStaff, type Hand } from './activeKeys'
+import { noteName, type NameStyle } from './noteNames'
 
 /** Una nota dibujada y el `<note>` del MusicXML que le corresponde. */
 export type MappedNote = {
@@ -345,6 +347,106 @@ export function markMeasures(
     rects,
     clear: () => {
       for (const r of rects.values()) r.remove()
+    },
+  }
+}
+
+export const NOTE_NAMES_CLASS = 'note-names'
+
+/** Tamaño de los nombres, en unidades de OSMD (1 = un espacio del pentagrama). */
+const NAME_SIZE = 1.25
+/** Tamaño mínimo en la pantalla (px): con el zoom chico del celular, el texto no queda diminuto. */
+const NAME_MIN_PX = 10
+
+/**
+ * Escribe el nombre de cada nota abajo de su pentagrama (E3-03): "Fa♯", "Si♭"… con la altura
+ * escrita en el MusicXML (grado y `<alter>`). Todos los nombres de un renglón de un pentagrama van
+ * a la misma altura (más abajo si alguna nota baja con líneas adicionales). Las notas que suenan
+ * juntas en el mismo pentagrama (acordes, dos voces) van una debajo de la otra, la más aguda
+ * arriba. Sin adornos ni silencios. El color dice la mano (`colors`). Como las marcas, se pierde
+ * con cada `render()`.
+ */
+export function drawNoteNames(
+  notes: MappedNote[],
+  infos: NoteInfo[],
+  style: NameStyle,
+  colors: Record<Hand, string>,
+): { clear: () => void } {
+  // Pentagramas por parte (para saber la mano).
+  const staffCount = new Map<string, number>()
+  for (const info of infos) staffCount.set(info.partId, Math.max(staffCount.get(info.partId) ?? 1, info.staff))
+
+  type Group = { svg: SVGSVGElement; row: string; x: number[]; items: NoteInfo[] }
+  const groups = new Map<string, Group>()
+  // Por renglón de un pentagrama (mismo SVG y misma altura): dónde empieza la primera línea.
+  const rows = new Map<string, number>()
+  const svgIds = new Map<SVGSVGElement, number>()
+  for (const note of notes) {
+    const info = infos[note.index]
+    if (!info || info.rest || info.grace || !info.step || info.midi === null) continue
+    const svg = noteSvg(note)
+    const measure = note.gnote.parentVoiceEntry?.parentStaffEntry?.parentMeasure
+    const top = measure?.PositionAndShape?.AbsolutePosition?.y
+    if (!svg || top === undefined) continue
+    if (!svgIds.has(svg)) svgIds.set(svg, svgIds.size)
+    const row = `${svgIds.get(svg)}|${top.toFixed(1)}`
+    // Abajo del pentagrama (4 = alto de las 5 líneas), o de la nota si está más abajo.
+    rows.set(row, Math.max(rows.get(row) ?? -Infinity, top + 4, note.y + 0.5))
+    // Mismo pentagrama y mismo lugar (acorde o dos voces a la vez): un solo grupo.
+    const key = `${row}|${Math.round(note.x * 2)}`
+    let group = groups.get(key)
+    if (!group) groups.set(key, (group = { svg, row, x: [], items: [] }))
+    group.x.push(note.x)
+    group.items.push(info)
+  }
+
+  const layers = new Map<SVGSVGElement, { g: SVGGElement; size: number }>()
+  for (const group of groups.values()) {
+    let layer = layers.get(group.svg)
+    if (!layer) {
+      // Tamaño en unidades de OSMD: el normal, o más si en la pantalla quedaría muy chico.
+      const ctm = group.svg.getScreenCTM()
+      const pxPerUnit = ctm ? Math.hypot(ctm.a, ctm.b) * 10 : 10
+      const size = Math.max(NAME_SIZE, NAME_MIN_PX / pxPerUnit)
+      const g = document.createElementNS(SVG_NS, 'g')
+      g.setAttribute('class', NOTE_NAMES_CLASS)
+      g.setAttribute('pointer-events', 'none')
+      g.setAttribute('font-family', 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif')
+      g.setAttribute('font-size', String(size * 10))
+      g.setAttribute('font-weight', '600')
+      g.setAttribute('text-anchor', 'middle')
+      group.svg.appendChild(g)
+      layers.set(group.svg, (layer = { g, size }))
+    }
+    const x = group.x.reduce((a, b) => a + b, 0) / group.x.length
+    const first = (rows.get(group.row) ?? 0) + layer.size * 1.6
+    // Sin repetir la misma nota escrita (dos voces en la misma cabeza).
+    const seen = new Set<string>()
+    const items = [...group.items].sort((a, b) => (b.midi ?? 0) - (a.midi ?? 0))
+    let line = 0
+    for (const info of items) {
+      const text = noteName({ step: info.step!, alter: info.alter }, style)
+      const clef = info.clef.sign === 'F' ? 'F' : info.clef.sign === 'G' ? 'G' : 'other'
+      const hand = handForStaff(info.staff - 1, staffCount.get(info.partId) ?? 1, clef)
+      if (seen.has(`${text}|${hand}`)) continue
+      seen.add(`${text}|${hand}`)
+      const el = document.createElementNS(SVG_NS, 'text')
+      el.setAttribute('x', String(x * 10))
+      el.setAttribute('y', String((first + line * layer.size * 1.1) * 10))
+      el.setAttribute('fill', colors[hand])
+      // Un borde blanco para que se lea aunque pase por encima de una línea o una plica.
+      el.setAttribute('stroke', '#ffffff')
+      el.setAttribute('stroke-width', String(layer.size * 2.4))
+      el.setAttribute('stroke-linejoin', 'round')
+      el.setAttribute('paint-order', 'stroke')
+      el.textContent = text
+      layer.g.appendChild(el)
+      line++
+    }
+  }
+  return {
+    clear: () => {
+      for (const layer of layers.values()) layer.g.remove()
     },
   }
 }

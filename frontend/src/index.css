@@ -849,7 +849,6 @@ summary:focus-visible {
 .kb-key {
   position: absolute;
   top: 0;
-  overflow: hidden;
 }
 
 .kb-key.is-white {
@@ -871,6 +870,7 @@ summary:focus-visible {
 .kb-lit {
   position: absolute;
   inset: 0;
+  border-radius: inherit;
   animation: kb-hit 0.16s ease-out;
 }
 
@@ -885,10 +885,40 @@ summary:focus-visible {
 /* Las dos manos en la misma tecla: izquierda a la izquierda, derecha a la derecha. */
 .kb-lit.half.is-left {
   right: 50%;
+  border-bottom-right-radius: 0;
 }
 
 .kb-lit.half.is-right {
   left: 50%;
+  border-bottom-left-radius: 0;
+}
+
+/* Nombres (E3-03): en las teclas que suenan, en una etiqueta clara; en los Do, de referencia. */
+.kb-name {
+  position: absolute;
+  bottom: 6px;
+  left: 50%;
+  z-index: 1;
+  transform: translateX(-50%);
+  color: #6b6773;
+  font-size: 0.62rem;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.kb-name.is-on {
+  padding: 3px 4px;
+  border-radius: 5px;
+  background: rgb(255 255 255 / 0.94);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
+  color: #1d1b20;
+  font-size: 0.68rem;
+}
+
+.kb-key.is-black .kb-name {
+  bottom: 4px;
 }
 
 /* Cada ataque arranca más claro: una nota repetida (Mi Mi) se ve como dos toques. */
@@ -1240,6 +1270,69 @@ summary:focus-visible {
 .menu-item:focus-visible {
   background: var(--surface-2);
   outline: none;
+}
+
+/* Nombres de notas (E3-03): interruptor y Do Re Mi / C D E. */
+.menu-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  color: transparent;
+}
+
+.menu-check .icon {
+  width: 16px;
+  height: 16px;
+}
+
+.menu-check.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.menu-names {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 4px 8px 12px;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 4px;
+  color: var(--muted);
+  font-size: 0.95rem;
+}
+
+.segmented {
+  display: flex;
+  padding: 2px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.segmented button {
+  min-height: 40px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.88rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.segmented button[aria-pressed='true'] {
+  background: var(--surface);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  color: var(--text);
 }
 
 /* En el celular, las lupas van adentro del menú (en el encabezado no entran con "Corregir"). */

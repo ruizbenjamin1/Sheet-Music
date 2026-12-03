@@ -1,10 +1,15 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useActiveKeys, type Hand } from '../lib/activeKeys'
 import { followScroll, keyboardRange, keyLayout, whiteCount, whiteKeyWidth } from '../lib/keyboard'
+import { noteName, pieceSpellings, spellMidi, type NameStyle, type WrittenNote } from '../lib/noteNames'
 
 type Props = {
-  /** Alturas MIDI de la pieza (para mostrar solo su rango, con aire a los costados). */
-  pitches: readonly number[]
+  /** Notas de la pieza: su rango (con aire a los costados) y cómo escribe cada altura (Fa♯ o Sol♭). */
+  notes: readonly WrittenNote[]
+  /** Armadura del principio (`<fifths>`), para nombrar negras que la pieza no usa. */
+  fifths?: number
+  /** Do Re Mi o C D E (E3-03). */
+  nameStyle: NameStyle
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
@@ -14,9 +19,10 @@ const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
  * izquierda (si suena en las dos, mitad y mitad). Muestra solo el rango de la pieza; si no entra
  * con teclas de un ancho usable, se puede deslizar y sigue solo a las notas que suenan.
  */
-export default function Keyboard({ pitches }: Props) {
+export default function Keyboard({ notes, fifths = 0, nameStyle }: Props) {
   const keys = useActiveKeys()
-  const range = useMemo(() => keyboardRange(pitches), [pitches])
+  const range = useMemo(() => keyboardRange(notes.flatMap((n) => (n.midi === null ? [] : [n.midi]))), [notes])
+  const spellings = useMemo(() => pieceSpellings(notes), [notes])
   const layout = useMemo(() => keyLayout(range), [range])
   const whites = whiteCount(range.low, range.high)
 
@@ -89,9 +95,19 @@ export default function Keyboard({ pitches }: Props) {
           {layout.map((box) => {
             const hands = lit.get(box.midi)
             const style: CSSProperties = { left: `${box.x * width}px`, width: `${box.width * width}px` }
+            // Nombre en las que suenan (como lo escribe la pieza: Fa♯ o Sol♭); los Do siempre, con la
+            // octava, como referencia (E3-03).
+            let name: string | null = null
+            if (hands) {
+              const sp = spellMidi(box.midi, spellings, fifths)
+              name = noteName(sp, nameStyle, sp.step === 'C' && sp.alter === 0 ? sp.octave : undefined)
+            } else if (box.midi % 12 === 0) {
+              name = noteName({ step: 'C', alter: 0 }, nameStyle, box.midi / 12 - 1)
+            }
             return (
               <div key={box.midi} className={`kb-key ${box.black ? 'is-black' : 'is-white'}`} style={style}>
                 {hands && <LitLayers right={hands.right} left={hands.left} />}
+                {name && <span className={`kb-name${hands ? ' is-on' : ''}`}>{name}</span>}
               </div>
             )
           })}

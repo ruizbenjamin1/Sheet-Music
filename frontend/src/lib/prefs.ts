@@ -6,6 +6,10 @@ import { useSyncExternalStore } from 'react'
 
 /** Teclado animado arriba del reproductor: '1' visible, '0' oculto (E3-02). */
 export const KEYBOARD_PREF = 'partituras.teclado'
+/** Nombres de notas: 'es' Do Re Mi, 'en' C D E (E3-03). */
+export const NAME_STYLE_PREF = 'partituras.nombresNotas'
+/** Nombres abajo de cada nota en la partitura: '1' sí, '0' no (E3-03). */
+export const SCORE_NAMES_PREF = 'partituras.nombresEnPartitura'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
