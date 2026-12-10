@@ -41,6 +41,11 @@ export type ScoreViewProps = {
   onSelect?: (index: number | null, overlapping: number) => void
   /** Compases dudosos (números desde 1) para marcar con fondo amarillo (E2-06). */
   doubtful?: number[]
+  /**
+   * Compases con notas equivocadas al practicar (E4-03; números desde 1): tinte rojo suave,
+   * distinto del amarillo de los dudosos.
+   */
+  errorMeasures?: number[]
   /** Fuera de Corregir: se tocó un compás (0 = el primero). El reproductor empieza desde ahí. */
   onMeasureTap?: (measure: number) => void
   /**
@@ -61,6 +66,9 @@ const TAP_RADIUS = 28
 const HIGHLIGHT_COLOR = '#3b4cca'
 /** Fondo de los compases dudosos (amarillo suave sobre el papel blanco). */
 const DOUBT_COLOR = '#ffc93c'
+/** Fondo de los compases con errores al practicar (rojo suave: no se confunde con el amarillo). */
+const ERROR_COLOR = '#e5484d'
+const ERROR_OPACITY = 0.2
 const NO_MEASURES: number[] = []
 /** Distancias de OSMD que se agrandan cuando hay nombres de notas (para que entren abajo de cada pentagrama). */
 const SPACING_RULES = [
@@ -92,6 +100,7 @@ export default function ScoreView({
   selected = null,
   onSelect,
   doubtful = NO_MEASURES,
+  errorMeasures = NO_MEASURES,
   onMeasureTap,
   noteNames = null,
 }: ScoreViewProps) {
@@ -117,6 +126,9 @@ export default function ScoreView({
   // Compases dudosos marcados.
   const doubtfulRef = useRef(doubtful)
   const marksRef = useRef<MeasureMarks | null>(null)
+  // Compases con errores al practicar.
+  const errorsRef = useRef(errorMeasures)
+  const errorMarksRef = useRef<MeasureMarks | null>(null)
   // Nombres de notas escritos en el dibujo.
   const infosRef = useRef<NoteInfo[] | null>(null)
   const noteNamesRef = useRef(noteNames)
@@ -202,6 +214,16 @@ export default function ScoreView({
     marksRef.current = markMeasures(osmd, container, doubtfulRef.current, DOUBT_COLOR)
   }
 
+  /** Marca los compases con errores de la práctica (otra vez, después de cada `render()`). */
+  function applyErrorMarks() {
+    errorMarksRef.current?.clear()
+    errorMarksRef.current = null
+    const osmd = osmdRef.current
+    const container = containerRef.current
+    if (!osmd || !container || errorsRef.current.length === 0) return
+    errorMarksRef.current = markMeasures(osmd, container, errorsRef.current, ERROR_COLOR, ERROR_OPACITY)
+  }
+
   /** Dibuja con el zoom que corresponde al ancho actual. `force`: aunque no haya cambiado nada. */
   function layout(osmd: OpenSheetMusicDisplay, force: boolean) {
     const width = paperRef.current?.clientWidth ?? 0
@@ -218,9 +240,11 @@ export default function ScoreView({
     mappedRef.current = null
     highlightRef.current = null
     marksRef.current = null
+    errorMarksRef.current = null
     namesRef.current = null
     if (osmdRef.current === osmd) {
       applyMarks()
+      applyErrorMarks()
       applyHighlight(false)
       applyNames()
     }
@@ -248,6 +272,7 @@ export default function ScoreView({
       mappedRef.current = null
       highlightRef.current = null
       marksRef.current = null
+      errorMarksRef.current = null
       namesRef.current = null
       infosRef.current = null
       lastLayoutRef.current = { width: 0, zoom: 0 }
@@ -355,6 +380,14 @@ export default function ScoreView({
     if (osmdRef.current) applyMarks()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
   }, [doubtfulKey])
+
+  // Compases con errores al practicar: volver a marcarlos cuando cambia la lista.
+  const errorsKey = errorMeasures.join(',')
+  useEffect(() => {
+    errorsRef.current = errorMeasures
+    if (osmdRef.current) applyErrorMarks()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
+  }, [errorsKey])
 
   // Nombres de notas: prender, apagar o cambiar Do Re Mi / C D E.
   // Prender o apagar cambia el lugar entre pentagramas: se vuelve a dibujar; cambiar el idioma, no.

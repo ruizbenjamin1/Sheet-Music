@@ -41,10 +41,19 @@ type Props = {
   /** Velocidad en % (25 a 150; 100 = el tempo de la partitura). La recuerda `App` por partitura (E3-05). */
   speed?: number
   onSpeedChange?: (speed: number) => void
+  /** Avisa desde qué compás empieza ahora "Reproducir" (0 = el primero; `null` = desde el principio). */
+  onStartChange?: (measure: number | null) => void
 }
 
 /** Controles para tocar la partitura con piano, con el cursor de OSMD siguiendo lo que suena. */
-export default function Player({ osmd, startAt = null, hands = 'both', speed = 100, onSpeedChange }: Props) {
+export default function Player({
+  osmd,
+  startAt = null,
+  hands = 'both',
+  speed = 100,
+  onSpeedChange,
+  onStartChange,
+}: Props) {
   const [phase, setPhase] = useState<Phase>('stopped')
   const [error, setError] = useState<string | null>(null)
   // Control de velocidad desplegado (en el celular no entra siempre a la vista).
@@ -80,6 +89,14 @@ export default function Player({ osmd, startAt = null, hands = 'both', speed = 1
   useEffect(() => {
     handsRef.current = handsFor(hands)
   }, [hands])
+  // La práctica (E4-03) arranca desde el compás elegido para el reproductor.
+  const onStartChangeRef = useRef(onStartChange)
+  useEffect(() => {
+    onStartChangeRef.current = onStartChange
+  })
+  useEffect(() => {
+    onStartChangeRef.current?.(startMeasure)
+  }, [startMeasure])
 
   // Precarga Tone.js para que Tone.start() pueda llamarse directo en el clic.
   // Los samples son del piano compartido (lib/piano): se liberan al salir de la pantalla, no acá.

@@ -12,6 +12,10 @@ export const NAME_STYLE_PREF = 'partituras.nombresNotas'
 export const SCORE_NAMES_PREF = 'partituras.nombresEnPartitura'
 /** Velocidad y mano de cada partitura (JSON; ver `lib/scorePrefs.ts`) (E3-05). */
 export const SCORE_PREFS_PREF = 'partituras.porPartitura'
+/** Con qué se practica: 'screen' teclado en pantalla, 'midi' teclado MIDI (E4-03). */
+export const PRACTICE_INPUT_PREF = 'partituras.entradaPractica'
+/** Al practicar una mano, la otra suena de acompañamiento: '1' sí, '0' no (E4-03). */
+export const ACCOMPANIMENT_PREF = 'partituras.acompanamiento'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()

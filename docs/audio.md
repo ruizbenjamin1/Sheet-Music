@@ -236,7 +236,7 @@ useWaitPractice(practice | null): WaitState | null
 - Usa el mismo Transport que el reproductor: **mientras se practica, el reproductor no tiene que estar sonando** (la pantalla lo frena antes con `stopAudio`).
 - `dispose()`: deja de escuchar, descarta lo programado, `Draw.cancel()`, `releaseAll()` y `clearActiveKeys()`. Llamarlo al salir de la pantalla, al cambiar la partitura (`osmd` nuevo o `null`) o antes de crear otra.
 
-**Lo que tiene que hacer la pantalla (E4-03).**
+**Lo que tiene que hacer la pantalla (E4-03).** Hecho en `components/PracticeBar.tsx` (ver `docs/frontend.md`, "Práctica (E4-03)"); el sonido de las notas de pantalla y compu está en `lib/practiceSound.ts`.
 1. `score = extractScore(osmd)` (deja el cursor al principio) y `new WaitPractice(osmd, score, { hands, fromMeasure, toMeasure, loop, chordMode, accompaniment, speed })`; `start()`; `useWaitPractice(practice)` para el estado. `dispose()` en el cleanup del efecto.
 2. Si el acompañamiento está prendido, preparar el piano **en un clic** ("Empezar"): `unlockAppleAudio()` + `ensureRunning(tone)` sin `await` antes, y después `loadPiano(tone)` (como `prime()` de `useEditAudio`). Hasta que carga, el acompañamiento no suena (la introducción se pierde: mejor llamar `start()` / `restart()` cuando ya cargó).
 3. Teclado animado: pintar `expected` (con su mano) como "próximas teclas"; `pressed` en verde (`ok`) o rojo; `activeKeys` sigue mostrando lo que suena del acompañamiento. `lastWrong.seq` sirve para animar de nuevo la misma tecla.

@@ -318,6 +318,8 @@ export function markMeasures(
   container: HTMLElement,
   measures: number[],
   color: string,
+  /** Opacidad del relleno (los dudosos, 0,32; los compases con errores de la práctica, más suave). */
+  opacity = 0.32,
 ): MeasureMarks {
   const rects = new Map<number, SVGRectElement>()
   const wanted = new Set(measures.map((m) => m - 1))
@@ -337,7 +339,7 @@ export function markMeasures(
     rect.setAttribute('height', String((bottom - top + pad * 2) * 10))
     rect.setAttribute('rx', '4')
     rect.setAttribute('fill', color)
-    rect.setAttribute('fill-opacity', '0.32')
+    rect.setAttribute('fill-opacity', String(opacity))
     rect.setAttribute('pointer-events', 'none')
     // Detrás de todo (también de la marca de la nota elegida).
     svg.insertBefore(rect, svg.firstChild)

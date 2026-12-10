@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -31,6 +31,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/lib/scorePrefs.ts`: velocidad y mano recordadas por partitura (ver "Lo que se recuerda de cada partitura").
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
 - `src/lib/noteInput.ts`: entrada de notas para practicar (teclado MIDI, en pantalla y de la compu; E4-01). Ver `docs/audio.md`, "Entrada de notas". Pruebas en `tests/noteInput.test.ts`.
+- `src/components/PracticeBar.tsx`: barra de práctica (opciones, progreso, teclado tocable; E4-03). `src/lib/practiceView.ts`: textos y cuentas de esa pantalla; `src/lib/practiceSound.ts`: hace sonar lo que se toca en pantalla y con la compu. Ver "Práctica (E4-03)". Pruebas en `tests/practiceView.test.ts` y `tests/practiceSound.test.ts`.
 - `src/lib/practice.ts` y `src/lib/waitPractice.ts`: modo Esperar (lógica pura y la capa que la conecta con la entrada de notas, el cursor y el acompañamiento; E4-02). Ver `docs/audio.md`, "Modo Esperar". Pruebas en `tests/practice.test.ts` y `tests/waitPractice.test.ts`.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
@@ -62,6 +63,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
   doubtful?={number[]}              // compases dudosos (desde 1) para marcar en amarillo
   onMeasureTap?={(compás: number) => void}  // fuera de Corregir: tocar un compás (0 = el primero)
   noteNames?={'es' | 'en' | null}   // nombres abajo de cada nota (E3-03); null = sin nombres
+  errorMeasures?={number[]}         // compases con notas equivocadas al practicar (desde 1), tinte rojo (E4-03)
 />
 ```
 
@@ -139,6 +141,48 @@ Arriba del reproductor, dentro de la barra fija de abajo (`PlayerBar` en `App.ts
 - **Alto de la barra**: `PlayerBar` mide su alto con un `ResizeObserver` y lo pone en `--bar-h` (como la barra de corrección), así la partitura deja lugar abajo y el cursor no queda tapado. Con el teclado: ~227 px a 360 px de ancho y ~247 px en la compu.
 - Para lectores de pantalla el teclado es una imagen (`role="img"`) con una descripción; no anuncia cada nota.
 
+## Práctica (E4-03)
+
+Un modo como Corregir: botón **Practicar** en el encabezado. Frena el reproductor (`stopAudio`) y la barra de abajo pasa a ser la **barra de práctica** (`PracticeBar`, dentro del mismo `PlayerBar` que mide `--bar-h`; el reproductor se desmonta). **Salir** (en las opciones) o **Listo** (practicando) vuelven al reproductor. Volver al inicio o abrir otra partitura también salen. Usa el modo Esperar (`WaitPractice`, ver `docs/audio.md`, "Modo Esperar").
+
+**Opciones** (lo primero que se ve; 331 px de alto a 360 px, 355 px en la compu):
+
+- **Tocás con**: "En pantalla" / "Teclado MIDI" (segmentado; se recuerda en `partituras.entradaPractica`). Elegir MIDI llama `connectMidi()` en ese clic (también "Practicar" y "Empezar" si quedó recordado). Abajo se ve el estado: "Conectado: <nombre>"; con varios teclados, un selector "Teclado: Todos (N) / cada uno" (`selectMidiInput`); si falta algo, `state.message` en rojo (sin Web MIDI, sin HTTPS, permiso negado, nada enchufado…) y "Probar de nuevo" cuando sirve (negado, error). El micrófono (E4-06) está previsto en `INPUT_OPTIONS` (`lib/practiceView.ts`) con `hidden: true`: para mostrarlo alcanza con sacarle eso y manejar `'mic'` en `PracticeBar`.
+- **Teclado de la compu**: siempre activo mientras se practica (`startComputerKeyboard()` al montar la barra), con cualquier entrada. En la compu (sin pantalla táctil) una ayuda chica: "Teclado de la compu: A…K blancas, W E T Y U negras, Z / X octava (A = Do4)" (la octava se actualiza).
+- **Mano**: `HandPicker` con `purpose="practice"` ("Qué mano practicás"). Empieza en la mano elegida en el reproductor; no se guarda aparte.
+- **Modo**: "Esperar" / "Con tempo (pronto)". "Con tempo" está apagado: es `PRACTICE_MODES` con `soon: true` (E4-04 le saca eso y agrega su sesión).
+- **Acompañamiento** (la otra mano suena sola; de fábrica prendido, se recuerda en `partituras.acompanamiento`; apagado y sin tocar con "Las dos") y **Repetir** (`loop`). Interruptores tipo pastilla con `aria-pressed`, 44 px.
+- **Desde qué compás**: el que estaba elegido para el reproductor (tocar un compás antes de entrar; `Player` lo avisa con `onStartChange`). "Desde el compás 5 · Desde el principio". Tocar un compás de la partitura mientras se practica lo cambia (en las opciones, el cursor va ahí; practicando, `restart({ fromMeasure })`). Abajo de la partitura dice "Tocá un compás para practicar desde ahí."
+- **Salir** y **Empezar** (52 px). "Empezar" prepara el audio en el clic como `useEditAudio`: `unlockAppleAudio()` + `ensureRunning(tone)` sin `await` antes, y después `loadPiano(tone)`. Si hace falta el piano para empezar (se toca en pantalla, o hay acompañamiento y la introducción tiene que sonar) espera a que cargue ("Cargando el piano…"); con MIDI sin acompañamiento arranca enseguida y el piano carga atrás (para el teclado de la compu). Si Tone.js todavía no bajó: "Cargando el sonido… En un momento tocá «Empezar» otra vez." Si el audio no arranca o el piano no carga, se practica igual sin sonido y se avisa en rojo ("No pude activar el sonido…", "No pude cargar el sonido del piano: practicás sin sonido…").
+
+**Practicando** (185 px a 360 px, 229 px en la compu):
+
+- Arriba: "Compás 4 · 13 de 30" (paso actual de los que hay para tocar, y "· vuelta 2" con Repetir) y "12 bien · 3 mal" (verde / rojo); a la derecha **Opciones** (ícono de controles: descarta la sesión y vuelve a las opciones; "Empezar" arma una nueva) y **Listo**. Debajo, una barrita de avance (`role="progressbar"`).
+- Mensajes en rojo si hacen falta (el teclado MIDI se desenchufó, problemas de sonido).
+- **Teclado animado** (ver abajo) y, en la compu, la ayuda del teclado de la compu.
+- **Al terminar** (sin Repetir): "¡Terminaste! 30 de 35 notas bien." (notas bien / bien + equivocadas; el resultado completo es E4-05) con **Opciones**, **Otra vez** (`restart()`) y **Listo**.
+- Si esa mano no tiene notas desde ese compás: "No hay notas de la mano izquierda desde el compás 5. Elegí otra mano o empezá desde otro compás."
+
+**Teclado al practicar** (`Keyboard` con `practice`, `rangeMidis`, `rangeOptions`, `onKeyDown` / `onKeyUp`):
+
+- **Próximas teclas** (`expected`): borde de 3 px y un punto, del color de la mano (no relleno: el relleno sigue siendo "está sonando", que muestra el acompañamiento). Las dos manos en la misma tecla: mitad y mitad. Los colores de mano ya contrastan ≥ 3:1 con las teclas (ver "Teclado animado").
+- **Apretadas** (`pressed`): verde `#15803d` si estuvo bien, rojo `#dc2626` si no (los mismos en claro y oscuro: contra la tecla apagada, claro 5,0 / 3,4 y 4,8 / 3,5; oscuro 4,0 / 3,9 y 3,8 / 4,1, blanca / negra). Cada equivocada nueva vuelve a animar la tecla (`key` con `lastWrong.seq`).
+- Nombres en las que suenan, las apretadas y las próximas.
+- **Rango**: las notas de la mano practicada (con acompañamiento, las de las dos manos), con 1 blanca de aire y al menos 8 blancas (`practiceMidis`). Así lo que hay que tocar siempre está y las teclas son lo más anchas posible (con "Derecha" en la Oda a la alegría, 46 px).
+- **Tocable con el dedo / mouse** solo con "En pantalla" (con MIDI es solo un dibujo): pointer events en el contenedor (`PointerKeys` de `lib/keyboard.ts`, un puntero por dedo, así entran acordes). Apoyar aprieta (`pressScreenNote`), levantar / `pointercancel` / salir del teclado suelta (`releaseScreenNote`), deslizar a otra tecla suelta la anterior y aprieta la nueva. En `pointerdown` se suelta la captura implícita del toque (si no, el dedo queda "pegado" a la primera tecla y no se entera de que salió). `touch-action: none` (no hace scroll ni zoom), sin menú del toque largo. Al desmontarse suelta todo.
+- Tocable, las teclas pueden achicarse hasta **18 px** (en vez de 28) para no tener que deslizarlo (con el dedo tocando no se puede): a 360 px entran unas 2½ octavas (las dos manos de la Oda a la alegría, 17 blancas de 19,7 px). Si igual no entra, sigue a las próximas teclas (si no entran las dos manos, a la derecha). Alto: 104 px en el celular, 124 px desde 600 px.
+- Para lectores de pantalla es un grupo con una descripción (no anuncia cada nota).
+
+**Sonido**: `startUserNoteSound()` (`lib/practiceSound.ts`) hace sonar con el piano compartido las notas de `'screen'` y `'computer'` mientras están apretadas (`triggerAttack` al apretar con la fuerza del evento, `triggerRelease` al soltar; la misma altura de dos fuentes se suelta con la última); las de `'midi'` no (suena el Casio). Si el piano no cargó, no suenan. Tocar una tecla en pantalla también retoma el `AudioContext` si el celular lo cortó.
+
+**Partitura**: los compases con notas equivocadas (`wrongMeasures(state)` → `errorMeasures` de `ScoreView`) llevan un tinte rojo suave (`#e5484d` al 20 %, con `markMeasures`), distinto del amarillo de los dudosos; se borran al salir o al empezar otra sesión. El cursor marca el paso que hay que tocar; al salir se esconde y vuelve al principio.
+
+**Al salir** (`Listo`, `Salir`, volver al inicio): `dispose()` de la sesión, se desactiva el teclado de la compu, se suelta lo de la pantalla, se corta el sonido de lo apretado y `stopMidi()`.
+
+Probado en Chromium sin ventana (Playwright) con el ejemplo, a 360 × 780 (táctil) y 1280 × 800, claro y oscuro: tocar un compás en el reproductor y entrar arranca ahí ("Desde el compás 3", "Desde el principio" vuelve al 1); 12 pasos con el teclado en pantalla (con dos equivocadas: 12 bien · 2 mal, dos compases en rojo) y el piano suena; un dedo de verdad (CDP) aprieta, al deslizar pasa a la otra tecla y al salir del teclado suelta, sin mover la página; el mouse igual; el teclado de la compu toca 10 pasos y suena; se termina la pieza ("¡Terminaste! 30 de 35 notas bien."); con un MIDI simulado (`navigator.requestMIDIAccess` de mentira) se ve "Conectado", las dos manos avanzan, el canal 10 se ignora, una equivocada cuenta y **no suena nada** de la app; con acompañamiento y "Derecha" por MIDI suenan solo las 2 notas de la izquierda; tocar un compás practicando vuelve a empezar desde ahí; MIDI recordado con dos teclados muestra el selector; sin Web MIDI, el mensaje. Falta probar con el Casio de verdad (E4-10) y en un iPhone.
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): acompañamiento prendido de fábrica; "Repetir" repite desde el compás elegido hasta el final (no hay "hasta el compás"); la mano de práctica empieza en la del reproductor y no se guarda aparte; "Opciones" descarta la sesión en curso; la velocidad del acompañamiento es la del reproductor (no hay control en la práctica).
+
 ## Manos separadas (E3-04)
 
 `components/HandPicker.tsx`: selector segmentado **"Las dos / Derecha / Izquierda"** en la fila del botón Teclado (en lugar de la leyenda de colores de E3-02: cada opción lleva su cuadradito, azul, naranja o mitad y mitad). Se ve también con el teclado oculto.
@@ -182,6 +226,8 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.nombresEnPartitura` | `1` / `0` (de fábrica `0`) | Nombres abajo de cada nota en la partitura |
 | `partituras.porPartitura` | JSON (ver "Lo que se recuerda de cada partitura") | Velocidad y mano de cada partitura (E3-05) |
 | `partituras.entradaMidi` | id de Web MIDI (vacío = todos) | Teclado MIDI elegido para practicar (`lib/noteInput.ts`, E4-01) |
+| `partituras.entradaPractica` | `screen` / `midi` (de fábrica `screen`) | Con qué se practica: en pantalla o teclado MIDI (E4-03) |
+| `partituras.acompanamiento` | `1` / `0` (de fábrica `1`) | Al practicar una mano, la otra suena sola (E4-03) |
 
 ## Guardado en el dispositivo (E2-05)
 
@@ -253,7 +299,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Corregir** (lápiz; se esconde mientras se corrige), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Practicar** (notas) y **Corregir** (lápiz; los dos se esconden mientras se corrige o se practica; en el celular, el texto va abajo del ícono para que entren con el título), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 
