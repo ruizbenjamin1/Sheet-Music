@@ -20,6 +20,8 @@ export const ACCOMPANIMENT_PREF = 'partituras.acompanamiento'
 export const METRONOME_PREF = 'partituras.metronomo'
 /** Latencia del teclado / adaptador a compensar al practicar con tempo, en ms (E4-04). */
 export const LATENCY_PREF = 'partituras.latencia'
+/** Mejor resultado de cada partitura por modo y mano (JSON; ver `lib/practiceResult.ts`) (E4-05). */
+export const BEST_RESULTS_PREF = 'partituras.mejores'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()

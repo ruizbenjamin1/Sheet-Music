@@ -2005,8 +2005,218 @@ summary:focus-visible {
 }
 
 .practice-latency-help {
-  grid-column: 1 / -1;
+  flex-basis: 100%;
   margin-top: -4px;
+}
+
+/* Con tempo (E4-05): metrónomo y latencia plegados en "Más opciones" (al lado del modo), así las
+   opciones no tapan la partitura en el celular. */
+.practice-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.practice-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.practice-more .icon {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s ease;
+}
+
+.practice-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.practice-more:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.practice-more-panel {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.practice-tempo-help-in {
+  display: none;
+  flex-basis: 100%;
+}
+
+@media (max-width: 599px) {
+  .practice-opts {
+    row-gap: 4px;
+  }
+
+  .practice-tempo-help {
+    display: none;
+  }
+
+  .practice-tempo-help-in {
+    display: block;
+  }
+}
+
+.practice-more-panel .practice-latency {
+  flex: 1 1 200px;
+  gap: 8px;
+}
+
+/* ---------- Resultado al terminar (E4-05) ---------- */
+
+.practice-result {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.practice-result-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.practice-percent {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 84px;
+  line-height: 1;
+}
+
+.practice-percent strong {
+  color: var(--text);
+  font-size: 2.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.practice-percent span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.practice-result-info {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.practice-result-title {
+  color: var(--ok);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.practice-result-range {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.practice-best {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.practice-best.is-best {
+  color: var(--accent);
+}
+
+.practice-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-breakdown li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.practice-breakdown li.is-ok {
+  color: var(--ok);
+}
+
+.practice-breakdown li.is-warn {
+  color: var(--warn);
+}
+
+.practice-breakdown li.is-bad {
+  color: var(--bad);
+}
+
+.practice-result-line {
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.practice-again-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.practice-again-range .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.practice-again-which {
+  font-weight: 500;
+}
+
+.practice-result .practice-actions {
+  justify-content: flex-end;
+}
+
+@media (min-width: 600px) {
+  .practice-again-range {
+    width: auto;
+    align-self: flex-start;
+  }
 }
 
 .practice-countin {

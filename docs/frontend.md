@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -32,6 +32,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
 - `src/lib/noteInput.ts`: entrada de notas para practicar (teclado MIDI, en pantalla y de la compu; E4-01). Ver `docs/audio.md`, "Entrada de notas". Pruebas en `tests/noteInput.test.ts`.
 - `src/components/PracticeBar.tsx`: barra de práctica (opciones, progreso, teclado tocable; E4-03). `src/lib/practiceView.ts`: textos y cuentas de esa pantalla; `src/lib/practiceSound.ts`: hace sonar lo que se toca en pantalla y con la compu. Ver "Práctica (E4-03)". Pruebas en `tests/practiceView.test.ts` y `tests/practiceSound.test.ts`.
+- `src/lib/practiceResult.ts`: resultado al terminar de practicar (porcentaje, desglose, compases con más errores, rango de "Practicar estos compases" y mejor resultado por partitura; E4-05). Ver "Resultado al terminar (E4-05)". Pruebas en `tests/practiceResult.test.ts`.
 - `src/lib/practice.ts` y `src/lib/waitPractice.ts`: modo Esperar (lógica pura y la capa que la conecta con la entrada de notas, el cursor y el acompañamiento; E4-02). Ver `docs/audio.md`, "Modo Esperar". Pruebas en `tests/practice.test.ts` y `tests/waitPractice.test.ts`.
 - `src/lib/tempo.ts` y `src/lib/tempoPractice.ts`: modo Con tempo (lógica pura: momentos ideales, ventanas, calificaciones, tempo medido; y la capa con el reloj de Tone, metrónomo, cursor y acompañamiento; E4-04). `usePracticeState` sirve para las dos sesiones. Ver `docs/audio.md`, "Modo Con tempo". Pruebas en `tests/tempo.test.ts` y `tests/tempoPractice.test.ts`.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
@@ -64,7 +65,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
   doubtful?={number[]}              // compases dudosos (desde 1) para marcar en amarillo
   onMeasureTap?={(compás: number) => void}  // fuera de Corregir: tocar un compás (0 = el primero)
   noteNames?={'es' | 'en' | null}   // nombres abajo de cada nota (E3-03); null = sin nombres
-  errorMeasures?={number[]}         // compases con notas equivocadas al practicar (desde 1), tinte rojo (E4-03)
+  errorMeasures?={{ measure, level }[]}  // compases con errores al practicar (desde 1), tinte rojo según level 1–3 (E4-03, E4-05)
 />
 ```
 
@@ -146,20 +147,21 @@ Arriba del reproductor, dentro de la barra fija de abajo (`PlayerBar` en `App.ts
 
 Un modo como Corregir: botón **Practicar** en el encabezado. Frena el reproductor (`stopAudio`) y la barra de abajo pasa a ser la **barra de práctica** (`PracticeBar`, dentro del mismo `PlayerBar` que mide `--bar-h`; el reproductor se desmonta). **Salir** (en las opciones) o **Listo** (practicando) vuelven al reproductor. Volver al inicio o abrir otra partitura también salen. Usa el modo Esperar (`WaitPractice`, ver `docs/audio.md`, "Modo Esperar") o Con tempo (`TempoPractice`, E4-04, ver `docs/audio.md`, "Modo Con tempo"); el estado de las dos sesiones se lee con `usePracticeState` (`lib/tempoPractice.ts`) y la pantalla usa los campos que tienen en común (`PracticeState` de `lib/practiceView.ts`).
 
-**Opciones** (lo primero que se ve; 331 px de alto a 360 px, 355 px en la compu):
+**Opciones** (lo primero que se ve; a 360 px con "Teclado MIDI" conectado: 351 px con Esperar y 375 px con tempo; en la compu 383 / 433 px):
 
 - **Tocás con**: "En pantalla" / "Teclado MIDI" (segmentado; se recuerda en `partituras.entradaPractica`). Elegir MIDI llama `connectMidi()` en ese clic (también "Practicar" y "Empezar" si quedó recordado). Abajo se ve el estado: "Conectado: <nombre>"; con varios teclados, un selector "Teclado: Todos (N) / cada uno" (`selectMidiInput`); si falta algo, `state.message` en rojo (sin Web MIDI, sin HTTPS, permiso negado, nada enchufado…) y "Probar de nuevo" cuando sirve (negado, error). El micrófono (E4-06) está previsto en `INPUT_OPTIONS` (`lib/practiceView.ts`) con `hidden: true`: para mostrarlo alcanza con sacarle eso y manejar `'mic'` en `PracticeBar`.
 - **Teclado de la compu**: siempre activo mientras se practica (`startComputerKeyboard()` al montar la barra), con cualquier entrada. En la compu (sin pantalla táctil) una ayuda chica: "Teclado de la compu: A…K blancas, W E T Y U negras, Z / X octava (A = Do4)" (la octava se actualiza).
 - **Mano**: `HandPicker` con `purpose="practice"` ("Qué mano practicás"). Empieza en la mano elegida en el reproductor; no se guarda aparte.
 - **Modo**: "Esperar" / "Con tempo" (`PRACTICE_MODES`; `soon: true` lo mostraría apagado con "(pronto)"). No se recuerda: empieza en Esperar.
-- **Solo con tempo** (E4-04):
-  - **Metrónomo** (interruptor al lado de Repetir; de fábrica prendido, se recuerda en `partituras.metronomo`). La cuenta de entrada suena igual.
-  - **Velocidad** propia de la práctica: − "75 % · ♩ = 75" + (de 25 a 150 %, por las paradas de `nudgeSpeed`: de a 5 hasta 50 % y de a 10 después). Empieza en la del reproductor y no se guarda.
-  - **Latencia**: deslizador de 0 a 300 ms de a 10 con el valor al lado ("40 ms"), se recuerda en `partituras.latencia` (`useNumberPref` de `lib/prefs.ts`), con la ayuda de una línea "Subila si te marca «tarde» aunque toques justo." (`LATENCY_HELP`).
-  - Ayuda del modo: "Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó." (con Esperar: "La partitura espera a que toques las notas justas.").
-  - Con tempo las opciones miden ~550 px a 360 px de ancho y ~510 px en la compu (tapan la partitura mientras se eligen, como antes pero más).
+- **Solo con tempo** (E4-04; compactado en E4-05 para que no tape la partitura):
+  - **Velocidad** (fila propia, abajo del modo) de la práctica: − "75 % · ♩ = 75" + (de 25 a 150 %, por las paradas de `nudgeSpeed`: de a 5 hasta 50 % y de a 10 después). Empieza en la del reproductor y no se guarda.
+  - **Ajustes ▾** (al lado del selector de modo; botón con `aria-expanded`, plegado de fábrica y no se recuerda): abre un recuadro abajo del modo con:
+    - **Metrónomo** (interruptor; de fábrica prendido, se recuerda en `partituras.metronomo`). La cuenta de entrada suena igual.
+    - **Latencia**: deslizador de 0 a 300 ms de a 10 con el valor al lado ("40 ms"), se recuerda en `partituras.latencia` (`useNumberPref` de `lib/prefs.ts`), con la ayuda de una línea "Subila si te marca «tarde» aunque toques justo." (`LATENCY_HELP`).
+  - Ayuda del modo: "Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó." (con Esperar: "La partitura espera a que toques las notas justas."). En el celular (< 600 px) la de tempo va dentro de "Ajustes" y las filas de opciones van a 4 px en vez de 6.
+  - Alto con tempo a 360 px: 375 px plegado, 551 px con "Ajustes" abierto (antes de E4-05 eran ~550 px siempre).
 - **Acompañamiento** (la otra mano suena sola; de fábrica prendido, se recuerda en `partituras.acompanamiento`; apagado y sin tocar con "Las dos") y **Repetir** (`loop`). Interruptores tipo pastilla con `aria-pressed`, 44 px.
-- **Desde qué compás**: el que estaba elegido para el reproductor (tocar un compás antes de entrar; `Player` lo avisa con `onStartChange`). "Desde el compás 5 · Desde el principio". Tocar un compás de la partitura mientras se practica lo cambia (en las opciones, el cursor va ahí; practicando, `restart({ fromMeasure })`). Abajo de la partitura dice "Tocá un compás para practicar desde ahí."
+- **Desde qué compás**: el que estaba elegido para el reproductor (tocar un compás antes de entrar; `Player` lo avisa con `onStartChange`). "Desde el compás 5 · Desde el principio". Tocar un compás de la partitura mientras se practica lo cambia (en las opciones, el cursor va ahí; practicando, `restart({ fromMeasure, toMeasure: null })`). Después de "Practicar estos compases" dice "Compases 3 a 7 · Toda la pieza" (el rango sigue para el próximo "Empezar" hasta tocar "Toda la pieza" o un compás de la partitura). Abajo de la partitura dice "Tocá un compás para practicar desde ahí."
 - **Salir** y **Empezar** (52 px). Con tempo, "Empezar" espera siempre a que el audio ande (el reloj de la práctica es el del AudioContext): mientras, "Preparando el sonido…" (o "Cargando el piano…" si además hace falta el piano); si el audio no arranca, no empieza y avisa "Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo)…". Con Esperar, como antes: "Empezar" prepara el audio en el clic como `useEditAudio`: `unlockAppleAudio()` + `ensureRunning(tone)` sin `await` antes, y después `loadPiano(tone)`. Si hace falta el piano para empezar (se toca en pantalla, o hay acompañamiento y la introducción tiene que sonar) espera a que cargue ("Cargando el piano…"); con MIDI sin acompañamiento arranca enseguida y el piano carga atrás (para el teclado de la compu). Si Tone.js todavía no bajó: "Cargando el sonido… En un momento tocá «Empezar» otra vez." Si el audio no arranca o el piano no carga, se practica igual sin sonido y se avisa en rojo ("No pude activar el sonido…", "No pude cargar el sonido del piano: practicás sin sonido…").
 
 **Practicando** (185 px a 360 px, 229 px en la compu):
@@ -168,7 +170,7 @@ Un modo como Corregir: botón **Practicar** en el encabezado. Frena el reproduct
 - Mensajes en rojo si hacen falta (el teclado MIDI se desenchufó, problemas de sonido).
 - **Teclado animado** (ver abajo) y, en la compu, la ayuda del teclado de la compu.
 - **Con tempo**: durante la cuenta, "Preparate" y el número de la cuenta (4, 3, 2, 1) en un círculo del color de acento que late con cada clic (sin animación con `prefers-reduced-motion`); con Repetir, "Vuelta 2: preparate". Tocando: "Compás 4 · tarde" (la última calificación: a tiempo en verde, temprano / tarde en ámbar, equivocada en rojo; desde 600 px de ancho también los ms, "tarde (+150 ms)") y "12 bien · 3 mal · ♩ = 96" (mal = equivocadas + faltaron; ♩ = el tempo medido, "♩ = –" mientras no alcanza; al pasar el mouse, el pedido).
-- **Al terminar** (sin Repetir): "¡Terminaste! 30 de 35 notas bien." (notas bien / bien + equivocadas; el resultado completo es E4-05) con **Opciones**, **Otra vez** (`restart()`) y **Listo**. Con tempo: "¡Terminaste! 27 de 30 notas bien: 24 a tiempo, 1 temprano, 2 tarde. Faltaron 3 notas y tocaste 1 equivocada. Tocaste a ♩ = 100 (pedido: 100)." (`tempoFinishedText`).
+- **Al terminar** (sin Repetir): la tarjeta del resultado (ver "Resultado al terminar (E4-05)"); el teclado y la barrita de avance se esconden.
 - Si esa mano no tiene notas desde ese compás: "No hay notas de la mano izquierda desde el compás 5. Elegí otra mano o empezá desde otro compás."
 
 **Teclado al practicar** (`Keyboard` con `practice`, `rangeMidis`, `rangeOptions`, `onKeyDown` / `onKeyUp`):
@@ -183,7 +185,7 @@ Un modo como Corregir: botón **Practicar** en el encabezado. Frena el reproduct
 
 **Sonido**: `startUserNoteSound()` (`lib/practiceSound.ts`) hace sonar con el piano compartido las notas de `'screen'` y `'computer'` mientras están apretadas (`triggerAttack` al apretar con la fuerza del evento, `triggerRelease` al soltar; la misma altura de dos fuentes se suelta con la última); las de `'midi'` no (suena el Casio). Si el piano no cargó, no suenan. Tocar una tecla en pantalla también retoma el `AudioContext` si el celular lo cortó.
 
-**Partitura**: los compases con notas equivocadas, y con tempo también los que tienen notas que faltaron (`wrongMeasures(state)` → `errorMeasures` de `ScoreView`) llevan un tinte rojo suave (`#e5484d` al 20 %, con `markMeasures`), distinto del amarillo de los dudosos; se borran al salir o al empezar otra sesión. El cursor marca el paso que hay que tocar; al salir se esconde y vuelve al principio.
+**Partitura**: los compases con notas equivocadas, y con tempo también los que tienen notas que faltaron (`measureHeat(state.measures)` de `lib/practiceResult.ts` → `errorMeasures` de `ScoreView`), llevan un tinte rojo (`#e5484d`, con `markMeasures`), distinto del amarillo de los dudosos, **más fuerte cuantos más errores** (E4-05): 1 error al 16 %, 2 al 30 %, 3 o más al 46 %. Las notas negras siguen leyéndose (el papel es siempre blanco) y la lista de los peores también está escrita en la tarjeta del resultado, así no depende solo del color. Se pintan mientras se practica y quedan al terminar; se borran al salir o al empezar otra sesión. El cursor marca el paso que hay que tocar; al salir se esconde y vuelve al principio.
 
 **Al salir** (`Listo`, `Salir`, volver al inicio): `dispose()` de la sesión, se desactiva el teclado de la compu, se suelta lo de la pantalla, se corta el sonido de lo apretado y `stopMidi()`.
 
@@ -192,6 +194,38 @@ Probado en Chromium sin ventana (Playwright) con el ejemplo, a 360 × 780 (táct
 Con tempo (E4-04), probado igual a 360 × 780 y 1280 × 800 con un teclado MIDI de mentira que toca la derecha con su momento (ver `docs/audio.md`, "Modo Con tempo"): opciones, cuenta "Preparate 4", "Compás 3 · a tiempo / 9 bien · 1 mal · ♩ = 102", el final con las calificaciones y los compases en rojo, 50 % con latencia 100 ms y Repetir ("Vuelta 2: preparate 4"). Capturas en el scratchpad de la sesión (`e4-04/`).
 
 Decisiones tomadas por defecto (a confirmar con Benjamin): acompañamiento prendido de fábrica; "Repetir" repite desde el compás elegido hasta el final (no hay "hasta el compás"); la mano de práctica empieza en la del reproductor y no se guarda aparte; "Opciones" descarta la sesión en curso; con Esperar la velocidad del acompañamiento es la del reproductor (no hay control); con tempo hay velocidad propia que empieza en la del reproductor y no se guarda; el modo no se recuerda; metrónomo prendido de fábrica.
+
+## Resultado al terminar (E4-05)
+
+Al terminar una práctica sin Repetir, la barra muestra una **tarjeta del resultado** (`ResultCard` en `PracticeBar.tsx`, cuentas y textos en `lib/practiceResult.ts`) en lugar del teclado. A 360 px mide 231 px con Esperar y 287 px con tempo (en la compu 231 / 256 px).
+
+- **Porcentaje grande** ("88 %", "notas bien"), entero **hacia abajo** (100 % solo sin ningún error; `resultPercent`):
+  - Esperar: `bien / (bien + equivocadas)`.
+  - Con tempo: `(a tiempo + temprano + tarde) / (notas esperadas + equivocadas)`, con notas esperadas = tocadas + faltaron. Temprano y tarde cuentan como bien; cuántas a tiempo va aparte en el desglose.
+  - Sin nada para contar (no hubo notas ni equivocadas): sin porcentaje, solo "¡Terminaste!".
+- Al lado: "¡Terminaste!" (con "(compases 3 a 5)" si no fue la pieza entera) y la línea del **mejor resultado** (ver abajo).
+- **Desglose** en pastillas (`resultBreakdown`): Esperar "30 bien · 4 equivocadas"; con tempo "23 a tiempo · 1 temprano · 2 tarde · 4 faltaron · 1 equivocada" (siempre las cinco; las que son 0 en gris). Colores: verde bien / a tiempo, ámbar temprano / tarde, rojo faltaron / equivocadas (los de la app: ≥ 4,7:1 sobre la pastilla en claro y oscuro).
+- Con tempo: "Tocaste a ♩ = 96 (pedido: 100)." o, si no alcanzaron las notas para medirlo, "No alcanzaron las notas para medir tu tempo (pedido: ♩ = 100)." (`tempoResultText`).
+- **Más errores**: "Más errores: compases 4, 3 y 7." (los 3 con más equivocadas + faltaron, de más a menos; a igual cantidad, el primero; `worstMeasures`) o "¡Sin errores!". En la partitura se pintan todos con intensidad según la cantidad (ver "Partitura" en "Práctica").
+- **Practicar estos compases (3 a 7)** (solo si hubo errores): `restart({ fromMeasure, toMeasure, loop: true })` de la misma sesión (mismo modo, mano, velocidad, entrada; con tempo también el `meter` de ese compás). Prende **Repetir** y deja el rango para el próximo "Empezar" (en las opciones: "Compases 3 a 7 · Toda la pieza"). El rango (`practiceRange`):
+  - del primer al último compás con errores si entran en **8 compases** (`MAX_PRACTICE_SPAN`, unas dos frases);
+  - si están más separados, la **ventana de 8 compases seguidos con más errores** (a igualdad, la más corta y después la primera), recortada del primero al último compás con errores que tiene. Así no se propone repetir casi toda la pieza por dos errores sueltos lejos.
+  - Tocar un compás de la partitura o "Toda la pieza" deja el rango.
+- **Opciones**, **Otra vez** (`restart()`, mismo rango) y **Listo** siguen.
+- La parte de arriba (porcentaje, título, mejor) es `role="status"`.
+
+**Mejor resultado por partitura** (en el dispositivo, `localStorage` `partituras.mejores`):
+- JSON `{ clave: { t: ms, r: { "wait.right": { p: %, d: ms, s?: velocidad } } } }`. **Clave** = `scoreKey(original)`, la misma de "Lo que se recuerda de cada partitura" (hash del MusicXML original; la pasa `App` como `scoreKey`). Adentro, uno por **modo y mano** (`bestSlot`: `wait.both`, `tempo.right`…). Con tempo se guarda también la velocidad (`s`).
+- Se calcula **una vez por final** (`useLayoutEffect` cuando `finished` pasa a `true`): se lee lo guardado, se compara (`compareBest`) y, si la práctica **cubrió la pieza entera** de esa mano (`coversWholePiece`: del primer al último compás con notas de esa mano; empezar en el compás 1 aunque esa mano entre después también vale) y es **mayor** que el guardado (o no había), se guarda (`withBest`). Igualarlo no lo cambia.
+- Qué dice (`bestText`): "¡Tu mejor resultado!" (primera vez) / "¡Tu mejor resultado! Antes: 80 %." / "Igualaste tu mejor resultado." / "Tu mejor: 92 %." Con tempo, si el mejor fue a otra velocidad: "(al 75 %)". Una parte: "Para tu mejor resultado (88 %) cuenta la pieza entera." y no se guarda.
+- Igual que `scorePrefs`: lo roto se descarta al leer (`parseBestStore`), se recuerdan las últimas 200 partituras (`MAX_SCORES`, las que hace más que no mejoran se olvidan), y `setPref` aguanta el `localStorage` lleno o bloqueado (vale mientras la app está abierta). Sin clave (no debería pasar en la pantalla de partitura) no se muestra ni se guarda.
+
+Probado en Chromium sin ventana (Playwright) con el ejemplo, "Derecha" y un teclado MIDI de mentira, a 360 × 780 (táctil) y 1280 × 800, claro y oscuro:
+- Esperar con 4 equivocadas (2 + 1 en el compás 3, 1 en el 6): "88 % · ¡Tu mejor resultado! · 30 bien · 4 equivocadas · Más errores: compases 3 y 6 · Practicar estos compases (3 a 6)"; compás 3 al 46 % y 6 al 16 %; se guarda `wait.right: 88`.
+- Recargar y tocar con 6 equivocadas: "83 % · Tu mejor: 88 %." (no cambia lo guardado). "Practicar estos compases (1 a 7)" arranca "Compás 1 · 1 de 27" con Repetir; en las opciones "Compases 1 a 7 · Toda la pieza". Sin Repetir, terminar el rango con 1 equivocada: "96 % · ¡Terminaste! (compases 1 a 7) · Para tu mejor resultado (88 %) cuenta la pieza entera." y no se guarda.
+- Con tempo (el pianista de E4-04 con dos tarde, una temprano, tres sin tocar y una equivocada): "83 % · 23 a tiempo · 1 temprano · 2 tarde · 4 faltaron · 1 equivocada · Tocaste a ♩ = 100 (pedido: 100). · Más errores: compases 3, 4 y 7 · Practicar estos compases (3 a 7)"; se guarda `tempo.right: 83, s: 100`; el botón arranca "Preparate 4" en el compás 3; "Listo" deja el Transport frenado.
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): porcentaje hacia abajo; temprano / tarde cuentan como bien en el porcentaje; el mejor con tempo es uno por mano sin importar la velocidad (se muestra a qué velocidad fue); el rango de "Practicar estos compases" (8 compases); al terminar se esconde el teclado; "Ajustes" plegado de fábrica.
 
 ## Manos separadas (E3-04)
 
@@ -240,6 +274,7 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.acompanamiento` | `1` / `0` (de fábrica `1`) | Al practicar una mano, la otra suena sola (E4-03) |
 | `partituras.metronomo` | `1` / `0` (de fábrica `1`) | Metrónomo al practicar con tempo; la cuenta de entrada suena igual (E4-04) |
 | `partituras.latencia` | entero 0–300 (ms, de fábrica `0`) | Latencia del teclado / adaptador que se compensa al practicar con tempo (E4-04) |
+| `partituras.mejores` | JSON (ver "Resultado al terminar") | Mejor resultado de cada partitura por modo y mano (E4-05) |
 
 ## Guardado en el dispositivo (E2-05)
 

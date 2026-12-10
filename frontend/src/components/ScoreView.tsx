@@ -42,10 +42,10 @@ export type ScoreViewProps = {
   /** Compases dudosos (números desde 1) para marcar con fondo amarillo (E2-06). */
   doubtful?: number[]
   /**
-   * Compases con notas equivocadas al practicar (E4-03; números desde 1): tinte rojo suave,
-   * distinto del amarillo de los dudosos.
+   * Compases con errores al practicar (E4-03; números desde 1): tinte rojo, distinto del amarillo
+   * de los dudosos, más fuerte cuantos más errores (`level` 1, 2 o 3 o más; E4-05).
    */
-  errorMeasures?: number[]
+  errorMeasures?: readonly ErrorMeasure[]
   /** Fuera de Corregir: se tocó un compás (0 = el primero). El reproductor empieza desde ahí. */
   onMeasureTap?: (measure: number) => void
   /**
@@ -68,8 +68,13 @@ const HIGHLIGHT_COLOR = '#3b4cca'
 const DOUBT_COLOR = '#ffc93c'
 /** Fondo de los compases con errores al practicar (rojo suave: no se confunde con el amarillo). */
 const ERROR_COLOR = '#e5484d'
-const ERROR_OPACITY = 0.2
+/** Opacidad del tinte según `level` (1 error, 2, 3 o más; E4-05). */
+const ERROR_OPACITY: Record<number, number> = { 1: 0.16, 2: 0.3, 3: 0.46 }
 const NO_MEASURES: number[] = []
+const NO_ERRORS: readonly ErrorMeasure[] = []
+
+/** Un compás con errores al practicar: número desde 1 e intensidad (1, 2 o 3). */
+export type ErrorMeasure = { measure: number; level: number }
 /** Distancias de OSMD que se agrandan cuando hay nombres de notas (para que entren abajo de cada pentagrama). */
 const SPACING_RULES = [
   'BetweenStaffDistance',
@@ -100,7 +105,7 @@ export default function ScoreView({
   selected = null,
   onSelect,
   doubtful = NO_MEASURES,
-  errorMeasures = NO_MEASURES,
+  errorMeasures = NO_ERRORS,
   onMeasureTap,
   noteNames = null,
 }: ScoreViewProps) {
@@ -221,7 +226,14 @@ export default function ScoreView({
     const osmd = osmdRef.current
     const container = containerRef.current
     if (!osmd || !container || errorsRef.current.length === 0) return
-    errorMarksRef.current = markMeasures(osmd, container, errorsRef.current, ERROR_COLOR, ERROR_OPACITY)
+    const levels = new Map(errorsRef.current.map((e) => [e.measure, e.level]))
+    errorMarksRef.current = markMeasures(
+      osmd,
+      container,
+      [...levels.keys()],
+      ERROR_COLOR,
+      (measure) => ERROR_OPACITY[Math.min(3, Math.max(1, levels.get(measure) ?? 1))],
+    )
   }
 
   /** Dibuja con el zoom que corresponde al ancho actual. `force`: aunque no haya cambiado nada. */
@@ -382,7 +394,7 @@ export default function ScoreView({
   }, [doubtfulKey])
 
   // Compases con errores al practicar: volver a marcarlos cuando cambia la lista.
-  const errorsKey = errorMeasures.join(',')
+  const errorsKey = errorMeasures.map((e) => `${e.measure}:${e.level}`).join(',')
   useEffect(() => {
     errorsRef.current = errorMeasures
     if (osmdRef.current) applyErrorMarks()

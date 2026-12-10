@@ -1,5 +1,5 @@
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
-import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { type HandChoice } from '../lib/activeKeys'
 import { isAppleMobile, unlockAppleAudio } from '../lib/audioUnlock'
 import {
@@ -18,8 +18,26 @@ import { ensureRunning, loadPiano, loadTone, stopAudio, toneIfLoaded } from '../
 import { extractScore, firstStepOfMeasure, moveCursorToStep, type PlayScore } from '../lib/playback'
 import { startUserNoteSound } from '../lib/practiceSound'
 import {
+  bestFrom,
+  bestSlot,
+  bestText,
+  compareBest,
+  coversWholePiece,
+  measureHeat,
+  measureList,
+  parseBestStore,
+  practiceRange,
+  rangeText,
+  resultBreakdown,
+  resultPercent,
+  sessionSpan,
+  tempoResultText,
+  withBest,
+  worstMeasures,
+  type BestOutcome,
+} from '../lib/practiceResult'
+import {
   emptyText,
-  finishedText,
   gradeMs,
   gradeText,
   INPUT_OPTIONS,
@@ -27,20 +45,20 @@ import {
   practiceMidis,
   PRACTICE_MODES,
   progressOf,
-  tempoFinishedText,
   tempoMistakes,
   tempoText,
-  wrongMeasures,
   type PracticeInput,
   type PracticeMode,
   type PracticeState,
 } from '../lib/practiceView'
 import {
   ACCOMPANIMENT_PREF,
+  BEST_RESULTS_PREF,
   LATENCY_PREF,
   METRONOME_PREF,
   PRACTICE_INPUT_PREF,
   readPref,
+  setPref,
   useFlagPref,
   useNumberPref,
   usePref,
@@ -50,6 +68,7 @@ import { MAX_LATENCY_MS } from '../lib/tempo'
 import { meterAt, usePracticeState, TempoPractice } from '../lib/tempoPractice'
 import { WaitPractice } from '../lib/waitPractice'
 import HandPicker from './HandPicker'
+import type { ErrorMeasure } from './ScoreView'
 import Keyboard from './Keyboard'
 
 type Props = {
@@ -65,8 +84,10 @@ type Props = {
   /** Compás desde el que se practica (0 = el primero). Tocar un compás de la partitura lo cambia. */
   fromMeasure: number
   onFromMeasureChange: (measure: number) => void
-  /** Compases con notas equivocadas (desde 1), para marcarlos en la partitura. */
-  onErrorMeasures: (measures: number[]) => void
+  /** Compases con errores (desde 1, con intensidad), para marcarlos en la partitura. */
+  onErrorMeasures: (measures: readonly ErrorMeasure[]) => void
+  /** Clave de la partitura (`scoreKey` de su original) para guardar el mejor resultado; `null` = no se guarda. */
+  scoreKey: string | null
   /** Pantalla táctil (sin la ayuda del teclado de la compu). */
   touch: boolean
   /** "Listo" / "Salir": volver al reproductor. */
@@ -87,6 +108,8 @@ const TEMPO_NEEDS_SOUND = isAppleMobile()
   ? 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Si tenés el iPhone en silencio, sacalo y tocá «Empezar» otra vez.'
   : 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Revisá que el volumen esté alto y tocá «Empezar» otra vez.'
 
+const TEMPO_HELP = 'Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó.'
+
 type Session = WaitPractice | TempoPractice
 
 /**
@@ -106,6 +129,7 @@ export default function PracticeBar({
   fromMeasure,
   onFromMeasureChange,
   onErrorMeasures,
+  scoreKey,
   touch,
   onDone,
 }: Props) {
@@ -121,6 +145,12 @@ export default function PracticeBar({
   const [practice, setPractice] = useState<Session | null>(null)
   const [loading, setLoading] = useState(false)
   const [audioMessage, setAudioMessage] = useState<string | null>(null)
+  // "Practicar estos compases" (E4-05): hasta qué compás (desde 0) se practica; `null` = hasta el final.
+  const [range, setRange] = useState<{ from: number; to: number } | null>(null)
+  // Con tempo: metrónomo y latencia van plegados en "Más opciones" (para que no tapen la partitura).
+  const [moreOpen, setMoreOpen] = useState(false)
+  // Resultado al terminar: cómo le fue contra el mejor guardado (se calcula una vez por final).
+  const [outcome, setOutcome] = useState<BestOutcome | null>(null)
   const state: PracticeState | null = usePracticeState<PracticeState>(practice)
   const midi = useMidiState()
   const baseNote = useComputerBaseNote()
@@ -129,6 +159,9 @@ export default function PracticeBar({
   // Sube con cada "Empezar" y al cambiar la partitura: una carga vieja del piano no arranca nada.
   const runRef = useRef(0)
   const mountedRef = useRef(true)
+  // El compás de "Practicar estos compases": cuando vuelve como `fromMeasure`, no reinicia la sesión.
+  const ownFromRef = useRef<number | null>(null)
+  const wasFinishedRef = useRef(false)
 
   // Los pasos de la partitura (deja el cursor escondido y al principio).
   const score: PlayScore | null = useMemo(() => (osmd ? extractScore(osmd) : null), [osmd])
@@ -180,20 +213,27 @@ export default function PracticeBar({
 
   // Desde qué compás: en las opciones, el cursor muestra dónde se empieza; practicando, se vuelve
   // a empezar desde ahí (tocar un compás de la partitura).
+  // Tocar un compás deja de practicar solo el rango de "Practicar estos compases".
   useEffect(() => {
+    if (ownFromRef.current === fromMeasure) {
+      ownFromRef.current = null
+      return
+    }
+    ownFromRef.current = null
+    setRange(null)
     const p = practiceRef.current
     if (p) {
-      if (p instanceof TempoPractice && osmd) p.restart({ fromMeasure, meter: meterAt(osmd, fromMeasure) })
-      else p.restart({ fromMeasure })
+      if (p instanceof TempoPractice && osmd) p.restart({ fromMeasure, toMeasure: null, meter: meterAt(osmd, fromMeasure) })
+      else p.restart({ fromMeasure, toMeasure: null })
       return
     }
     if (osmd && score && score.steps.length > 0) moveCursorToStep(osmd, firstStepOfMeasure(score, fromMeasure))
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia el compás o la partitura
   }, [fromMeasure, score])
 
-  // Compases con errores → la partitura.
-  const errors = useMemo(() => wrongMeasures(state), [state])
-  const errorsKey = errors.join(',')
+  // Compases con errores → la partitura (más fuerte cuantos más errores).
+  const errors = useMemo(() => measureHeat(state?.measures), [state])
+  const errorsKey = errors.map((e) => `${e.measure}:${e.level}`).join(',')
   const onErrorsRef = useRef(onErrorMeasures)
   useEffect(() => {
     onErrorsRef.current = onErrorMeasures
@@ -203,13 +243,42 @@ export default function PracticeBar({
     // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
   }, [errorsKey])
 
+  // Al terminar (una vez por final): el porcentaje contra el mejor guardado de esta partitura con
+  // ese modo y mano. Solo una práctica de la pieza entera se guarda como mejor.
+  const finished = Boolean(state?.finished && state.practiceSteps.length > 0)
+  useLayoutEffect(() => {
+    if (!finished) {
+      wasFinishedRef.current = false
+      setOutcome(null)
+      return
+    }
+    if (wasFinishedRef.current || !practice || !score) return
+    wasFinishedRef.current = true
+    const s: PracticeState = practice.getState()
+    const percent = resultPercent(s)
+    if (percent === null || !scoreKey) {
+      setOutcome(null)
+      return
+    }
+    const tempo = 'mode' in s && s.mode === 'tempo' ? s : null
+    const whole = coversWholePiece(s.measures, score, s.options.hands)
+    const slot = bestSlot(tempo ? 'tempo' : 'wait', s.options.hands)
+    const store = parseBestStore(readPref(BEST_RESULTS_PREF))
+    setOutcome(compareBest(percent, bestFrom(store, scoreKey, slot), whole))
+    if (!whole) return
+    const now = Date.now()
+    const next = withBest(store, scoreKey, slot, tempo ? { p: percent, d: now, s: tempo.options.speed } : { p: percent, d: now }, now)
+    // `setPref` aguanta el localStorage lleno o bloqueado (queda en memoria mientras la app está abierta).
+    if (next !== store) setPref(BEST_RESULTS_PREF, JSON.stringify(next))
+  }, [finished, practice, score, scoreKey])
+
   function chooseInput(value: Exclude<PracticeInput, 'mic'>) {
     setInput(value)
     // El aviso de permiso del navegador aparece cuando se espera: en este clic.
     if (value === 'midi') void connectMidi()
   }
 
-  /** Arranca la sesión con las opciones elegidas. */
+  /** Arranca la sesión con las opciones elegidas (y el rango de "Practicar estos compases" si hay). */
   function begin() {
     if (!osmd || !score || !mountedRef.current) return
     practiceRef.current?.dispose()
@@ -221,6 +290,7 @@ export default function PracticeBar({
         ? new TempoPractice(osmd, score, {
             hands,
             fromMeasure,
+            toMeasure: range?.to ?? null,
             loop,
             accompaniment: withAccompaniment,
             speed: tempoSpeed,
@@ -231,6 +301,7 @@ export default function PracticeBar({
         : new WaitPractice(osmd, score, {
             hands,
             fromMeasure,
+            toMeasure: range?.to ?? null,
             loop,
             accompaniment: withAccompaniment,
             speed,
@@ -313,6 +384,31 @@ export default function PracticeBar({
     })
   }
 
+  /**
+   * "Practicar estos compases": la misma sesión (mismo modo y mano) solo en el rango con errores
+   * (`practiceRange`) y con Repetir prendido. Las opciones quedan así para el próximo "Empezar".
+   */
+  function practiceErrors() {
+    const p = practiceRef.current
+    if (!p || !state || !osmd) return
+    const r = practiceRange(state.measures)
+    if (!r) return
+    setRange(r)
+    setLoop(true)
+    if (r.from !== fromMeasure) {
+      ownFromRef.current = r.from
+      onFromMeasureChange(r.from)
+    }
+    if (p instanceof TempoPractice) p.restart({ fromMeasure: r.from, toMeasure: r.to, loop: true, meter: meterAt(osmd, r.from) })
+    else p.restart({ fromMeasure: r.from, toMeasure: r.to, loop: true })
+  }
+
+  /** Practicar toda la pieza otra vez (deja el rango de "Practicar estos compases"). */
+  function wholePiece() {
+    setRange(null)
+    if (fromMeasure !== 0) onFromMeasureChange(0)
+  }
+
   /** Volver a las opciones (la sesión se descarta; "Empezar" arma otra). */
   function openOptions() {
     runRef.current++
@@ -364,22 +460,15 @@ export default function PracticeBar({
       )
     } else if (state.finished) {
       head = (
-        <>
-          <p className="practice-status practice-wide practice-done" role="status">
-            {tempoState ? tempoFinishedText(tempoState) : finishedText(state.correct, state.wrong)}
-          </p>
-          <div className="practice-actions">
-            <button type="button" className="btn btn-quiet practice-btn" onClick={openOptions}>
-              Opciones
-            </button>
-            <button type="button" className="btn btn-secondary practice-btn" onClick={() => practice.restart()}>
-              Otra vez
-            </button>
-            <button type="button" className="btn btn-primary practice-btn" onClick={onDone}>
-              Listo
-            </button>
-          </div>
-        </>
+        <ResultCard
+          state={state}
+          score={score}
+          outcome={outcome}
+          onPracticeErrors={practiceErrors}
+          onOptions={openOptions}
+          onAgain={() => practice.restart()}
+          onDone={onDone}
+        />
       )
     } else {
       head = (
@@ -446,35 +535,43 @@ export default function PracticeBar({
         </>
       )
     }
+    // Al terminar, la tarjeta del resultado reemplaza al teclado (la partitura queda más a la vista).
+    const result = state.finished && !empty
     return (
       <div className="practice">
         <div className={`practice-head${state.finished ? ' is-finished' : ''}`}>{head}</div>
-        <div
-          className="practice-progress"
-          role="progressbar"
-          aria-label="Avance de la práctica"
-          aria-valuemin={0}
-          aria-valuemax={100}
-          aria-valuenow={progress.percent}
-        >
-          <span style={{ width: `${progress.percent}%` }} />
-        </div>
+        {!result && (
+          <div
+            className="practice-progress"
+            role="progressbar"
+            aria-label="Avance de la práctica"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={progress.percent}
+          >
+            <span style={{ width: `${progress.percent}%` }} />
+          </div>
+        )}
         {(midiMessage || audioMessage) && (
           <p className="practice-msg" role="status">
             {midiMessage ?? audioMessage}
           </p>
         )}
-        <Keyboard
-          notes={notes}
-          fifths={fifths}
-          nameStyle={nameStyle}
-          rangeMidis={rangeMidis}
-          rangeOptions={RANGE_OPTIONS}
-          practice={{ expected: state.expected, pressed: state.pressed, lastWrong: state.lastWrong }}
-          onKeyDown={input === 'screen' ? handleKeyDown : undefined}
-          onKeyUp={input === 'screen' ? releaseScreenNote : undefined}
-        />
-        {keysHint}
+        {!result && (
+          <>
+            <Keyboard
+              notes={notes}
+              fifths={fifths}
+              nameStyle={nameStyle}
+              rangeMidis={rangeMidis}
+              rangeOptions={RANGE_OPTIONS}
+              practice={{ expected: state.expected, pressed: state.pressed, lastWrong: state.lastWrong }}
+              onKeyDown={input === 'screen' ? handleKeyDown : undefined}
+              onKeyUp={input === 'screen' ? releaseScreenNote : undefined}
+            />
+            {keysHint}
+          </>
+        )}
       </div>
     )
   }
@@ -524,29 +621,24 @@ export default function PracticeBar({
               </button>
             ))}
           </div>
+          {mode === 'tempo' && (
+            <button
+              type="button"
+              className="practice-more"
+              aria-expanded={moreOpen}
+              aria-controls="practice-more-panel"
+              title="Metrónomo y latencia"
+              onClick={() => setMoreOpen(!moreOpen)}
+            >
+              Ajustes
+              <ChevronIcon />
+            </button>
+          )}
         </div>
 
-        <div className="practice-toggles">
-          <button
-            type="button"
-            className="practice-toggle"
-            aria-pressed={withAccompaniment}
-            disabled={hands === 'both'}
-            title={hands === 'both' ? 'Con las dos manos no hay acompañamiento' : 'La otra mano suena sola'}
-            onClick={() => setAccompaniment(!accompaniment)}
-          >
-            <span className="practice-check" aria-hidden="true">
-              <CheckIcon />
-            </span>
-            Acompañamiento
-          </button>
-          <button type="button" className="practice-toggle" aria-pressed={loop} onClick={() => setLoop(!loop)}>
-            <span className="practice-check" aria-hidden="true">
-              <CheckIcon />
-            </span>
-            Repetir
-          </button>
-          {mode === 'tempo' && (
+        {mode === 'tempo' && moreOpen && (
+          <div className="practice-more-panel" id="practice-more-panel">
+            <p className="practice-help practice-tempo-help-in">{TEMPO_HELP}</p>
             <button
               type="button"
               className="practice-toggle"
@@ -559,8 +651,28 @@ export default function PracticeBar({
               </span>
               Metrónomo
             </button>
-          )}
-        </div>
+            <div className="practice-latency">
+              <label className="practice-label" htmlFor="practice-latency">
+                Latencia
+              </label>
+              <input
+                id="practice-latency"
+                type="range"
+                min={0}
+                max={MAX_LATENCY_MS}
+                step={10}
+                value={latency}
+                onChange={(e) => setLatency(Number(e.target.value))}
+                aria-describedby="practice-latency-help"
+                aria-valuetext={`${latency} milisegundos`}
+              />
+              <span className="practice-latency-value">{latency} ms</span>
+            </div>
+            <p className="practice-help practice-latency-help" id="practice-latency-help">
+              {LATENCY_HELP}
+            </p>
+          </div>
+        )}
 
         {mode === 'tempo' && (
           <>
@@ -590,33 +702,41 @@ export default function PracticeBar({
                 <PlusIcon />
               </button>
             </div>
-
-            <label className="practice-label" htmlFor="practice-latency">
-              Latencia
-            </label>
-            <div className="practice-latency">
-              <input
-                id="practice-latency"
-                type="range"
-                min={0}
-                max={MAX_LATENCY_MS}
-                step={10}
-                value={latency}
-                onChange={(e) => setLatency(Number(e.target.value))}
-                aria-describedby="practice-latency-help"
-                aria-valuetext={`${latency} milisegundos`}
-              />
-              <span className="practice-latency-value">{latency} ms</span>
-            </div>
-            <p className="practice-help practice-latency-help" id="practice-latency-help">
-              {LATENCY_HELP}
-            </p>
           </>
         )}
+
+        <div className="practice-toggles">
+          <button
+            type="button"
+            className="practice-toggle"
+            aria-pressed={withAccompaniment}
+            disabled={hands === 'both'}
+            title={hands === 'both' ? 'Con las dos manos no hay acompañamiento' : 'La otra mano suena sola'}
+            onClick={() => setAccompaniment(!accompaniment)}
+          >
+            <span className="practice-check" aria-hidden="true">
+              <CheckIcon />
+            </span>
+            Acompañamiento
+          </button>
+          <button type="button" className="practice-toggle" aria-pressed={loop} onClick={() => setLoop(!loop)}>
+            <span className="practice-check" aria-hidden="true">
+              <CheckIcon />
+            </span>
+            Repetir
+          </button>
+        </div>
       </div>
 
       <p className="practice-from">
-        {fromMeasure > 0 ? (
+        {range ? (
+          <>
+            {range.from === range.to ? `Solo el compás ${range.from + 1}` : `Compases ${range.from + 1} a ${range.to + 1}`} ·{' '}
+            <button type="button" className="link-btn" onClick={wholePiece}>
+              Toda la pieza
+            </button>
+          </>
+        ) : fromMeasure > 0 ? (
           <>
             Desde el compás {fromMeasure + 1} ·{' '}
             <button type="button" className="link-btn" onClick={() => onFromMeasureChange(0)}>
@@ -628,11 +748,8 @@ export default function PracticeBar({
         )}
       </p>
       {mode === 'wait' && <p className="practice-help">La partitura espera a que toques las notas justas.</p>}
-      {mode === 'tempo' && (
-        <p className="practice-help">
-          Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó.
-        </p>
-      )}
+      {/* En el celular va dentro de "Ajustes" (así las opciones no tapan la partitura). */}
+      {mode === 'tempo' && <p className="practice-help practice-tempo-help">{TEMPO_HELP}</p>}
       {keysHint}
       {audioMessage && (
         <p className="practice-msg" role="status">
@@ -651,6 +768,86 @@ export default function PracticeBar({
         >
           {loading ? <span className="spinner" aria-hidden="true" /> : <PlayIcon />}
           {loading ? (input === 'screen' || withAccompaniment ? 'Cargando el piano…' : 'Preparando el sonido…') : 'Empezar'}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
+ * Tarjeta del resultado al terminar (E4-05): porcentaje grande, desglose, tempo medido, el mejor
+ * resultado, los compases con más errores y "Practicar estos compases".
+ */
+function ResultCard({
+  state,
+  score,
+  outcome,
+  onPracticeErrors,
+  onOptions,
+  onAgain,
+  onDone,
+}: {
+  state: PracticeState
+  score: PlayScore | null
+  outcome: BestOutcome | null
+  onPracticeErrors: () => void
+  onOptions: () => void
+  onAgain: () => void
+  onDone: () => void
+}) {
+  const tempo = 'mode' in state && state.mode === 'tempo' ? state : null
+  const percent = resultPercent(state)
+  const heat = measureHeat(state.measures)
+  const worst = worstMeasures(heat)
+  const target = practiceRange(state.measures)
+  const span = sessionSpan(state.measures)
+  const partial = score !== null && span !== null && !coversWholePiece(state.measures, score, state.options.hands)
+  const best = outcome && bestText(outcome, tempo?.options.speed)
+  return (
+    <div className="practice-result">
+      <div className="practice-result-top" role="status">
+        {percent !== null && (
+          <p className="practice-percent">
+            <strong>{percent} %</strong>
+            <span>notas bien</span>
+          </p>
+        )}
+        <div className="practice-result-info">
+          <p className="practice-result-title">
+            ¡Terminaste!{partial && span && <span className="practice-result-range"> {rangeText(span)}</span>}
+          </p>
+          {best && <p className={`practice-best${outcome?.kind === 'best' ? ' is-best' : ''}`}>{best}</p>}
+        </div>
+      </div>
+      <ul className="practice-breakdown">
+        {resultBreakdown(state).map((item) => (
+          <li key={item.label} className={item.count > 0 ? `is-${item.tone}` : 'is-zero'}>
+            <strong>{item.count}</strong> {item.label}
+          </li>
+        ))}
+      </ul>
+      {tempo && <p className="practice-result-line">{tempoResultText(tempo.tempo, tempo.targetTempo)}</p>}
+      <p className="practice-result-line">
+        {worst.length > 0 ? `Más errores: ${measureList(worst)}.` : '¡Sin errores!'}
+      </p>
+      {target && (
+        <button type="button" className="btn btn-secondary practice-btn practice-again-range" onClick={onPracticeErrors}>
+          <RepeatIcon />
+          Practicar estos compases
+          <span className="practice-again-which">
+            {target.from === target.to ? `(${target.from + 1})` : `(${target.from + 1} a ${target.to + 1})`}
+          </span>
+        </button>
+      )}
+      <div className="practice-actions">
+        <button type="button" className="btn btn-quiet practice-btn" onClick={onOptions}>
+          Opciones
+        </button>
+        <button type="button" className="btn btn-secondary practice-btn" onClick={onAgain}>
+          Otra vez
+        </button>
+        <button type="button" className="btn btn-primary practice-btn" onClick={onDone}>
+          Listo
         </button>
       </div>
     </div>
@@ -718,6 +915,25 @@ function SlidersIcon() {
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
       <circle cx="15" cy="7" r="2" />
       <circle cx="9" cy="17" r="2" />
+    </Icon>
+  )
+}
+
+function RepeatIcon() {
+  return (
+    <Icon>
+      <path d="M17 2l3 3-3 3" />
+      <path d="M4 11V9a4 4 0 0 1 4-4h12" />
+      <path d="M7 22l-3-3 3-3" />
+      <path d="M20 13v2a4 4 0 0 1-4 4H4" />
+    </Icon>
+  )
+}
+
+function ChevronIcon() {
+  return (
+    <Icon>
+      <path d="M6 9l6 6 6-6" />
     </Icon>
   )
 }

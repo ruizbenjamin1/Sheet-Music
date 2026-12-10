@@ -5,18 +5,16 @@ import type { PlayScore } from '../src/lib/playback.ts'
 import { createWaitSession, waitNoteEvent } from '../src/lib/practice.ts'
 import {
   emptyText,
-  finishedText,
   gradeText,
   handLabel,
   INPUT_OPTIONS,
   practiceMidis,
   PRACTICE_MODES,
   progressOf,
-  tempoFinishedText,
   tempoMistakes,
   tempoText,
-  wrongMeasures,
 } from '../src/lib/practiceView.ts'
+import { measureHeat } from '../src/lib/practiceResult.ts'
 import { createTempoSession, tempoNoteEvent, tempoTick } from '../src/lib/tempo.ts'
 
 /** Dos compases: derecha Mi Fa | Sol, izquierda Do en el primer paso de cada compás. */
@@ -46,7 +44,7 @@ test('progreso, compases con errores y vuelta', () => {
   s = waitNoteEvent(s, { type: 'off', midi: 64, source: 'screen' })
   s = waitNoteEvent(s, { type: 'on', midi: 70, source: 'screen' }) // equivocada en el compás 1
   s = waitNoteEvent(s, { type: 'off', midi: 70, source: 'screen' })
-  assert.deepEqual(wrongMeasures(s), [1])
+  assert.deepEqual(measureHeat(s.measures), [{ measure: 1, errors: 1, level: 1 }])
   assert.deepEqual(progressOf(s), { position: 2, total: 3, measure: 1, round: 1, percent: 33 })
   for (const m of [65, 67]) {
     s = waitNoteEvent(s, { type: 'on', midi: m, source: 'screen' })
@@ -54,7 +52,7 @@ test('progreso, compases con errores y vuelta', () => {
   }
   assert.equal(progressOf(s).round, 2)
   assert.equal(progressOf(s).position, 1)
-  assert.deepEqual(wrongMeasures(null), [])
+  assert.deepEqual(measureHeat(null), [])
 })
 
 test('progreso al terminar: todo hecho', () => {
@@ -65,9 +63,6 @@ test('progreso al terminar: todo hecho', () => {
 })
 
 test('textos', () => {
-  assert.equal(finishedText(38, 2), '¡Terminaste! 38 de 40 notas bien.')
-  assert.equal(finishedText(1, 0), '¡Terminaste! 1 de 1 nota bien.')
-  assert.equal(finishedText(0, 0), '¡Terminaste!')
   assert.equal(
     emptyText('left', 4),
     'No hay notas de la mano izquierda desde el compás 5. Elegí otra mano o empezá desde otro compás.',
@@ -99,15 +94,12 @@ test('con tempo (E4-04): textos, faltantes en rojo y progreso', () => {
   s = tempoTick(s, 20)
   assert.equal(s.finished, true)
   assert.equal(tempoMistakes(s), 2)
-  assert.deepEqual(wrongMeasures(s), [1, 2], 'los compases con notas que faltaron también se marcan')
-  assert.equal(
-    tempoFinishedText(s),
-    '¡Terminaste! 1 de 3 notas bien: 0 a tiempo, 0 temprano, 1 tarde. Faltaron 2 notas.',
+  assert.deepEqual(
+    measureHeat(s.measures).map((h) => h.measure),
+    [1, 2],
+    'los compases con notas que faltaron también se marcan',
   )
-  assert.equal(
-    tempoFinishedText({ correct: 9, wrong: 1, missed: 1, onTime: 7, early: 1, late: 1, tempo: 96, targetTempo: 100 }),
-    '¡Terminaste! 9 de 10 notas bien: 7 a tiempo, 1 temprano, 1 tarde. Faltó 1 nota y tocaste 1 equivocada. Tocaste a ♩ = 96 (pedido: 100).',
-  )
+
   assert.equal(tempoText(null), '♩ = –')
   assert.equal(tempoText(96), '♩ = 96')
   assert.equal(gradeText({ grade: 'early', midi: 60, seq: 1, offsetMs: -80 }), 'temprano (−80 ms)')

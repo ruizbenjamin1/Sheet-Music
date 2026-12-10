@@ -55,6 +55,7 @@ import {
 } from './lib/scoreEdit'
 import { scoreKey, useScorePrefs } from './lib/scorePrefs'
 import { useEditAudio } from './lib/useEditAudio'
+import type { ErrorMeasure } from './components/ScoreView'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
@@ -224,7 +225,7 @@ export default function App() {
   // Práctica (E4-03): un modo como Corregir. La barra de abajo es la de práctica.
   const [practicing, setPracticing] = useState(false)
   const [practiceFrom, setPracticeFrom] = useState(0)
-  const [practiceErrors, setPracticeErrors] = useState<number[]>([])
+  const [practiceErrors, setPracticeErrors] = useState<readonly ErrorMeasure[]>([])
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
@@ -1094,6 +1095,7 @@ export default function App() {
               fromMeasure={practiceFrom}
               onFromMeasureChange={setPracticeFrom}
               onErrorMeasures={setPracticeErrors}
+              scoreKey={prefsKey}
               touch={touch}
               onDone={stopPracticing}
             />
