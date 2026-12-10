@@ -110,6 +110,66 @@ Hook `useEditAudio(osmd)` (`src/lib/useEditAudio.ts`), usado por `App` con la in
 
 Probado en Chromium sin ventana (Playwright, `--autoplay-policy=user-gesture-required`, 390 × 844 con iPhone emulado y 1280 × 800) con el ejemplo y un espía en `Sampler.prototype.triggerAttackRelease`: cada toque dispara una sola vez la altura MIDI de la nota que dice la barra (Mi4 = 64, Fa4 = 65), 0,6 s; subir un grado / ½ tono y + Acorde disparan la nota nueva; tocar el acorde dispara las dos; un silencio y el interruptor apagado no disparan nada; "Tocar desde el compás 5" y el reproductor desde el compás 5 empiezan en un paso del compás 5; después de Detener, Listo y volver al inicio el Transport queda `stopped` con 0 eventos y 0 dibujos pendientes.
 
-## Más adelante
+## Entrada de notas (E4-01)
 
-- Etapa 4: Web MIDI (`navigator.requestMIDIAccess()`) para escuchar el teclado. El Casio CT-670 sale por DIN de 5 pines: necesita adaptador USB-MIDI.
+`src/lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" para practicar, con cuatro fuentes: `'midi'` (teclado MIDI), `'screen'` (teclado en pantalla), `'computer'` (teclado de la compu, para probar sin el Casio) y `'mic'` (prevista para E4-06; todavía nadie la usa). Store global chico, sin Tone ni OSMD, como `activeKeys.ts`.
+
+**Esta capa no hace sonar nada.** La pantalla de práctica (E4-03) hace sonar el piano (`playNotesNow` / el `Sampler` de `piano.ts`) **solo** para las notas de `'screen'` y `'computer'`; con `'midi'` suena el teclado de verdad (el Casio) y la app no lo duplica.
+
+```ts
+type NoteSource = 'midi' | 'screen' | 'computer' | 'mic'
+type NoteEvent = { type: 'on' | 'off'; midi: number; velocity: number; time: number; source: NoteSource }
+//   velocity: 1–127 al apretar (pantalla y compu: DEFAULT_VELOCITY = 100); al soltar 0 o la del note-off
+//   time: ms en la escala de performance.now() (con MIDI, el timeStamp del mensaje, más preciso)
+
+subscribeNoteInput(fn: (e: NoteEvent) => void): () => void   // cada nota apretada / soltada
+getHeldNotes(): readonly number[]          // alturas apretadas ahora (cualquier fuente), ordenadas; mismo arreglo mientras no cambie
+subscribeHeldNotes(fn: () => void): () => void
+useHeldNotes(): readonly number[]          // hook de React (useSyncExternalStore)
+pressNote(midi, source, velocity = 100, time = performance.now()) / releaseNote(midi, source, velocity = 0, time)
+releaseAllNotes(source?: NoteSource)       // suelta todo (de una fuente o de todas), con un 'off' por nota
+
+// Teclado en pantalla (E4-03)
+pressScreenNote(midi: number) / releaseScreenNote(midi: number)
+
+// Teclado de la compu
+startComputerKeyboard(target: EventTarget = window): () => void   // activar; devuelve "desactivar"
+getComputerBaseNote(): number / useComputerBaseNote() / subscribeComputerOctave(fn)   // el Do de la tecla A
+computerKeyToMidi(code, baseC): number | null;  isTypingTarget(target): boolean      // lógica pura
+
+// Teclado MIDI
+connectMidi(): Promise<MidiState>          // pide permiso y escucha
+selectMidiInput(id: string | null)         // elegir teclado (null = todos); se recuerda
+stopMidi()                                 // dejar de escuchar y soltar todo
+getMidiState() / subscribeMidiState(fn) / useMidiState(): MidiState
+midiSupport(): 'ok' | 'insecure' | 'unsupported';  parseMidiMessage(data)          // lógica pura
+type MidiState = { status: MidiStatus; devices: { id; name }[]; selectedId: string | null; listeningIds: string[]; message: string | null }
+type MidiStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'error' | 'no-devices' | 'ready'
+```
+
+**Notas apretadas.** Cada altura guarda qué fuentes la tienen apretada: sigue en `getHeldNotes()` hasta que la sueltan todas. Un `'off'` de una nota que esa fuente no tenía apretada no se avisa (por ejemplo, un note-off de algo apretado antes de conectar). Un `'on'` de una nota que ya estaba apretada por esa fuente se avisa igual (un ataque nuevo). Si un oyente tira un error, se loguea y los demás reciben el evento igual.
+
+**Teclado de la compu.** Solo anda cuando la pantalla de práctica lo activa (`startComputerKeyboard()` al montarse, la función que devuelve al desmontarse). Mapeo tipo DAW por tecla física (`KeyboardEvent.code`, así anda igual con cualquier distribución): A W S E D F T G Y H U J K = Do a Do (A = Do, W = Do♯, … K = Do de arriba). Z / X bajan / suben una octava (la A va de Do1 = 24 a Do7 = 96; de fábrica Do4 = 60; la octava se recuerda mientras la app está abierta, no se guarda). No toca si el foco está en un input, textarea, select o contentEditable, ni con Ctrl / Cmd / Alt (así no pisa atajos); el auto-repeat de dejar la tecla apretada no repite la nota. Si se cambia de octava con una tecla apretada, al soltarla se suelta la altura con que sonó. Al perder el foco la ventana (`blur`: no llegan los keyup) y al desactivar, se suelta todo lo de `'computer'`.
+
+**Teclado MIDI (Web MIDI).**
+- `connectMidi()` mira primero si se puede: sin contexto seguro (`isSecureContext === false`, la página abierta por la IP de la red con http) → `'insecure'` (Chrome ni siquiera expone `requestMIDIAccess` ahí, así que se mira antes); sin `navigator.requestMIDIAccess` (iPhone, Safari) → `'unsupported'`. Si se puede, `requestMIDIAccess({ sysex: false })` (estado `'asking'` mientras se espera el permiso). Rechazo con `SecurityError` / `NotAllowedError` → `'denied'`; otro error → `'error'`. Dos llamadas seguidas comparten el mismo pedido; si se llama `stopMidi()` antes de que llegue el permiso, cuando llega no arranca nada.
+- **A quién se escucha**: al elegido (por id, `selectMidiInput`) si está enchufado; si no hay elegido o no está enchufado, a **todos** los enchufados (con uno solo, ese). Cuando el elegido vuelve a enchufarse, se pasa a escuchar solo ese. Las entradas con `state === 'disconnected'` no cuentan (Chrome las deja en `access.inputs`).
+- **Enchufar y desenchufar sin recargar**: oyente de `statechange` del `MIDIAccess`, que vuelve a mirar las entradas. Si se desenchufa (o se deja de escuchar) un teclado, se sueltan todas las notas de `'midi'` (si no, quedarían apretadas para siempre). Se escucha con `addEventListener('midimessage')` + `open()` y al dejar de escuchar `close()`.
+- **Mensajes** (`parseMidiMessage`): solo note-on (`0x9n`) y note-off (`0x8n`); note-on con velocity 0 = soltar; el **canal 10** (batería, `n = 9`) se ignora; todo lo demás (pedal, control change, reloj, sysex) también, por ahora.
+- El último elegido se guarda en `localStorage` (`partituras.entradaMidi`, el id de Web MIDI; vacío = todos) con `readPref` / `setPref` de `lib/prefs.ts` (tolerante si no hay localStorage).
+- `stopMidi()` (al salir de la pantalla de práctica): saca los oyentes, cierra las entradas, suelta las notas de `'midi'` y vuelve a `'idle'`.
+
+**Mensajes** (`MIDI_MESSAGES`, en `state.message`; `null` en `'idle'` y `'ready'`):
+
+| Estado | Mensaje |
+| --- | --- |
+| `unsupported` | Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el teclado en pantalla. |
+| `insecure` | Para usar el teclado MIDI la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite. |
+| `asking` | Aceptá el permiso que pide el navegador para usar dispositivos MIDI. |
+| `denied` | No hay permiso para usar el teclado MIDI. Tocá el candado al lado de la dirección, permití "Dispositivos MIDI" y probá de nuevo. |
+| `error` | No pude conectar con el teclado MIDI. Probá de nuevo. |
+| `no-devices` | No encontré ningún teclado MIDI. Enchufalo (el Casio necesita el adaptador USB-MIDI) y prendelo: aparece solo, sin recargar la página. |
+
+Cuando llegue el micrófono (E4-06), el mensaje de `unsupported` puede sugerirlo en vez del teclado en pantalla.
+
+Pruebas: `tests/noteInput.test.ts` (eventos y notas apretadas con dos fuentes, teclado en pantalla, teclado de la compu con un `EventTarget` y eventos de mentira: mapeo, auto-repeat, Ctrl, campos de texto, octavas y sus límites, `blur`; MIDI con un `MIDIAccess` de mentira: sin Web MIDI, sin contexto seguro, permiso negado, error, nada enchufado, enchufar / desenchufar sin recargar, velocity 0, canal 10, varios teclados y elegir uno, que se recuerde, `stopMidi` y un permiso que llega tarde). Falta probar con el Casio de verdad (E4-10).

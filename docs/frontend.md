@@ -10,7 +10,7 @@ npm install
 npm run dev      # http://localhost:5173
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
 ```
 
 ## Organización
@@ -30,6 +30,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/lib/prefs.ts`: preferencias que se recuerdan en el dispositivo (`usePref`, `useFlagPref`; ver "Preferencias").
 - `src/lib/scorePrefs.ts`: velocidad y mano recordadas por partitura (ver "Lo que se recuerda de cada partitura").
 - `src/lib/piano.ts`: Tone.js y el `Sampler` compartidos por el reproductor y el editor (se liberan al salir de la partitura). `src/lib/useEditAudio.ts`: sonido al corregir y "Tocar desde el compás N" (ver `docs/audio.md`, "Sonido al corregir").
+- `src/lib/noteInput.ts`: entrada de notas para practicar (teclado MIDI, en pantalla y de la compu; E4-01). Ver `docs/audio.md`, "Entrada de notas". Pruebas en `tests/noteInput.test.ts`.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
 - `src/lib/download.ts`: descargar el MusicXML corregido (`downloadMusicXml(xml, título)`).
@@ -179,6 +180,7 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.nombresNotas` | `es` / `en` (de fábrica `es`) | Nombres Do Re Mi o C D E (teclado y partitura) |
 | `partituras.nombresEnPartitura` | `1` / `0` (de fábrica `0`) | Nombres abajo de cada nota en la partitura |
 | `partituras.porPartitura` | JSON (ver "Lo que se recuerda de cada partitura") | Velocidad y mano de cada partitura (E3-05) |
+| `partituras.entradaMidi` | id de Web MIDI (vacío = todos) | Teclado MIDI elegido para practicar (`lib/noteInput.ts`, E4-01) |
 
 ## Guardado en el dispositivo (E2-05)
 
