@@ -20,16 +20,35 @@ import { startUserNoteSound } from '../lib/practiceSound'
 import {
   emptyText,
   finishedText,
+  gradeMs,
+  gradeText,
   INPUT_OPTIONS,
+  LATENCY_HELP,
   practiceMidis,
   PRACTICE_MODES,
   progressOf,
+  tempoFinishedText,
+  tempoMistakes,
+  tempoText,
   wrongMeasures,
   type PracticeInput,
   type PracticeMode,
+  type PracticeState,
 } from '../lib/practiceView'
-import { ACCOMPANIMENT_PREF, PRACTICE_INPUT_PREF, readPref, useFlagPref, usePref } from '../lib/prefs'
-import { useWaitPractice, WaitPractice } from '../lib/waitPractice'
+import {
+  ACCOMPANIMENT_PREF,
+  LATENCY_PREF,
+  METRONOME_PREF,
+  PRACTICE_INPUT_PREF,
+  readPref,
+  useFlagPref,
+  useNumberPref,
+  usePref,
+} from '../lib/prefs'
+import { clampSpeed, MAX_SPEED, MIN_SPEED, nudgeSpeed, realTempo } from '../lib/scorePrefs'
+import { MAX_LATENCY_MS } from '../lib/tempo'
+import { meterAt, usePracticeState, TempoPractice } from '../lib/tempoPractice'
+import { WaitPractice } from '../lib/waitPractice'
 import HandPicker from './HandPicker'
 import Keyboard from './Keyboard'
 
@@ -41,7 +60,7 @@ type Props = {
   nameStyle: NameStyle
   /** Mano con la que se empieza (la del reproductor). */
   initialHands: HandChoice
-  /** Velocidad del acompañamiento en % (la del reproductor). */
+  /** Velocidad del reproductor en %: con tempo, la práctica empieza en esa (y se puede cambiar). */
   speed: number
   /** Compás desde el que se practica (0 = el primero). Tocar un compás de la partitura lo cambia. */
   fromMeasure: number
@@ -64,12 +83,18 @@ const START_FAILED = isAppleMobile()
   : 'No pude activar el sonido. Revisá que el volumen esté alto y tocá «Empezar» otra vez. Igual podés practicar sin sonido.'
 const PIANO_FAILED =
   'No pude cargar el sonido del piano: practicás sin sonido. Revisá tu conexión y tocá «Empezar» otra vez.'
+const TEMPO_NEEDS_SOUND = isAppleMobile()
+  ? 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Si tenés el iPhone en silencio, sacalo y tocá «Empezar» otra vez.'
+  : 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Revisá que el volumen esté alto y tocá «Empezar» otra vez.'
+
+type Session = WaitPractice | TempoPractice
 
 /**
  * Barra de práctica (E4-03), fija abajo en lugar del reproductor. Primero las opciones (con qué
  * tocás, mano, modo, acompañamiento, repetir, desde qué compás) y "Empezar"; después el progreso,
  * el teclado (próximas teclas, lo que apretás en verde o rojo, y tocable con el dedo si se eligió
- * "En pantalla") y "Listo". Usa el modo Esperar de `lib/waitPractice.ts`.
+ * "En pantalla") y "Listo". Usa el modo Esperar (`lib/waitPractice.ts`) o Con tempo (`lib/tempoPractice.ts`, E4-04:
+ * velocidad propia, metrónomo, latencia y cuenta de entrada).
  */
 export default function PracticeBar({
   osmd,
@@ -89,14 +114,18 @@ export default function PracticeBar({
   const [mode, setMode] = useState<PracticeMode>('wait')
   const [accompaniment, setAccompaniment] = useFlagPref(ACCOMPANIMENT_PREF, true)
   const [loop, setLoop] = useState(false)
-  const [practice, setPractice] = useState<WaitPractice | null>(null)
+  // Con tempo: la velocidad empieza en la del reproductor; metrónomo y latencia se recuerdan.
+  const [tempoSpeed, setTempoSpeed] = useState(() => clampSpeed(speed))
+  const [metronome, setMetronome] = useFlagPref(METRONOME_PREF, true)
+  const [latency, setLatency] = useNumberPref(LATENCY_PREF, 0, 0, MAX_LATENCY_MS)
+  const [practice, setPractice] = useState<Session | null>(null)
   const [loading, setLoading] = useState(false)
   const [audioMessage, setAudioMessage] = useState<string | null>(null)
-  const state = useWaitPractice(practice)
+  const state: PracticeState | null = usePracticeState<PracticeState>(practice)
   const midi = useMidiState()
   const baseNote = useComputerBaseNote()
 
-  const practiceRef = useRef<WaitPractice | null>(null)
+  const practiceRef = useRef<Session | null>(null)
   // Sube con cada "Empezar" y al cambiar la partitura: una carga vieja del piano no arranca nada.
   const runRef = useRef(0)
   const mountedRef = useRef(true)
@@ -154,7 +183,8 @@ export default function PracticeBar({
   useEffect(() => {
     const p = practiceRef.current
     if (p) {
-      p.restart({ fromMeasure })
+      if (p instanceof TempoPractice && osmd) p.restart({ fromMeasure, meter: meterAt(osmd, fromMeasure) })
+      else p.restart({ fromMeasure })
       return
     }
     if (osmd && score && score.steps.length > 0) moveCursorToStep(osmd, firstStepOfMeasure(score, fromMeasure))
@@ -186,13 +216,25 @@ export default function PracticeBar({
     // El acompañamiento usa el Transport: que no quede nada del reproductor.
     const tone = toneIfLoaded()
     if (tone) stopAudio(tone)
-    const p = new WaitPractice(osmd, score, {
-      hands,
-      fromMeasure,
-      loop,
-      accompaniment: withAccompaniment,
-      speed,
-    })
+    const p: Session =
+      mode === 'tempo'
+        ? new TempoPractice(osmd, score, {
+            hands,
+            fromMeasure,
+            loop,
+            accompaniment: withAccompaniment,
+            speed: tempoSpeed,
+            latencyMs: latency,
+            metronome,
+            meter: meterAt(osmd, fromMeasure),
+          })
+        : new WaitPractice(osmd, score, {
+            hands,
+            fromMeasure,
+            loop,
+            accompaniment: withAccompaniment,
+            speed,
+          })
     p.start()
     practiceRef.current = p
     setPractice(p)
@@ -201,7 +243,8 @@ export default function PracticeBar({
   /**
    * "Empezar" (en el clic): prepara el audio como el reproductor (iPhone: sesión de audio y
    * `Tone.start()` sin esperas antes) y baja el piano. Si hace falta el piano para empezar (el
-   * acompañamiento toca la introducción, o se toca en pantalla), se espera a que cargue.
+   * acompañamiento toca la introducción, o se toca en pantalla), se espera a que cargue. Con tempo
+   * se espera siempre a que el audio ande (el reloj es el de Tone) y, sin audio, no se empieza.
    */
   function handleStart() {
     if (input === 'midi') void connectMidi()
@@ -222,26 +265,49 @@ export default function PracticeBar({
       return
     }
     unlockAppleAudio()
-    const ready = ensureRunning(tone).then(
-      () =>
-        loadPiano(tone).then(
-          () => null,
-          (e: unknown) => {
-            console.warn('[practica] no cargó el piano', e)
-            return PIANO_FAILED
-          },
-        ),
+    const running = ensureRunning(tone).then(
+      () => true,
       (e: unknown) => {
         console.warn('[practica] no arrancó el audio', e)
-        return START_FAILED
+        return false
       },
     )
+    const ready: Promise<string | null> = running.then((ok) =>
+      ok
+        ? loadPiano(tone).then(
+            () => null,
+            (e: unknown) => {
+              console.warn('[practica] no cargó el piano', e)
+              return PIANO_FAILED
+            },
+          )
+        : START_FAILED,
+    )
+    const tempo = mode === 'tempo'
     const needsPiano = input === 'screen' || withAccompaniment
-    if (!needsPiano) begin()
+    const stale = () => !mountedRef.current || run !== runRef.current
+    if (!needsPiano && !tempo) begin()
     else setLoading(true)
+    if (tempo && !needsPiano) {
+      // Con MIDI y sin acompañamiento alcanza con que ande el audio; el piano carga atrás.
+      void running.then((ok) => {
+        if (stale()) return
+        setLoading(false)
+        if (!ok) setAudioMessage(TEMPO_NEEDS_SOUND)
+        else begin()
+      })
+      void ready.then((problem) => {
+        if (!stale() && problem === PIANO_FAILED) setAudioMessage(problem)
+      })
+      return
+    }
     void ready.then((problem) => {
-      if (!mountedRef.current || run !== runRef.current) return
+      if (stale()) return
       setLoading(false)
+      if (tempo && problem === START_FAILED) {
+        setAudioMessage(TEMPO_NEEDS_SOUND)
+        return
+      }
       setAudioMessage(problem)
       if (needsPiano) begin()
     })
@@ -277,6 +343,8 @@ export default function PracticeBar({
   if (practice && state) {
     const progress = progressOf(state)
     const empty = state.finished && state.practiceSteps.length === 0
+    const tempoState = 'mode' in state && state.mode === 'tempo' ? state : null
+    const mistakes = tempoState ? tempoMistakes(tempoState) : state.wrong
     let head: ReactNode
     if (empty) {
       head = (
@@ -298,7 +366,7 @@ export default function PracticeBar({
       head = (
         <>
           <p className="practice-status practice-wide practice-done" role="status">
-            {finishedText(state.correct, state.wrong)}
+            {tempoState ? tempoFinishedText(tempoState) : finishedText(state.correct, state.wrong)}
           </p>
           <div className="practice-actions">
             <button type="button" className="btn btn-quiet practice-btn" onClick={openOptions}>
@@ -317,14 +385,50 @@ export default function PracticeBar({
       head = (
         <>
           <div className="practice-status">
-            <p className="practice-where">
-              Compás {progress.measure} · <span className="practice-count">{progress.position}</span> de{' '}
-              {progress.total}
-              {loop && progress.round > 1 && <> · vuelta {progress.round}</>}
-            </p>
+            {tempoState?.phase === 'count-in' ? (
+              <p className="practice-where practice-countin">
+                {loop && progress.round > 1 ? `Vuelta ${progress.round}: preparate` : 'Preparate'}
+                <span
+                  key={`${progress.round}-${tempoState.countdown}`}
+                  className="practice-countdown"
+                  aria-label={`Cuenta: ${tempoState.countdown}`}
+                >
+                  {tempoState.countdown}
+                </span>
+              </p>
+            ) : tempoState ? (
+              <p className="practice-where">
+                Compás {progress.measure}
+                {loop && progress.round > 1 && <> · vuelta {progress.round}</>}
+                {tempoState.lastGrade && (
+                  <>
+                    {' · '}
+                    <span key={tempoState.lastGrade.seq} className={`practice-grade is-${tempoState.lastGrade.grade}`}>
+                      {gradeText({ ...tempoState.lastGrade, offsetMs: null })}
+                      {/* Los ms solo donde entran (se esconden en el celular). */}
+                      <span className="practice-grade-ms">{gradeMs(tempoState.lastGrade)}</span>
+                    </span>
+                  </>
+                )}
+              </p>
+            ) : (
+              <p className="practice-where">
+                Compás {progress.measure} · <span className="practice-count">{progress.position}</span> de{' '}
+                {progress.total}
+                {loop && progress.round > 1 && <> · vuelta {progress.round}</>}
+              </p>
+            )}
             <p className="practice-score">
               <span className="practice-ok">{state.correct} bien</span> ·{' '}
-              <span className={state.wrong > 0 ? 'practice-bad' : undefined}>{state.wrong} mal</span>
+              <span className={mistakes > 0 ? 'practice-bad' : undefined}>{mistakes} mal</span>
+              {tempoState && (
+                <>
+                  {' · '}
+                  <span className="practice-tempo" title={`Pedido: ♩ = ${tempoState.targetTempo}`}>
+                    {tempoText(tempoState.tempo)}
+                  </span>
+                </>
+              )}
             </p>
           </div>
           <button
@@ -442,7 +546,73 @@ export default function PracticeBar({
             </span>
             Repetir
           </button>
+          {mode === 'tempo' && (
+            <button
+              type="button"
+              className="practice-toggle"
+              aria-pressed={metronome}
+              title="La cuenta de entrada suena siempre"
+              onClick={() => setMetronome(!metronome)}
+            >
+              <span className="practice-check" aria-hidden="true">
+                <CheckIcon />
+              </span>
+              Metrónomo
+            </button>
+          )}
         </div>
+
+        {mode === 'tempo' && (
+          <>
+            <span className="practice-label" id="practice-speed">
+              Velocidad
+            </span>
+            <div className="practice-speed" role="group" aria-labelledby="practice-speed">
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setTempoSpeed(nudgeSpeed(tempoSpeed, -1))}
+                disabled={tempoSpeed <= MIN_SPEED}
+                aria-label="Más lento"
+              >
+                <MinusIcon />
+              </button>
+              <span className="practice-speed-value" aria-live="polite">
+                {tempoSpeed} %{score && <span className="practice-speed-tempo"> · ♩ = {realTempo(score.bpm, tempoSpeed)}</span>}
+              </span>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setTempoSpeed(nudgeSpeed(tempoSpeed, 1))}
+                disabled={tempoSpeed >= MAX_SPEED}
+                aria-label="Más rápido"
+              >
+                <PlusIcon />
+              </button>
+            </div>
+
+            <label className="practice-label" htmlFor="practice-latency">
+              Latencia
+            </label>
+            <div className="practice-latency">
+              <input
+                id="practice-latency"
+                type="range"
+                min={0}
+                max={MAX_LATENCY_MS}
+                step={10}
+                value={latency}
+                onChange={(e) => setLatency(Number(e.target.value))}
+                aria-describedby="practice-latency-help"
+                aria-valuetext={`${latency} milisegundos`}
+              />
+              <span className="practice-latency-value">{latency} ms</span>
+            </div>
+            <p className="practice-help practice-latency-help" id="practice-latency-help">
+              {LATENCY_HELP}
+            </p>
+          </>
+        )}
       </div>
 
       <p className="practice-from">
@@ -458,6 +628,11 @@ export default function PracticeBar({
         )}
       </p>
       {mode === 'wait' && <p className="practice-help">La partitura espera a que toques las notas justas.</p>}
+      {mode === 'tempo' && (
+        <p className="practice-help">
+          Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó.
+        </p>
+      )}
       {keysHint}
       {audioMessage && (
         <p className="practice-msg" role="status">
@@ -475,7 +650,7 @@ export default function PracticeBar({
           disabled={!score || loading}
         >
           {loading ? <span className="spinner" aria-hidden="true" /> : <PlayIcon />}
-          {loading ? 'Cargando el piano…' : 'Empezar'}
+          {loading ? (input === 'screen' || withAccompaniment ? 'Cargando el piano…' : 'Preparando el sonido…') : 'Empezar'}
         </button>
       </div>
     </div>
@@ -543,6 +718,22 @@ function SlidersIcon() {
       <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />
       <circle cx="15" cy="7" r="2" />
       <circle cx="9" cy="17" r="2" />
+    </Icon>
+  )
+}
+
+function MinusIcon() {
+  return (
+    <Icon>
+      <path d="M5 12h14" />
+    </Icon>
+  )
+}
+
+function PlusIcon() {
+  return (
+    <Icon>
+      <path d="M12 5v14M5 12h14" />
     </Icon>
   )
 }

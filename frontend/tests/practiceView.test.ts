@@ -6,13 +6,18 @@ import { createWaitSession, waitNoteEvent } from '../src/lib/practice.ts'
 import {
   emptyText,
   finishedText,
+  gradeText,
   handLabel,
   INPUT_OPTIONS,
   practiceMidis,
   PRACTICE_MODES,
   progressOf,
+  tempoFinishedText,
+  tempoMistakes,
+  tempoText,
   wrongMeasures,
 } from '../src/lib/practiceView.ts'
+import { createTempoSession, tempoNoteEvent, tempoTick } from '../src/lib/tempo.ts'
 
 /** Dos compases: derecha Mi Fa | Sol, izquierda Do en el primer paso de cada compás. */
 const score: PlayScore = {
@@ -76,11 +81,35 @@ test('opciones: "Con tempo" y el micrófono todavía no', () => {
     PRACTICE_MODES.map((m) => [m.value, Boolean(m.soon)]),
     [
       ['wait', false],
-      ['tempo', true],
+      ['tempo', false],
     ],
   )
   assert.deepEqual(
     INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value),
     ['screen', 'midi'],
   )
+})
+
+test('con tempo (E4-04): textos, faltantes en rojo y progreso', () => {
+  // derecha Mi Fa | Sol a 60 bpm: cuenta de 4 s, notas a los 4, 5 y 6 s
+  let s = createTempoSession(score, { hands: 'right' })
+  assert.deepEqual(progressOf(s), { position: 1, total: 3, measure: 1, round: 1, percent: 0 })
+  s = tempoNoteEvent(s, { type: 'on', midi: 64, time: 4.2, source: 'midi' })
+  assert.equal(gradeText(s.lastGrade), 'tarde (+200 ms)')
+  s = tempoTick(s, 20)
+  assert.equal(s.finished, true)
+  assert.equal(tempoMistakes(s), 2)
+  assert.deepEqual(wrongMeasures(s), [1, 2], 'los compases con notas que faltaron también se marcan')
+  assert.equal(
+    tempoFinishedText(s),
+    '¡Terminaste! 1 de 3 notas bien: 0 a tiempo, 0 temprano, 1 tarde. Faltaron 2 notas.',
+  )
+  assert.equal(
+    tempoFinishedText({ correct: 9, wrong: 1, missed: 1, onTime: 7, early: 1, late: 1, tempo: 96, targetTempo: 100 }),
+    '¡Terminaste! 9 de 10 notas bien: 7 a tiempo, 1 temprano, 1 tarde. Faltó 1 nota y tocaste 1 equivocada. Tocaste a ♩ = 96 (pedido: 100).',
+  )
+  assert.equal(tempoText(null), '♩ = –')
+  assert.equal(tempoText(96), '♩ = 96')
+  assert.equal(gradeText({ grade: 'early', midi: 60, seq: 1, offsetMs: -80 }), 'temprano (−80 ms)')
+  assert.equal(gradeText({ grade: 'missed', midi: 60, seq: 1, offsetMs: null }), 'faltó')
 })

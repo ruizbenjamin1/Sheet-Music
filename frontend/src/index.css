@@ -1957,6 +1957,125 @@ summary:focus-visible {
   color: var(--text);
 }
 
+/* Con tempo (E4-04): velocidad propia, latencia, cuenta de entrada y la última calificación. */
+.practice-speed,
+.practice-latency {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.practice-speed .icon-btn {
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.practice-speed .icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.practice-speed-value {
+  min-width: 7.5em;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-speed-tempo {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.practice-latency input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+
+.practice-latency-value {
+  min-width: 4.2em;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-latency-help {
+  grid-column: 1 / -1;
+  margin-top: -4px;
+}
+
+.practice-countin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-countdown {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.3rem;
+  font-weight: 800;
+  animation: practice-beat 0.25s ease-out;
+}
+
+@keyframes practice-beat {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-countdown {
+    animation: none;
+  }
+}
+
+.practice-grade {
+  font-weight: 700;
+}
+
+.practice-grade.is-on-time {
+  color: var(--ok);
+}
+
+.practice-grade.is-early,
+.practice-grade.is-late {
+  color: var(--warn);
+}
+
+.practice-grade.is-wrong,
+.practice-grade.is-missed {
+  color: var(--bad);
+}
+
+.practice-grade-ms {
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .practice-grade-ms {
+    display: none;
+  }
+}
+
+.practice-tempo {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .practice-from {
   display: flex;
   flex-wrap: wrap;

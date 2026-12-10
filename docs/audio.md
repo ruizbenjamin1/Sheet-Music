@@ -246,3 +246,84 @@ useWaitPractice(practice | null): WaitState | null
 7. Hacer sonar las notas del teclado en pantalla y de la compu (no las del MIDI).
 
 Decisiones tomadas por defecto (a confirmar con Benjamin): la introducción de la otra mano suena al empezar; el acompañamiento pendiente se descarta si se avanza antes de que suene; una nota de la mano que no se practica cuenta como equivocada; los contadores suman entre vueltas.
+
+## Modo Con tempo (E4-04)
+
+El cursor avanza solo, a la velocidad elegida, después de una **cuenta de entrada de un compás**; cada nota se califica **a tiempo / temprano / tarde / faltó**, y lo que no se espera es **equivocada**. Mide el tempo al que tocaste. Dos capas, como el modo Esperar:
+
+- `src/lib/tempo.ts`: **lógica pura** (sin Tone ni OSMD), estado inmutable. Pruebas: `tests/tempo.test.ts`.
+- `src/lib/tempoPractice.ts`: **capa** (`TempoPractice`) con el reloj de Tone, el cursor, la entrada, el metrónomo y el acompañamiento. Pruebas: `tests/tempoPractice.test.ts` (Tone, cursor y entrada de mentira).
+
+```ts
+// tempo.ts — tiempos en segundos de la sesión: 0 = primer clic de la cuenta de la vuelta 1
+type TempoOptions = WaitOptions & { speed?: number /* % 25–150, 100 */; latencyMs?: number /* 0–300, 0 */;
+                                    meter?: { beats: number; beatLength: number /* redondas */ } /* 4/4 */ }
+createTempoSession(score, options?): TempoState            // el reloj en 0 (empieza la cuenta)
+tempoNoteEvent(state, { type, midi, time /* s, SIN restar latencia */, source? }): TempoState
+tempoTick(state, now): TempoState                           // cursor, cuenta, faltó, vueltas, fin
+roundPlan(state, round): { clicks: { at, accent, countIn }[]; accompaniment: { midi, hand, at, seconds, step }[]; ticks: number[] }
+tempoTiming(scoreBpm, options, rangeWholes) / gradeOf(offset, timing) / measuredTempo(fits, timing)
+GRADE_TEXT  // 'a tiempo' | 'temprano' | 'tarde' | 'faltó' | 'equivocada'
+
+TempoState = {   // lo que usa la pantalla tiene los mismos nombres que WaitState
+  mode: 'tempo'
+  step, measure, position, practiceSteps, expected, pressed, lastWrong, measures, correct, wrong, round, finished, moves
+  phase: 'count-in' | 'playing' | 'finished';  countdown: 4 | 3 | 2 | 1 | null
+  onTime, early, late, missed                // correct = onTime + early + late; wrong = equivocadas
+  measures: { measure, correct, wrong, onTime, early, late, missed }[]
+  lastGrade: { grade: Grade | 'wrong', midi, seq, offsetMs } | null   // offsetMs = tocada − ideal
+  tempo: number | null      // ♩ medido (redondeado)
+  targetTempo: number       // ♩ pedido = partitura × velocidad
+  timing: { bpm, quarter, onTime, window, beat, countIn, rangeLength, period, latency, secondsPerWhole }
+  notes: { id, round, step, measure, midi, hand, at, grade, offset }[]  // vuelta actual y anterior
+}
+
+// tempoPractice.ts
+new TempoPractice(osmd, score, options?: TempoOptions & { accompaniment?: boolean; metronome?: boolean /* true */ }, deps?)
+  .start() / .restart(cambios?) / .setMetronome(on) / .setAccompaniment(on) / .dispose()
+  .getState() / .subscribe(fn)
+usePracticeState(practice | null)       // hook para cualquier sesión (Esperar o Con tempo)
+meterAt(osmd, compás): Meter            // ActiveTimeSignature del compás (o 4/4)
+defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del AudioContext de lo que se oía
+```
+
+**Momento ideal de cada nota.** Pasos del rango (como en Esperar: `fromMeasure`, `toMeasure`, repeticiones adentro) con su momento acumulando lo que dura cada paso (`stepDuration`), en segundos con el tempo de la partitura × velocidad. La vuelta N empieza en `(N − 1) × period` (`period` = cuenta + rango); la nota está en `inicio de la vuelta + cuenta + su momento`.
+
+**Ventanas** (se agrandan a velocidades lentas, porque dependen de la negra que suena):
+- **A tiempo**: ± max(120 ms, 12 % de una negra). A 100 % con ♩ = 100: ± 120 ms; a 25 %: ± 288 ms.
+- **Cuenta para la nota**: ± max(250 ms, 30 % de una negra). A ♩ = 100: ± 250 ms; a ♩ = 60: ± 300 ms; a 25 % de ♩ = 100: ± 720 ms. Fuera de eso, temprano / tarde ya no; es otra cosa.
+
+**Cómo se califica un ataque** (`time − latencia`):
+1. Se aparea con la nota esperada **de esa altura** más cercana que no se tocó todavía y está dentro de la ventana. Diferencia ≤ "a tiempo" → **a tiempo**; si no, **temprano** (antes) o **tarde** (después). Suma a `correct`, al compás de la nota y a la regresión del tempo.
+2. Si una nota ya se dio por **faltante** pero el ataque cae en su ventana (pasa si el evento se procesa tarde), se aparea igual y deja de faltar.
+3. Si no hay con qué aparearlo: con `chordMode: 'top'` (micrófono, E4-06), otra nota del acorde de la mano practicada en esa ventana no es error; si cae **entre la ventana de la primera y la de la última nota** de alguna vuelta, es **equivocada** (en el compás de la nota esperada más cercana; `lastWrong`, `pressed` en rojo); si no (durante la cuenta de entrada antes de la ventana de la primera nota, o después de la última), **no cuenta** (para probar el teclado antes de empezar).
+4. Una nota de la mano que no se practica es equivocada (como en Esperar). Tocar dos veces la misma nota: el segundo ataque va a la siguiente de esa altura si está en la ventana; si no, equivocada.
+
+**Faltó**: `tempoTick` marca como faltante la nota sin tocar cuando el reloj pasa `momento + ventana + latencia` (la latencia corre también ese límite, así un evento que llega tarde todavía cuenta). Los compases con equivocadas **o** faltantes se pintan en rojo (`wrongMeasures`).
+
+**Tempo medido**: regresión lineal de los momentos tocados (ya sin latencia) contra los ideales, **dentro de cada vuelta** (cada vuelta arranca de nuevo con la cuenta: se juntan las sumas centradas de cada vuelta; con Repetir, de la vuelta actual y la anterior). Pendiente `p` = segundos tocados por segundo ideal → ♩ medido = ♩ pedido / p. Hace falta al menos 3 aciertos repartidos en el tiempo (Σ(x − x̄)² ≥ negra² / 4); si `p` sale fuera de 0,5–2, `null`. La pantalla lo muestra como "♩ = N" (o "♩ = –"). Como solo cuentan los ataques dentro de la ventana, mide pequeñas diferencias (apurarse o atrasarse dentro de la ventana), no un tempo totalmente distinto.
+
+**Cursor y `expected`**: `step` = el último paso del rango cuyo momento ya llegó (durante la cuenta, el primero); `position` = cuántos pasos con notas quedaron antes. `expected` = las notas sin tocar del **primer paso que todavía se puede tocar** (durante la cuenta, las del primero), así el teclado muestra lo próximo.
+
+**Cuenta de entrada y metrónomo**: `meter` = el compás de la partitura en `fromMeasure` (`meterAt`: `SourceMeasure.ActiveTimeSignature`; 3/4 cuenta 3, 6/8 cuenta 6 corcheas). Clics en cada tiempo (`1 / denominador`): el primero de cada compás acentuado. Si el primer compás del rango es más corto (anacrusa), el acento se corre para caer en el primer tiempo del compás siguiente. No sigue cambios de compás en el medio (el metrónomo sigue con el del principio).
+
+**Repetir**: al terminar el rango, otra cuenta de entrada y el rango de nuevo; `round` sube, los contadores siguen sumando y las notas de dos vueltas atrás se descartan. Sin Repetir, `finished` cuando pasó el rango y la ventana de la última nota.
+
+**Capa `TempoPractice` (un solo reloj).**
+- `start()`: lleva el cursor al primer paso, frena y limpia el Transport (`stopTransport` + `cancel`), `bpm` = ♩ pedido, `Draw.expiration = 3600`, y arranca con `transport.start(t0)` con `t0 = Tone.now() + 0,1 s`. El 0 de la sesión = `t0` = segundo 0 del Transport. Programa la vuelta 1 (y la 2 con Repetir; cada vuelta nueva programa la siguiente).
+- Cada vuelta (`roundPlan`) se programa en el **Transport en segundos**: los **clics** (`MembraneSynth` corto, G5 acentuado / C5, sin archivos: la cuenta suena siempre, el resto solo con metrónomo; `setMetronome` vale desde el próximo clic), el **acompañamiento** (la mano que no se practica, con el `Sampler` y sus teclas en `activeKeys` con `Draw` en ese mismo `time`; sin acompañamiento no suena) y los **ticks**: en cada tiempo de la cuenta, en cada paso del rango, al final de la ventana de cada paso con notas y al final de la vuelta. Cada tick hace `Draw.schedule(() => tempoTick(state, momento), time)`: el cursor (`cursor.next()` o `moveCursorToStep` al volver) y la cuenta cambian **en el mismo cuadro en que suena el clic**. Cada evento corre una sola vez (Tone 15 a veces dispara dos veces).
+- **Eventos de entrada → reloj de la sesión.** `NoteEvent.time` está en la escala de `performance.now()` (los del MIDI, con el `timeStamp` del mensaje). Se pasa a tiempo del AudioContext en el momento de cada evento con `getOutputTimestamp()` del AudioContext **nativo** (`{ contextTime, performanceTime }` de lo que está saliendo por el parlante ahora: ya trae la latencia de salida, y pedirlo en cada evento evita la deriva entre los dos relojes). El `rawContext` de Tone es de standardized-audio-context, que no lo expone: se usa su `_nativeAudioContext` si está. Si no hay, o todavía da ceros, `currentTime − (baseLatency + outputLatency)` con el `performance.now()` del momento. Después se resta `t0`. La latencia de entrada (adaptador, teclado, pantalla) la resta la lógica pura con `latencyMs`.
+- Al terminar (sin Repetir) frena el Transport y cancela lo que quedaba (sin cortar lo que suena: las teclas del acompañamiento se apagan solas). `restart()` y `dispose()` frenan todo: `stopTransport` + `cancel`, `Draw.cancel()`, `releaseAll()`, `clearActiveKeys()`; `dispose()` además deja de escuchar y libera el sinte del clic. La pantalla llama `dispose()` al salir, al cambiar la partitura, en "Opciones" y antes de crear otra sesión; tocar un compás de la partitura practicando hace `restart({ fromMeasure, meter })`.
+- **Hace falta el audio andando** (el reloj es el del AudioContext): la pantalla espera `ensureRunning` antes de `start()` y, si no arranca, no empieza (ver `docs/frontend.md`).
+- No hace sonar lo que toca el usuario (como en Esperar: la pantalla, solo con `'screen'` y `'computer'`).
+- En desarrollo, sin Tone.js se loguea `[tempo] sin Tone.js…` y no arranca.
+
+**Probado** en Chromium sin ventana (Playwright) con el ejemplo (♩ = 100), "Derecha", un teclado MIDI de mentira (`navigator.requestMIDIAccess` con `addInitScript`) y un "pianista" que manda cada nota de la derecha con el `timeStamp` de su momento ideal (calculado desde el primer clic, con `defaultContextTime`), y espías en `MembraneSynth` / `Sampler` y en el cursor de OSMD:
+- 1280 × 800 y 360 × 780, 100 %, metrónomo y acompañamiento: dos notas 200 ms tarde, una 180 ms temprano, dos sin tocar y una equivocada → "¡Terminaste! 27 de 30 notas bien: 24 a tiempo, 1 temprano, 2 tarde. Faltaron 3 notas y tocaste 1 equivocada. Tocaste a ♩ = 100 (pedido: 100).", compases 3, 4 y 7 en rojo. Clics cada 0,600 s (G5 en el 1 de cada compás), la cuenta "4 3 2 1" cambia 11 ms después de cada clic, y 27 movimientos del cursor caen 0–11 ms después del tiempo (un cuadro del `Draw`). El acompañamiento suena solo la izquierda (Do3 a los 2,40 s = después de la cuenta, Sol2 a 4,80…).
+- 360 × 780, 50 % (♩ = 50), metrónomo apagado, latencia 100 ms y Repetir, con todas las notas 100 ms tarde (el "adaptador"): 30 a tiempo, 0 mal, ♩ = 50; suenan solo los 4 clics de la cuenta; al final del rango vuelve "Vuelta 2: preparate 4" con el cursor al principio.
+- "Listo" deja el Transport en `stopped` y no suenan más clics.
+- Esperar sigue andando igual (5 teclas de la compu con "Derecha": 4 bien · 1 mal).
+
+Falta probar con el Casio de verdad (E4-10: ajustar la latencia del adaptador) y en un iPhone. Si el `AudioContext` se corta mientras se practica (iPhone al bloquear), el reloj se frena y la sesión queda esperando: hay que tocar "Opciones" y "Empezar" otra vez (no se detecta todavía).
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): las ventanas de arriba; la cuenta de entrada suena siempre (el metrónomo apagado apaga solo los clics de mientras tocás); lo que se toca antes de la primera ventana (durante la cuenta) no cuenta; "mal" en la barra = equivocadas + faltaron; una nota de la otra mano es equivocada; la velocidad de la práctica no se guarda (empieza en la del reproductor); con un cambio de compás en el medio el metrónomo sigue con el del principio.

@@ -121,7 +121,7 @@ export type WaitState = {
 
 const NONE: readonly never[] = []
 
-function resolveOptions(o: WaitOptions): ResolvedWaitOptions {
+export function resolveOptions(o: WaitOptions): ResolvedWaitOptions {
   const from = Math.max(0, Math.floor(o.fromMeasure ?? 0))
   const to = o.toMeasure == null ? null : Math.max(from, Math.floor(o.toMeasure))
   return { hands: o.hands ?? 'both', fromMeasure: from, toMeasure: to, loop: o.loop ?? false, chordMode: o.chordMode ?? 'all' }
@@ -144,7 +144,7 @@ export function expectedNotes(score: PlayScore, step: number, hands: readonly Ha
 }
 
 /** Pasos del rango: `[start, end)`. */
-function rangeOf(score: PlayScore, o: ResolvedWaitOptions): { start: number; end: number } {
+export function rangeOf(score: PlayScore, o: ResolvedWaitOptions): { start: number; end: number } {
   const steps = score.steps
   if (!steps.some((s) => s.measure >= o.fromMeasure)) return { start: steps.length, end: steps.length }
   const start = firstStepOfMeasure(score, o.fromMeasure)
@@ -155,7 +155,7 @@ function rangeOf(score: PlayScore, o: ResolvedWaitOptions): { start: number; end
 }
 
 /** Cuánto dura un paso (hasta el siguiente), en redondas. Si el siguiente vuelve atrás (repetición), la nota más larga. */
-function stepDuration(score: PlayScore, i: number): number {
+export function stepDuration(score: PlayScore, i: number): number {
   const steps = score.steps
   const next = i + 1 < steps.length ? steps[i + 1].time : score.totalLength
   const d = next - steps[i].time
@@ -227,7 +227,7 @@ export function createWaitSession(score: PlayScore, options: WaitOptions = {}): 
   }
 }
 
-function pressedOf(held: ReadonlyMap<number, unknown>, verdict: ReadonlyMap<number, boolean>): PressedKey[] {
+export function pressedOf(held: ReadonlyMap<number, unknown>, verdict: ReadonlyMap<number, boolean>): PressedKey[] {
   return [...held.keys()].sort((a, b) => a - b).map((midi) => ({ midi, ok: verdict.get(midi) ?? true }))
 }
 
