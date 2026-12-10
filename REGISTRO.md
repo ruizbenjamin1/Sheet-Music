@@ -20,6 +20,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-07 — HTTPS en desarrollo  (2026-12-10)
+- `npm run dev:https` (`vite --mode https --host`, puerto 5173) con `@vitejs/plugin-basic-ssl` 2.3.0 (MIT, sin dependencias), solo en ese modo: `npm run dev` y `vite preview` no cambian. El certificado se arma solo en `node_modules/.vite/basic-ssl/` (ignorado por git). Sin service worker en desarrollo.
+- README: "Probar MIDI y micrófono desde el celular" (IP con `ipconfig`, advertencia del certificado en Android e iPhone, iPhone sin MIDI).
+- Probado en Chromium por `https://192.168.100.6`: `isSecureContext` true, Web MIDI y micrófono disponibles, proxy `/api` andando. lint y build OK.
+
 ### E4-04 — Modo Con tempo  (2026-12-10)
 - `lib/tempo.ts` (pura) y `lib/tempoPractice.ts`: cuenta de entrada de un compás (4, 3, 2, 1 a la vista), metrónomo con `MembraneSynth` (se puede apagar, se recuerda), cursor, acompañamiento y clics con el reloj de Tone. Cada nota: a tiempo (± max(120 ms, 12 % de negra)), temprano / tarde (± max(250 ms, 30 % de negra)), faltó o equivocada. Tempo medido por regresión ("♩ = N"). Latencia 0–300 ms (se recuerda) y velocidad propia 25–150 %.
 - npm test 158/158, lint y build OK; en Chromium con MIDI simulado a tiempo / tarde / temprano / faltantes las calificaciones salieron exactas, clics cada 0,600 s a ♩ = 100 y cursor dentro de un cuadro.
