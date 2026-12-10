@@ -182,10 +182,10 @@ La app espera que toques las notas del paso actual; recién ahí avanza el curso
 ```ts
 // practice.ts — compases desde 0 (como PlayStep.measure y onMeasureTap)
 type WaitOptions = { hands?: HandChoice /* 'both' */; fromMeasure?: number /* 0 */; toMeasure?: number | null /* hasta el final */;
-                     loop?: boolean /* false */; chordMode?: 'all' | 'top' /* 'all' */ }
+                     loop?: boolean /* false */; chordMode?: 'all' | 'any' /* 'all' */ }
 createWaitSession(score: PlayScore, options?: WaitOptions): WaitState
 waitNoteEvent(state: WaitState, e: { type: 'on' | 'off'; midi: number; source?: string }): WaitState   // un NoteEvent sirve tal cual
-expectedNotes(score, step, hands, chordMode): ExpectedNote[]
+expectedNotes(score, step, hands): ExpectedNote[]   // todas las notas del paso de esas manos
 accuracy(state): number | null                       // % de notas bien = correct / (correct + wrong)
 
 WaitState = {
@@ -212,7 +212,7 @@ useWaitPractice(practice | null): WaitState | null
 ```
 
 **Cómo se cumple un paso.**
-- Las notas esperadas son las del paso de las manos practicadas. Con `chordMode: 'top'` (micrófono, E4-06) alcanza con la **más aguda de cada mano**; las otras notas de ese acorde no cuentan como error.
+- Las notas esperadas son las del paso de las manos practicadas. Con `chordMode: 'any'` (micrófono, E4-11) **alcanza con el primer ataque de cualquier altura del paso** (de cualquier mano practicada, también con "Las dos") y el paso suma **1** a `correct` (un acierto por momento, no por nota); ver "Con el micrófono: una nota por momento (E4-11)".
 - El paso se cumple cuando **todas** las alturas esperadas están apretadas **a la vez** y cada una fue **atacada después de que el paso pasó a ser el actual**. Orden libre. Si se suelta una antes de completar, hay que volver a apretarla.
 - Una nota que sigue apretada del paso anterior **no vale** para el siguiente aunque sea la misma altura (Mi Mi): hay que soltarla y volver a tocarla. Tocar legato (apretar la siguiente sin soltar la anterior) sí vale.
 - Ligaduras: `extractScore` ya las une (la nota ligada no aparece en el paso siguiente), así que no se vuelve a pedir y mantenerla apretada no es error.
@@ -294,7 +294,7 @@ defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del A
 **Cómo se califica un ataque** (`time − latencia`):
 1. Se aparea con la nota esperada **de esa altura** más cercana que no se tocó todavía y está dentro de la ventana. Diferencia ≤ "a tiempo" → **a tiempo**; si no, **temprano** (antes) o **tarde** (después). Suma a `correct`, al compás de la nota y a la regresión del tempo.
 2. Si una nota ya se dio por **faltante** pero el ataque cae en su ventana (pasa si el evento se procesa tarde), se aparea igual y deja de faltar.
-3. Si no hay con qué aparearlo: con `chordMode: 'top'` (micrófono, E4-06), otra nota del acorde de la mano practicada en esa ventana no es error; si cae **entre la ventana de la primera y la de la última nota** de alguna vuelta, es **equivocada** (en el compás de la nota esperada más cercana; `lastWrong`, `pressed` en rojo); si no (durante la cuenta de entrada antes de la ventana de la primera nota, o después de la última), **no cuenta** (para probar el teclado antes de empezar).
+3. Si no hay con qué aparearlo: con `chordMode: 'any'` (micrófono, E4-11), otra altura de un paso cuya ventana incluye el ataque (la segunda nota de un acorde ya dado por tocado) no es error; si cae **entre la ventana de la primera y la de la última nota** de alguna vuelta, es **equivocada** (en el compás de la nota esperada más cercana; `lastWrong`, `pressed` en rojo); si no (durante la cuenta de entrada antes de la ventana de la primera nota, o después de la última), **no cuenta** (para probar el teclado antes de empezar).
 4. Una nota de la mano que no se practica es equivocada (como en Esperar). Tocar dos veces la misma nota: el segundo ataque va a la siguiente de esa altura si está en la ventana; si no, equivocada.
 
 **Faltó**: `tempoTick` marca como faltante la nota sin tocar cuando el reloj pasa `momento + ventana + latencia` (la latencia corre también ese límite, así un evento que llega tarde todavía cuenta). Los compases con equivocadas **o** faltantes se pintan en rojo (`measureHeat` de `lib/practiceResult.ts`, más fuerte cuantos más errores).
@@ -388,15 +388,14 @@ type MicStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'no
 | `lost` | Se cortó el micrófono (¿se desenchufó?). Tocá «Probar de nuevo». |
 
 **Con el micrófono, en la práctica** (ver `docs/frontend.md`, "Práctica"):
-- Las sesiones van con `chordMode: 'top'` (`chordModeFor('mic')`): alcanza con la nota más aguda de cada mano practicada, y las otras del acorde no son error. Aviso: "El micrófono escucha una nota por vez: en los acordes tocá o hacé sonar la más aguda."
+- Las sesiones van con `chordMode: 'any'` (`chordModeFor('mic')`, E4-11): alcanza con **una nota cualquiera** de cada paso (ver abajo). Aviso: "El micrófono escucha una nota por vez: en los acordes alcanza con una."
 - **La app no hace sonar las notas detectadas** (`practiceSound` solo hace sonar `'screen'` y `'computer'`).
 - El acompañamiento y el metrónomo salen por el parlante y **el micrófono los escucha** (sin cancelación de eco): el **acompañamiento con micrófono es una preferencia aparte, apagada de fábrica** (`partituras.acompanamientoMic`; se puede prender), y si va a sonar algo (acompañamiento, o la cuenta y el metrónomo con tempo) se avisa "Usá auriculares: si no, el micrófono también escucha el acompañamiento y el metrónomo."
-- Con "Las dos" se avisa "Con las dos manos a la vez no distingue las dos notas: mejor una mano por vez." (ver pendientes).
 
 **Límites medidos** (con 2048 muestras):
 - **Grave**: lo más grave que detecta es **La1** a 48 kHz (~52 Hz) y **Sol1** a 44,1 kHz (~48 Hz). Más abajo (La0–Sol♯1) no sale ninguna nota (no una equivocada). Para llegar a La0 haría falta un bloque de ~4096 (más demora).
 - **Agudo**: hasta **Re7** anda; de **Re♯7 a Do8** con los samples Salamander sale la mitad (la primera nota fuerte sí, la repetida suave no; Fa♯7 en adelante, casi nada): en esas notas el sonido dura muy poco y en los primeros bloques pesa más un componente una o dos octavas abajo. Ahí, además, el piano está afinado ~30 cents alto (afinación estirada): igual redondea bien.
-- **Acordes**: no da la más aguda. Do–Mi–Sol (C4) da **Do2** (el "fundamental común" de las tres, dos octavas abajo); Mi–Sol da Do2; La–Do–Mi da Do2; Do3–Mi3–Sol3–Do4 no da nada; Do4 + Do5 da Do4. Por eso se pide la nota más aguda sola.
+- **Acordes**: no da la más aguda. Do–Mi–Sol (C4) da **Do2** (el "fundamental común" de las tres, dos octavas abajo); Mi–Sol da Do2; La–Do–Mi da Do2; Do3–Mi3–Sol3–Do4 no da nada; Do4 + Do5 da Do4. Por eso se pide una sola nota del acorde (cualquiera, E4-11).
 - **Demora** desde que suena hasta que llega la nota (3 análisis + el bloque): **~45–75 ms** según la altura (más en el grave). No corre el momento de la nota (se usa el del ataque), solo cuándo se entera la pantalla.
 
 **Probado**:
@@ -409,4 +408,16 @@ type MicStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'no
 
 Falta probar con un micrófono y un piano de verdad (E4-10: un piano acústico o el Casio por el parlante, en la compu y en el iPhone), sobre todo cuánto se lo come el ruido de la casa, el eco de la sala y qué latencia de entrada hay que compensar.
 
-Decisiones tomadas por defecto (a confirmar con Benjamin): con el micrófono el acompañamiento es una preferencia aparte apagada de fábrica; el aviso de auriculares solo aparece si va a sonar algo; con "Las dos" solo se avisa (no se bloquea); 3 análisis coincidentes (~11 ms más de demora que 2, a cambio de no tener notas falsas en las pruebas); lo más grave es La1 / Sol1 (no se agrandó el bloque).
+Decisiones tomadas por defecto (a confirmar con Benjamin): con el micrófono el acompañamiento es una preferencia aparte apagada de fábrica; el aviso de auriculares solo aparece si va a sonar algo; 3 análisis coincidentes (~11 ms más de demora que 2, a cambio de no tener notas falsas en las pruebas); lo más grave es La1 / Sol1 (no se agrandó el bloque).
+
+### Con el micrófono: una nota por momento (E4-11)
+
+El detector oye una nota por vez y en un acorde no da la más aguda (da otra o el "fundamental común"), y con "Las dos" el modo Esperar se trababa (pedía la más aguda de cada mano a la vez). Por eso `chordMode: 'top'` se **reemplazó** por `'any'` (solo lo usaba el micrófono; `ChordMode = 'all' | 'any'`, `expectedNotes` ya no recibe el modo):
+
+- **Esperar** (`practice.ts`): `expected` muestra todas las notas del paso (de las manos practicadas); el paso se cumple con el **primer ataque de cualquiera de esas alturas** (atacada después de que el paso pasó a ser el actual, como siempre) y suma **1** a `correct` y al compás. Las demás notas del paso no son error.
+- **Con tempo** (`tempo.ts`): cada paso con notas de las manos practicadas es **una** nota esperada (`TempoNote` con `alts` = todas las alturas del paso; `midi` / `hand` = la más aguda). Un ataque de cualquiera de las alturas dentro de la ventana la califica (a tiempo / temprano / tarde); si no se toca ninguna, **falta una** (no una por nota del acorde). Otra altura del mismo paso dentro de su ventana, después, no es error.
+- **Equivocada** = una altura que **no está en el paso** (también la octava de una nota del paso, que es el error típico del detector: solo cuenta como acierto si esa altura está escrita en el paso). Una nota de la mano que no se practica sigue siendo equivocada.
+- **Resultado** (`practiceResult`): la fórmula no cambia, pero con `'any'` los números son **momentos**: Esperar `bien / (bien + equivocadas)` con bien = pasos cumplidos; Con tempo `(a tiempo + temprano + tarde) / (momentos esperados + equivocadas)`, con momentos esperados = tocados + faltaron. Así un acorde de 4 notas tocado con una no baja el porcentaje (antes contaba 1 de 4). Con MIDI y en pantalla (`'all'`) se sigue contando por nota.
+- Se sacó el aviso de "Las dos" (ya no hace falta).
+
+**Probado**: `tests/practice.test.ts` y `tests/tempo.test.ts` (acorde de la derecha + izquierda con "Derecha" y con "Las dos", la octava de una nota del paso es equivocada, la otra mano es equivocada, una nota que sigue sonando del paso anterior no vale, un acorde sin tocar falta una vez, porcentaje por momento 2 de 3 = 66 %, y con `'all'` todo igual que antes). En el navegador con el micrófono simulado (Salamander) y una Oda con acordes (una tercera abajo de la primera nota de la derecha de cada compás y una quinta arriba de cada nota de la izquierda: 30 momentos, 9 con 2 a 4 notas), "Las dos", el "pianista" toca **una** nota por momento (alterna la más grave y la más aguda): **Esperar 30 de 30, 100 %** (360 px claro); **Con tempo 30 a tiempo, 0 faltaron, ♩ = 100** (360 px oscuro); 0 notas de más, el piano de la app no sonó, el micrófono queda liberado al salir.

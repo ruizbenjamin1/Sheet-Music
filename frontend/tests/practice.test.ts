@@ -192,20 +192,45 @@ test('la misma altura en las dos manos se toca una vez', () => {
   assert.equal(s.correct, 1)
 })
 
-test('chordMode top: alcanza con la más aguda de cada mano y las otras del acorde no son errores', () => {
-  const sc = scoreOf([step(0, 0, [[60, R], [64, R], [67, R], [48, L], [55, L]]), step(0.25, 0, [[62, R]])])
-  let s = createWaitSession(sc, { hands: 'right', chordMode: 'top' })
-  assert.deepEqual(s.expected, [{ midi: 67, hand: R }])
-  s = play(s, 'on:64', 'off:64')
-  assert.equal(s.wrong, 0)
-  s = play(s, 'on:67')
+test("chordMode any (micrófono): cualquier nota del paso alcanza y cuenta un acierto por paso", () => {
+  const sc = scoreOf([step(0, 0, [[60, R], [64, R], [67, R], [48, L], [55, L]]), step(0.25, 0, [[62, R]]), step(0.5, 0, [[64, R]])])
+  // Una mano: se muestran todas las del acorde; con la del medio alcanza.
+  let s = createWaitSession(sc, { hands: 'right', chordMode: 'any' })
+  assert.deepEqual(s.expected.map((n) => n.midi), [60, 64, 67])
+  s = play(s, 'on:64')
   assert.equal(s.step, 1)
   assert.equal(s.correct, 1)
+  // Una nota de la otra mano (no se practica) y la octava de una del paso son equivocadas.
+  s = play(s, 'off:64', 'on:48', 'off:48', 'on:74', 'off:74')
+  assert.equal(s.wrong, 2)
+  assert.equal(s.step, 1)
+  s = play(s, 'on:62', 'off:62', 'on:64')
+  assert.equal(s.finished, true)
+  assert.deepEqual([s.correct, s.wrong], [3, 2])
 
-  let both = createWaitSession(sc, { chordMode: 'top' })
-  assert.deepEqual(both.expected.map((n) => n.midi), [55, 67])
-  both = play(both, 'on:67', 'on:55')
+  // "Las dos": con una sola nota (de cualquier mano) alcanza; ya no se traba.
+  let both = createWaitSession(sc, { chordMode: 'any' })
+  assert.deepEqual(both.expected.map((n) => n.midi), [48, 55, 60, 64, 67])
+  both = play(both, 'on:48')
   assert.equal(both.step, 1)
+  assert.equal(both.correct, 1)
+  // Con 'all' (MIDI) siguen haciendo falta las cinco.
+  let all = createWaitSession(sc)
+  all = play(all, 'on:48', 'on:55', 'on:60', 'on:64')
+  assert.equal(all.step, 0)
+  all = play(all, 'on:67')
+  assert.equal(all.correct, 5)
+})
+
+test('chordMode any: una nota que sigue sonando del paso anterior no vale; volver a atacarla sí', () => {
+  const sc = scoreOf([step(0, 0, [[64, R], [60, L]]), step(0.25, 0, [[64, R], [55, L]])])
+  let s = createWaitSession(sc, { chordMode: 'any' })
+  s = play(s, 'on:64')
+  assert.equal(s.step, 1)
+  assert.equal(s.position, 1)
+  s = play(s, 'off:64', 'on:64')
+  assert.equal(s.finished, true)
+  assert.equal(s.correct, 2)
 })
 
 /** Cuatro compases de una negra cada uno: Do, Re, Mi, Fa (derecha) con Do2 en la izquierda en el 2. */

@@ -8,6 +8,9 @@
  * aunque sea la misma altura (hay que soltarla y volver a tocarla). Las ligaduras ya vienen unidas
  * en `extractScore`, así que una nota ligada no se vuelve a pedir.
  *
+ * Con `chordMode: 'any'` (micrófono, E4-11) el paso se cumple con el primer ataque de **cualquier**
+ * altura del paso (de las manos practicadas) y cuenta como un acierto (por momento, no por nota).
+ *
  * Una nota que no es del paso actual cuenta como equivocada, una vez por ataque, y no frena.
  * Los pasos sin notas de la mano practicada (solo la otra mano o silencios) se saltan solos; sus
  * notas de la otra mano salen en `accompaniment` para que la capa de sonido las toque si el
@@ -22,8 +25,12 @@
 import { handsFor, type Hand, type HandChoice } from './activeKeys.ts'
 import { firstStepOfMeasure, type PlayScore } from './playback.ts'
 
-/** `'all'`: todas las notas del acorde. `'top'`: alcanza con la más aguda de cada mano (micrófono). */
-export type ChordMode = 'all' | 'top'
+/**
+ * `'all'`: todas las notas del paso, apretadas a la vez. `'any'` (micrófono, E4-11): alcanza con
+ * una cualquiera de las notas del paso de las manos practicadas (el detector oye una nota por vez
+ * y en un acorde no da la más aguda); cada paso cuenta como **un** acierto.
+ */
+export type ChordMode = 'all' | 'any'
 
 export type WaitOptions = {
   /** Mano que se practica (por defecto las dos). */
@@ -127,19 +134,13 @@ export function resolveOptions(o: WaitOptions): ResolvedWaitOptions {
   return { hands: o.hands ?? 'both', fromMeasure: from, toMeasure: to, loop: o.loop ?? false, chordMode: o.chordMode ?? 'all' }
 }
 
-/** Las notas de la mano practicada que hay que tocar en un paso (con `'top'`, la más aguda de cada mano). */
-export function expectedNotes(score: PlayScore, step: number, hands: readonly Hand[], chordMode: ChordMode): ExpectedNote[] {
+/**
+ * Las notas de la mano practicada de un paso (las que se muestran en el teclado). Con `'any'` son
+ * las mismas: cualquiera de ellas sirve.
+ */
+export function expectedNotes(score: PlayScore, step: number, hands: readonly Hand[]): ExpectedNote[] {
   const notes = (score.steps[step]?.notes ?? []).filter((n) => hands.includes(n.hand))
-  let list: ExpectedNote[]
-  if (chordMode === 'top') {
-    list = []
-    for (const hand of hands) {
-      const mine = notes.filter((n) => n.hand === hand)
-      if (mine.length > 0) list.push({ midi: Math.max(...mine.map((n) => n.midi)), hand })
-    }
-  } else {
-    list = notes.map((n) => ({ midi: n.midi, hand: n.hand }))
-  }
+  const list: ExpectedNote[] = notes.map((n) => ({ midi: n.midi, hand: n.hand }))
   return list.sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
 }
 
@@ -187,7 +188,7 @@ export function createWaitSession(score: PlayScore, options: WaitOptions = {}): 
   const o = resolveOptions(options)
   const hands = handsFor(o.hands)
   const { start, end } = rangeOf(score, o)
-  const practiceSteps = range(start, end).filter((i) => expectedNotes(score, i, hands, o.chordMode).length > 0)
+  const practiceSteps = range(start, end).filter((i) => expectedNotes(score, i, hands).length > 0)
   const measureSet = [...new Set(practiceSteps.map((i) => score.steps[i].measure))].sort((a, b) => a - b)
   const first = practiceSteps[0]
   const base: WaitState = {
@@ -221,7 +222,7 @@ export function createWaitSession(score: PlayScore, options: WaitOptions = {}): 
     ...base,
     step: first,
     measure: score.steps[first].measure,
-    expected: expectedNotes(score, first, hands, o.chordMode),
+    expected: expectedNotes(score, first, hands),
     finished: false,
     accompaniment: accompanimentOf(score, range(start, first), hands),
   }
@@ -282,12 +283,11 @@ export function waitNoteEvent(state: WaitState, e: WaitInput): WaitState {
   const step = state.step
   const measure = state.score.steps[step].measure
   const required = new Set(state.expected.map((n) => n.midi))
-  // Con 'top', las otras notas del acorde de la mano practicada no son errores.
-  const allowed = new Set(expectedNotes(state.score, step, state.hands, 'all').map((n) => n.midi))
+  const any = state.options.chordMode === 'any'
 
   let next: WaitState
-  if (required.has(e.midi) || allowed.has(e.midi)) {
-    if (required.has(e.midi)) fresh.add(e.midi)
+  if (required.has(e.midi)) {
+    fresh.add(e.midi)
     verdict.set(e.midi, true)
     next = { ...state, held, fresh, verdict, accompaniment: NONE }
   } else {
@@ -306,11 +306,13 @@ export function waitNoteEvent(state: WaitState, e: WaitInput): WaitState {
     }
   }
 
-  const complete = [...required].every((m) => fresh.has(m))
+  // Con 'any', la primera altura del paso que se toca alcanza (y es un acierto por el paso entero).
+  const complete = any ? [...required].some((m) => fresh.has(m)) : [...required].every((m) => fresh.has(m))
   if (!complete) {
     return { ...next, hit: [...required].filter((m) => fresh.has(m)).sort((a, b) => a - b), pressed: pressedOf(held, verdict) }
   }
-  return advance({ ...next, correct: next.correct + required.size, measures: addCount(next.measures, measure, 'correct', required.size) })
+  const count = any ? 1 : required.size
+  return advance({ ...next, correct: next.correct + count, measures: addCount(next.measures, measure, 'correct', count) })
 }
 
 /** Pasa al siguiente paso con notas para tocar (o vuelve a empezar, o termina). */
@@ -341,7 +343,7 @@ function advance(state: WaitState): WaitState {
     round,
     step,
     measure: step === null ? null : score.steps[step].measure,
-    expected: step === null ? NONE : expectedNotes(score, step, hands, options.chordMode),
+    expected: step === null ? NONE : expectedNotes(score, step, hands),
     hit: NONE,
     fresh,
     pressed: pressedOf(state.held, state.verdict),

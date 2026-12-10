@@ -15,6 +15,7 @@ import {
   resolveTempoOptions,
   type TempoState,
 } from '../src/lib/tempo.ts'
+import { resultPercent } from '../src/lib/practiceResult.ts'
 
 const R: Hand = 'right'
 const L: Hand = 'left'
@@ -249,21 +250,51 @@ test('mano derecha: la izquierda va al acompañamiento, no se espera, y tocarla 
   assert.equal(s.onTime, 1)
 })
 
-test('acordes: con "top" alcanza la más aguda y las otras no son error', () => {
-  const sc = scoreOf([step(0, 0, [[60, R], [64, R], [67, R]]), step(0.25, 0, [[62, R]])])
-  let s = createTempoSession(sc, { chordMode: 'top' })
-  assert.deepEqual(s.expected, [{ midi: 67, hand: R }])
-  s = on(s, 60, 4)
-  s = on(s, 67, 4.01)
-  assert.equal(s.wrong, 0)
-  assert.equal(s.correct, 1)
-  let all = createTempoSession(sc)
+test('acordes con "any" (micrófono): una nota por momento, las otras no son error ni faltan', () => {
+  // 60 bpm, cuenta de 4 s: acorde Do-Mi-Sol + Do3 (izq.) a los 4 s, Re a los 5 s, Mi a los 6 s.
+  const sc = scoreOf([step(0, 0, [[60, R], [64, R], [67, R], [48, L]]), step(0.25, 0, [[62, R]]), step(0.5, 0, [[64, R]])])
+  let s = createTempoSession(sc, { chordMode: 'any' })
+  assert.deepEqual(s.expected.map((n) => n.midi), [48, 60, 64, 67])
+  s = on(s, 60, 4.02)
+  s = on(s, 67, 4.05) // otra del mismo acorde: no es error
+  assert.deepEqual([s.correct, s.onTime, s.wrong], [1, 1, 0])
+  assert.deepEqual(s.expected.map((n) => n.midi), [62])
+  s = on(s, 74, 5.0) // la octava de una del paso que viene: equivocada
+  assert.equal(s.wrong, 1)
+  // Sin tocar el Re: falta uno solo. El Mi se toca tarde.
+  s = on(s, 64, 6.2)
+  s = tempoTick(s, 20)
+  assert.equal(s.finished, true)
+  assert.deepEqual([s.correct, s.onTime, s.late, s.missed, s.wrong], [2, 1, 1, 1, 1])
+
+  // Un acorde sin tocar: falta una (no cuatro).
+  let miss = createTempoSession(sc, { chordMode: 'any' })
+  miss = on(miss, 62, 5)
+  miss = on(miss, 64, 6)
+  miss = tempoTick(miss, 20)
+  assert.deepEqual([miss.correct, miss.missed], [2, 1])
+  // El porcentaje cuenta momentos: 2 de 3 (no 2 de 6 notas).
+  assert.equal(resultPercent(miss), 66)
+
+  // Con 'all' (MIDI) cada nota del acorde se espera y falta aparte.
+  let all = createTempoSession(sc, { hands: 'right' })
   assert.equal(all.expected.length, 3)
   all = on(all, 64, 4)
   assert.deepEqual(all.expected, [
     { midi: 60, hand: R },
     { midi: 67, hand: R },
   ])
+  all = tempoTick(all, 20)
+  assert.equal(all.missed, 4)
+})
+
+test('"Las dos" con "any": la izquierda sola alcanza para el momento', () => {
+  const sc = scoreOf([step(0, 0, [[64, R], [48, L]]), step(0.25, 0, [[62, R]])])
+  let s = createTempoSession(sc, { chordMode: 'any' })
+  s = on(s, 48, 4)
+  s = on(s, 62, 5)
+  s = tempoTick(s, 20)
+  assert.deepEqual([s.correct, s.missed, s.wrong], [2, 0, 0])
 })
 
 test('plan de una vuelta: clics de la cuenta y del metrónomo, y acento con anacrusa', () => {

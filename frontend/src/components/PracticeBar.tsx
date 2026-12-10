@@ -44,7 +44,6 @@ import {
   gradeText,
   INPUT_OPTIONS,
   LATENCY_HELP,
-  MIC_BOTH_HANDS_HELP,
   MIC_CHORD_HELP,
   MIC_HEADPHONES_HELP,
   practiceMidis,
@@ -663,7 +662,6 @@ export default function PracticeBar({
           <MicStatus
             nameOf={nameOf}
             onRetry={() => void listenMic()}
-            bothHands={hands === 'both'}
             // Auriculares: solo si algo va a sonar (acompañamiento, o la cuenta y el metrónomo).
             sounds={withAccompaniment || mode === 'tempo'}
           />
@@ -975,12 +973,10 @@ function MidiStatus() {
 function MicStatus({
   nameOf,
   onRetry,
-  bothHands,
   sounds,
 }: {
   nameOf: (midi: number) => string
   onRetry: () => void
-  bothHands: boolean
   sounds: boolean
 }) {
   const mic = useMicState()
@@ -1002,7 +998,6 @@ function MicStatus({
       <p className="practice-help practice-mic-help">
         {MIC_CHORD_HELP}
         {sounds && <> {MIC_HEADPHONES_HELP}</>}
-        {bothHands && <> {MIC_BOTH_HANDS_HELP}</>}
       </p>
     </div>
   )

@@ -9,6 +9,10 @@
  * temprano / tarde, y la que pasa la ventana sin tocarse, faltó. Un ataque que no se aparea con
  * nada es una nota equivocada.
  *
+ * Con `chordMode: 'any'` (micrófono, E4-11) cada **momento** (paso con notas de las manos
+ * practicadas) es una sola nota esperada (`alts` = todas las alturas del paso): alcanza con tocar
+ * una cualquiera en la ventana, y si no se toca ninguna, falta **una** (no una por nota del acorde).
+ *
  * **Tiempo de la sesión** (segundos): 0 = el primer clic de la cuenta de entrada de la vuelta 1.
  * Cada vuelta dura `timing.period` = cuenta de entrada + el rango; la vuelta N empieza en
  * `(N − 1) × period` (con Repetir cada vuelta trae su cuenta de entrada). Los eventos llegan con
@@ -87,6 +91,21 @@ export type TempoNote = {
   readonly at: number
   readonly grade: Grade | null
   readonly offset: number | null
+  /** Con `chordMode: 'any'`: todas las alturas del paso (cualquiera sirve). `midi` / `hand` = la más aguda. */
+  readonly alts?: readonly ExpectedNote[]
+}
+
+/** Las alturas que sirven para una nota esperada. */
+function pitchesOf(n: TempoNote): readonly ExpectedNote[] {
+  return n.alts ?? [n]
+}
+
+/** Lo que hay que tocar en cada paso: una nota por altura o, con `'any'`, una por paso. */
+function wantedOf(score: PlayScore, step: number, hands: readonly Hand[], chordMode: ResolvedWaitOptions['chordMode']) {
+  const list = expectedNotes(score, step, hands)
+  if (chordMode !== 'any' || list.length <= 1) return list.map((n) => ({ ...n, alts: undefined as readonly ExpectedNote[] | undefined }))
+  const top = list.reduce((a, b) => (b.midi > a.midi ? b : a))
+  return [{ ...top, alts: list }]
 }
 
 /** Cuentas de un compás (desde 0). `correct` = a tiempo + temprano + tarde; `wrong` = equivocadas. */
@@ -221,10 +240,11 @@ function notesOfRound(state: Omit<TempoState, 'notes'> | TempoState, round: numb
   const base = roundStart(state, round) + timing.countIn
   const out: TempoNote[] = []
   let k = 0
-  const perRound = practiceSteps.reduce((n, i) => n + expectedNotes(score, i, hands, options.chordMode).length, 0)
+  const perRound = practiceSteps.reduce((n, i) => n + wantedOf(score, i, hands, options.chordMode).length, 0)
   for (const i of practiceSteps) {
-    for (const n of expectedNotes(score, i, hands, options.chordMode)) {
+    for (const n of wantedOf(score, i, hands, options.chordMode)) {
       out.push({
+        ...(n.alts ? { alts: n.alts } : {}),
         id: (round - 1) * perRound + k++,
         round,
         step: i,
@@ -275,7 +295,7 @@ export function createTempoSession(score: PlayScore, options: TempoOptions = {})
   const timing = tempoTiming(score.bpm, o, wholes)
   const offsetsSec = offsets.map((w) => w * timing.secondsPerWhole)
   const practiceSteps: number[] = []
-  for (let i = start; i < end; i++) if (expectedNotes(score, i, hands, o.chordMode).length > 0) practiceSteps.push(i)
+  for (let i = start; i < end; i++) if (expectedNotes(score, i, hands).length > 0) practiceSteps.push(i)
   const measureSet = [...new Set(practiceSteps.map((i) => score.steps[i].measure))].sort((a, b) => a - b)
   const empty = practiceSteps.length === 0
   const base: Omit<TempoState, 'notes'> = {
@@ -338,7 +358,7 @@ function expectedOf(state: TempoState, now: number): ExpectedNote[] {
   const f = first
   return state.notes
     .filter((n) => n.grade === null && n.round === f.round && n.step === f.step)
-    .map((n) => ({ midi: n.midi, hand: n.hand }))
+    .flatMap((n) => pitchesOf(n).map((p) => ({ midi: p.midi, hand: p.hand })))
     .sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
 }
 
@@ -409,7 +429,8 @@ function nearestNote(notes: readonly TempoNote[], t: number): TempoNote | null {
  * Un ataque (`time` − latencia) se aparea con la nota esperada de esa altura más cercana que
  * todavía no se tocó (o que se dio por faltante pero cae en su ventana: pasa si el evento llega
  * tarde) y está dentro de ± `window`. Si no hay ninguna:
- * - con `chordMode: 'top'`, otra nota del acorde de la mano practicada en esa ventana no es error;
+ * - con `chordMode: 'any'`, otra altura del paso de alguna nota en esa ventana (la segunda nota de
+ *   un acorde que ya se dio por tocado) no es error: equivocada es solo una altura que no está en el paso;
  * - si cae entre la ventana de la primera y la de la última nota de alguna vuelta, es equivocada
  *   (en el compás de la nota esperada más cercana);
  * - si no (durante la cuenta de entrada, antes de la primera nota o después de la última), no cuenta.
@@ -442,7 +463,7 @@ export function tempoNoteEvent(state: TempoState, e: TempoInput): TempoState {
   const t = e.time - timing.latency
   let match: TempoNote | null = null
   for (const n of state.notes) {
-    if (n.midi !== e.midi || (n.grade !== null && n.grade !== 'missed')) continue
+    if (!pitchesOf(n).some((p) => p.midi === e.midi) || (n.grade !== null && n.grade !== 'missed')) continue
     if (Math.abs(t - n.at) > timing.window + EPS) continue
     if (!match || Math.abs(t - n.at) < Math.abs(t - match.at)) match = n
   }
@@ -477,12 +498,10 @@ export function tempoNoteEvent(state: TempoState, e: TempoInput): TempoState {
     return { ...next, expected: expectedOf(next, state.now) }
   }
 
-  // ¿Otra nota del acorde (solo con 'top')?
-  if (state.options.chordMode === 'top') {
+  // ¿Otra altura de un paso que ya se tocó (solo con 'any')?
+  if (state.options.chordMode === 'any') {
     const allowed = state.notes.some(
-      (n) =>
-        Math.abs(t - n.at) <= timing.window + EPS &&
-        expectedNotes(state.score, n.step, state.hands, 'all').some((x) => x.midi === e.midi),
+      (n) => Math.abs(t - n.at) <= timing.window + EPS && pitchesOf(n).some((x) => x.midi === e.midi),
     )
     if (allowed) {
       verdict.set(e.midi, true)
