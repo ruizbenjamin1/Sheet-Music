@@ -20,6 +20,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-03 — Pantalla de práctica  (2026-12-10)
+- Botón "Practicar" (modo como Corregir, frena el reproductor). Opciones: tocás con En pantalla o Teclado MIDI (conectar, elegir teclado, mensajes), teclado de la compu siempre activo con ayuda, mano, modo (Con tempo deshabilitado hasta E4-04), acompañamiento, repetir y desde qué compás (el tocado antes, o tocar uno mientras se practica).
+- Teclado: próximas teclas con borde y punto del color de la mano, apretadas verde/rojo (≥ 3,4:1), tocable con varios dedos sin mover la página; a 360 px entran las dos manos de la Oda. Suena el piano para pantalla y compu, no para MIDI. Compases con errores en rojo suave. Al terminar "¡Terminaste! X de Y notas bien."
+- npm test 134/134, lint y build OK; probado en Chromium a 360 y 1280 px claro y oscuro con MIDI simulado y espía de audio.
+- Decisiones por defecto: acompañamiento prendido; repetir va del compás elegido al final; la práctica usa la velocidad del reproductor.
+
 ### E4-02 — Modo Esperar  (2026-12-10)
 - `lib/practice.ts` (lógica pura): pide las notas de la mano elegida en cada paso, avanza cuando están todas apretadas a la vez (cada una apretada después de que el paso empezó: una nota sostenida del paso anterior hay que volver a tocarla; legato vale), cuenta aciertos y equivocadas por compás, salta pasos sin notas de esa mano, rango de compases y repetir. `chordMode: 'top'` para el micrófono.
 - `lib/waitPractice.ts`: conecta con la entrada de notas, mueve el cursor y hace sonar el acompañamiento de la otra mano (opcional) con las teclas sincronizadas.
