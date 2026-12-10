@@ -112,9 +112,9 @@ Probado en Chromium sin ventana (Playwright, `--autoplay-policy=user-gesture-req
 
 ## Entrada de notas (E4-01)
 
-`src/lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" para practicar, con cuatro fuentes: `'midi'` (teclado MIDI), `'screen'` (teclado en pantalla), `'computer'` (teclado de la compu, para probar sin el Casio) y `'mic'` (prevista para E4-06; todavía nadie la usa). Store global chico, sin Tone ni OSMD, como `activeKeys.ts`.
+`src/lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" para practicar, con cuatro fuentes: `'midi'` (teclado MIDI), `'screen'` (teclado en pantalla), `'computer'` (teclado de la compu, para probar sin el Casio) y `'mic'` (el micrófono, E4-06: `lib/micInput.ts`, ver "Micrófono (E4-06)"). Store global chico, sin Tone ni OSMD, como `activeKeys.ts`.
 
-**Esta capa no hace sonar nada.** La pantalla de práctica (E4-03) hace sonar el piano (`playNotesNow` / el `Sampler` de `piano.ts`) **solo** para las notas de `'screen'` y `'computer'`; con `'midi'` suena el teclado de verdad (el Casio) y la app no lo duplica.
+**Esta capa no hace sonar nada.** La pantalla de práctica (E4-03) hace sonar el piano (`playNotesNow` / el `Sampler` de `piano.ts`) **solo** para las notas de `'screen'` y `'computer'`; con `'midi'` suena el teclado de verdad (el Casio) y la app no lo duplica; con `'mic'` tampoco (ya sonó afuera, y lo que suene por el parlante el micrófono lo volvería a escuchar).
 
 ```ts
 type NoteSource = 'midi' | 'screen' | 'computer' | 'mic'
@@ -163,14 +163,12 @@ type MidiStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'e
 
 | Estado | Mensaje |
 | --- | --- |
-| `unsupported` | Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el teclado en pantalla. |
+| `unsupported` | Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el micrófono o el teclado en pantalla. |
 | `insecure` | Para usar el teclado MIDI la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite. |
 | `asking` | Aceptá el permiso que pide el navegador para usar dispositivos MIDI. |
 | `denied` | No hay permiso para usar el teclado MIDI. Tocá el candado al lado de la dirección, permití "Dispositivos MIDI" y probá de nuevo. |
 | `error` | No pude conectar con el teclado MIDI. Probá de nuevo. |
 | `no-devices` | No encontré ningún teclado MIDI. Enchufalo (el Casio necesita el adaptador USB-MIDI) y prendelo: aparece solo, sin recargar la página. |
-
-Cuando llegue el micrófono (E4-06), el mensaje de `unsupported` puede sugerirlo en vez del teclado en pantalla.
 
 Pruebas: `tests/noteInput.test.ts` (eventos y notas apretadas con dos fuentes, teclado en pantalla, teclado de la compu con un `EventTarget` y eventos de mentira: mapeo, auto-repeat, Ctrl, campos de texto, octavas y sus límites, `blur`; MIDI con un `MIDIAccess` de mentira: sin Web MIDI, sin contexto seguro, permiso negado, error, nada enchufado, enchufar / desenchufar sin recargar, velocity 0, canal 10, varios teclados y elegir uno, que se recuerde, `stopMidi` y un permiso que llega tarde). Falta probar con el Casio de verdad (E4-10).
 
@@ -327,3 +325,88 @@ defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del A
 Falta probar con el Casio de verdad (E4-10: ajustar la latencia del adaptador) y en un iPhone. Si el `AudioContext` se corta mientras se practica (iPhone al bloquear), el reloj se frena y la sesión queda esperando: hay que tocar "Opciones" y "Empezar" otra vez (no se detecta todavía).
 
 Decisiones tomadas por defecto (a confirmar con Benjamin): las ventanas de arriba; la cuenta de entrada suena siempre (el metrónomo apagado apaga solo los clics de mientras tocás); lo que se toca antes de la primera ventana (durante la cuenta) no cuenta; "mal" en la barra = equivocadas + faltaron; una nota de la otra mano es equivocada; la velocidad de la práctica no se guarda (empieza en la del reproductor); con un cambio de compás en el medio el metrónomo sigue con el del principio.
+
+## Micrófono (E4-06)
+
+Practicar con el micrófono: la app escucha lo que suena (un piano acústico, el Casio sin cable, otro instrumento), detecta **una nota por vez** y la manda por `noteInput` con la fuente `'mic'`. Es la entrada del iPhone (no tiene Web MIDI). Dos capas, con algoritmo propio (sin librerías):
+
+- `src/lib/micPitch.ts`: **lógica pura** (sin DOM ni Web Audio). Pruebas: `tests/micPitch.test.ts` con audio sintético tipo piano (`tests/helpers/pianoSynth.ts`: fundamental + armónicos que decaen, inarmonicidad leve, golpe de martillo, apagador y ruido).
+- `src/lib/micInput.ts`: el micrófono de verdad (`getUserMedia` + AudioWorklet), permisos, mensajes, el medidor y el paso a `noteInput`. Pruebas: `tests/micInput.test.ts` (con un `getUserMedia` y un worklet de mentira).
+
+```ts
+// micPitch.ts
+analyzeFrame(frame, sampleRate, { minFreq?, maxFreq?, k? }): { freq: number | null; clarity: number; rms: number; db: number }
+createMicDetector(sampleRate, options?): MicDetector
+  .process(samples, endTime /* s del último valor */): MicNoteEvent[]   // { type: 'on' | 'off', midi, velocity, time /* s, el del ataque */ }
+  .flush(time) / .reading(): { db, note /* la que suena */, heard /* la del último bloque */ }
+DETECTOR_DEFAULTS = { frameSize: 2048, hopSize: 512, stableFrames: 3, minClarity: 0.8, minDb: -60,
+                      floorMarginDb: 12, onsetDb: 6, decayDb: 32, minMidi: 21, maxMidi: 108 }
+
+// micInput.ts
+connectMic(deps?): Promise<MicState>   // pide permiso y escucha (desde un clic); dos llamadas comparten el pedido
+stopMic()                              // deja de escuchar, suelta la nota y libera el micrófono
+getMicState() / subscribeMicState(fn) / useMicState(): MicState   // { status, label, message }
+getMicLevel() / subscribeMicLevel(fn) / useMicLevel(): { level /* 0–1 */, note /* MIDI o null */ }
+micSupport(): 'ok' | 'insecure' | 'unsupported'
+MicAnalyzer (audio → notas 'mic', con el tiempo en la escala de performance.now()), ClockOffset, MIC_CONSTRAINTS, MIC_MESSAGES
+type MicStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'no-device' | 'busy' | 'error' | 'lost' | 'ready'
+```
+
+**Altura de un bloque (McLeod Pitch Method, MPM).** Bloques de **2048 muestras** (~43 ms a 48 kHz) cada **512** (se superponen). Para cada uno:
+1. Se le saca la continua y se calcula la NSDF `n(τ) = 2·r(τ) / m(τ)`: `r` es la autocorrelación, por FFT (radix 2 escrita acá, O(N log N), ~0,4 ms por bloque); `m(τ)` = suma de x² de las dos partes que se comparan (sumas acumuladas). `n(τ)` vale 1 si el bloque se repite justo cada τ muestras.
+2. "Picos clave": el máximo de cada tramo positivo de `n(τ)` después del primer cruce por cero; cada uno se afina con una parábola por tres puntos.
+3. Se elige el **primer** pico que llega a `k = 0,9` × el más alto. Tomar el primero (y no el más alto) evita el error de octava típico de la autocorrelación (el doble del período, una octava abajo). La altura del pico elegido es la **claridad** (0–1).
+4. El período más largo que se busca es el 45 % del bloque (con menos de ~2,2 períodos adentro la nota aparece y desaparece).
+
+**De bloques a notas** (`createMicDetector`):
+- **Volumen**: hace falta ≥ −60 dBFS y ≥ 12 dB sobre el **ruido de fondo**, que es el bloque más bajo de los últimos 2 s ("estadística de mínimos"); ese umbral no sube de −35 dBFS (un cuarto ruidoso no deja sordo al detector). **Claridad** ≥ 0,8.
+- **Estabilidad**: una nota sale recién con **3 análisis seguidos** con la misma nota (redondeada al semitono). Así no salen notas falsas del golpe del martillo ni de una transición.
+- **Ataques (onset)**: cada bloque de 512 muestras se compara con el más bajo de los 3 anteriores; una subida de **6 dB** es un ataque. Se mira de dos formas: la energía de la **diferencia entre muestras** (realza el golpe y los agudos, no oscila con el período de las graves) y la de la **señal tal cual** (sirve con ruido de fondo, que tapa la diferencia; con una nota de período más largo que un bloque, de a dos bloques). El momento del ataque se ubica adentro del bloque en pedacitos de 64 muestras (~1,3 ms). Después de un ataque no se busca otro por 4 bloques (~43 ms) y la nota se vuelve a confirmar desde cero.
+- **Nota nueva**: si no sonaba nada, la confirmada. Si sonaba **la misma** y hubo un ataque (≥ 60 ms después), se suelta y se vuelve a tocar (Mi Mi de la Oda). Si es **otra**, se suelta la anterior y empieza la nueva; pero un salto de **octava, octava + quinta o dos octavas sin ataque** se toma como error del detector (los armónicos del piano) y se ignora.
+- **Soltar**: cuando el volumen baja 6 dB del umbral, cuando 4 análisis seguidos no tienen altura clara, o cuando la nota bajó 32 dB desde su pico. Una nota que terminó sola no vuelve a empezar sin un ataque nuevo.
+- **Momento** de cada `'on'`: el del **ataque** (no el de cuando se confirmó); si no hubo ataque (legato muy suave), el primer bloque que la oyó menos medio bloque. Fuerza: −60 dBFS = 1 a −6 dBFS = 127.
+
+**Captura** (`connectMic`):
+- `getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } })`: los tres arruinan las notas de un piano (la cancelación de eco y el control de ganancia "aplastan" el ataque y el final).
+- **AudioWorklet** (elegido sobre un `AnalyserNode` con `setInterval`: da todas las muestras, sin huecos ni repetidas, y el número de muestra exacto de cada pedazo, que es lo que permite ubicar el ataque). Es chico: se arma desde un Blob (sin archivo aparte, anda igual en desarrollo, en el build y sin conexión), con **0 salidas** (no suena nada), y solo junta pedazos de 512 muestras del primer canal y los pasa al hilo principal con `currentFrame`. El análisis se hace en el **hilo principal**, así no compite con el audio del acompañamiento: ~0,37 ms por análisis en la compu (~3,4 % de un núcleo; en un celular, varias veces más). Sin AudioWorklet (navegadores muy viejos) → `unsupported`.
+- Usa **el AudioContext de Tone** (el nativo que está adentro del de standardized-audio-context). Tiene que estar andando para que lleguen pedazos: la pantalla llama `ensureRunning` en el mismo clic.
+- **Tiempo**: el número de muestra pasa a segundos del AudioContext y de ahí a la escala de `performance.now()` con la diferencia entre `performance.now()` y `currentTime` medida en cada pedazo (la más chica de las últimas 64, porque `currentTime` avanza a saltos), menos la latencia de entrada que informa el navegador (`track.getSettings().latency`, Chrome). Con tempo, `TempoPractice` lo pasa de vuelta al reloj de lo que se oye (`getOutputTimestamp`): queda bien sin restar la latencia de salida. La latencia que quede (la del micrófono / la placa) se ajusta con el deslizador "Latencia" de siempre.
+- **iPhone** (Safari 17+): `navigator.audioSession.type = 'play-and-record'` mientras se escucha (para grabar y reproducir a la vez) y al dejar se vuelve al que estaba (`'playback'` si se tocó "Reproducir"). Sin probar en un iPhone de verdad.
+- **Liberar**: `stopMic()` frena el worklet, desconecta, **detiene las pistas** (se apaga el aviso de "usando el micrófono" del navegador) y suelta la nota de `'mic'`. Lo llama la pantalla al salir de practicar y al elegir otra entrada. Si la pista termina sola (se desenchufó) → `'lost'`, se libera todo y se puede volver a conectar. Un permiso que llega después de `stopMic()` no arranca nada y libera el micrófono.
+
+**Mensajes** (`MIC_MESSAGES`, en `state.message`):
+
+| Estado | Mensaje |
+| --- | --- |
+| `unsupported` | Este navegador no puede usar el micrófono para practicar. Probá con Chrome, Edge o Safari actualizados. |
+| `insecure` | Para usar el micrófono la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite (en desarrollo, además: ": usá la dirección https de «npm run dev:https».") |
+| `asking` | Aceptá el permiso que pide el navegador para usar el micrófono. |
+| `denied` (`NotAllowedError`, `SecurityError`) | No hay permiso para usar el micrófono. Tocá el candado al lado de la dirección, permití el micrófono y probá de nuevo (en el iPhone: Ajustes › Safari › Micrófono). |
+| `no-device` (`NotFoundError`, `OverconstrainedError`) | No encontré ningún micrófono. Enchufá uno (o revisá que esté prendido) y probá de nuevo. |
+| `busy` (`NotReadableError`, `AbortError`) | No pude abrir el micrófono: puede que otra app lo esté usando. Cerrala y probá de nuevo. |
+| `error` | No pude abrir el micrófono. Probá de nuevo. |
+| `lost` | Se cortó el micrófono (¿se desenchufó?). Tocá «Probar de nuevo». |
+
+**Con el micrófono, en la práctica** (ver `docs/frontend.md`, "Práctica"):
+- Las sesiones van con `chordMode: 'top'` (`chordModeFor('mic')`): alcanza con la nota más aguda de cada mano practicada, y las otras del acorde no son error. Aviso: "El micrófono escucha una nota por vez: en los acordes tocá o hacé sonar la más aguda."
+- **La app no hace sonar las notas detectadas** (`practiceSound` solo hace sonar `'screen'` y `'computer'`).
+- El acompañamiento y el metrónomo salen por el parlante y **el micrófono los escucha** (sin cancelación de eco): el **acompañamiento con micrófono es una preferencia aparte, apagada de fábrica** (`partituras.acompanamientoMic`; se puede prender), y si va a sonar algo (acompañamiento, o la cuenta y el metrónomo con tempo) se avisa "Usá auriculares: si no, el micrófono también escucha el acompañamiento y el metrónomo."
+- Con "Las dos" se avisa "Con las dos manos a la vez no distingue las dos notas: mejor una mano por vez." (ver pendientes).
+
+**Límites medidos** (con 2048 muestras):
+- **Grave**: lo más grave que detecta es **La1** a 48 kHz (~52 Hz) y **Sol1** a 44,1 kHz (~48 Hz). Más abajo (La0–Sol♯1) no sale ninguna nota (no una equivocada). Para llegar a La0 haría falta un bloque de ~4096 (más demora).
+- **Agudo**: hasta **Re7** anda; de **Re♯7 a Do8** con los samples Salamander sale la mitad (la primera nota fuerte sí, la repetida suave no; Fa♯7 en adelante, casi nada): en esas notas el sonido dura muy poco y en los primeros bloques pesa más un componente una o dos octavas abajo. Ahí, además, el piano está afinado ~30 cents alto (afinación estirada): igual redondea bien.
+- **Acordes**: no da la más aguda. Do–Mi–Sol (C4) da **Do2** (el "fundamental común" de las tres, dos octavas abajo); Mi–Sol da Do2; La–Do–Mi da Do2; Do3–Mi3–Sol3–Do4 no da nada; Do4 + Do5 da Do4. Por eso se pide la nota más aguda sola.
+- **Demora** desde que suena hasta que llega la nota (3 análisis + el bloque): **~45–75 ms** según la altura (más en el grave). No corre el momento de la nota (se usa el del ataque), solo cuándo se entera la pantalla.
+
+**Probado**:
+- `node --test` (audio sintético, 48 kHz salvo que se diga): de Do2 a Do7 cada nota da la justa (61 de 61, sin errores de octava); la Oda (15 notas, 4 pares repetidos) en Do2, Do3, Do4, Do5 y Do6: 15 de 15, ninguna de más, ataque a ±1 ms (máx. ±15) del real, demora promedio 33–64 ms (más en el grave); corcheas pegadas a ♩ = 100 y con ruido de −40 dB: todas; ruido solo y silencio: nada; un salto de octava sin ataque no es nota nueva (una quinta sí); a 44,1 kHz igual.
+- **Samples Salamander de verdad** (Chromium sin ventana, `OfflineAudioContext` con los mp3 de `tonejs.github.io` cambiados de altura como el `Sampler`, ruido de −55 dBFS; cada nota de La0 a Do8 dos veces: fuerte y 0,45 s después suave, −7 dB): **Do2–Do7: 119 de 122 (97,5 %), 0 de más**; las 3 que faltan son la repetición suave de Fa2, Fa♯2 y Sol2 (la nota anterior, más fuerte, todavía no se apagó y no hay subida de energía). Con las dos a la misma fuerza: **122 de 122**. Do3–Do7: 100 %. Ataque detectado 14 ms después del comienzo del archivo (los mp3 empiezan con un poquito de silencio). Demora: 45–73 ms promedio por octava (máx. 79).
+- **La app con un micrófono simulado** (Playwright, Chromium, `getUserMedia` reemplazado con `addInitScript` por un `MediaStream` de otro AudioContext donde un "pianista" toca la mano derecha de la Oda con los samples Salamander y ruido de fondo; 360 × 780 claro y oscuro, 1280 × 800):
+  - **Esperar**, "Derecha", notas cada 0,55 s sin mirar la pantalla: **30 de 30 detectadas, 0 de más**; "100 % · 30 bien · 0 equivocadas". Momento del evento − momento en que se tocó: +6 a +15 ms promedio (el paso de un AudioContext a otro); demora hasta que llega a la app: **61–70 ms promedio** (máx. 79).
+  - **Con tempo**, "Derecha", el pianista toca cada nota en su momento ideal (calculado desde el primer clic): **30 de 30 a tiempo, ♩ = 100** (pedido: 100), evento +11 a +15 ms del ideal.
+  - El `Sampler` de la app **no sonó nunca** (las notas del micrófono no se hacen sonar; acompañamiento apagado). `getUserMedia` recibió `echoCancellation`, `noiseSuppression` y `autoGainControl` en `false`. Al elegir "Micrófono" el acompañamiento pasa de prendido (el de la pantalla) a apagado. Después de "Listo", la pista del micrófono queda `ended`.
+
+Falta probar con un micrófono y un piano de verdad (E4-10: un piano acústico o el Casio por el parlante, en la compu y en el iPhone), sobre todo cuánto se lo come el ruido de la casa, el eco de la sala y qué latencia de entrada hay que compensar.
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): con el micrófono el acompañamiento es una preferencia aparte apagada de fábrica; el aviso de auriculares solo aparece si va a sonar algo; con "Las dos" solo se avisa (no se bloquea); 3 análisis coincidentes (~11 ms más de demora que 2, a cambio de no tener notas falsas en las pruebas); lo más grave es La1 / Sol1 (no se agrandó el bloque).

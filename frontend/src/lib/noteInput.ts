@@ -1,7 +1,7 @@
 /**
  * Entrada de notas para practicar (E4-01): una sola interfaz de "nota apretada / soltada" con
- * varias fuentes: teclado MIDI (Web MIDI), teclado en pantalla, teclado de la compu y, más
- * adelante, el micrófono (E4-06).
+ * varias fuentes: teclado MIDI (Web MIDI), teclado en pantalla, teclado de la compu y el
+ * micrófono (E4-06, `micInput.ts`).
  *
  * Esta capa NO hace sonar nada. La pantalla de práctica hace sonar el piano solo para las notas
  * de 'screen' y 'computer'; con 'midi' suena el teclado de verdad (el Casio). Ver `docs/audio.md`,
@@ -316,7 +316,7 @@ export const MIDI_INPUT_PREF = 'partituras.entradaMidi'
 export const MIDI_MESSAGES: Readonly<Record<MidiStatus, string | null>> = {
   idle: null,
   unsupported:
-    'Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el teclado en pantalla.',
+    'Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el micrófono o el teclado en pantalla.',
   insecure:
     'Para usar el teclado MIDI la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite.',
   asking: 'Aceptá el permiso que pide el navegador para usar dispositivos MIDI.',

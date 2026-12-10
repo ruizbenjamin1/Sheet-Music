@@ -12,10 +12,15 @@ export const NAME_STYLE_PREF = 'partituras.nombresNotas'
 export const SCORE_NAMES_PREF = 'partituras.nombresEnPartitura'
 /** Velocidad y mano de cada partitura (JSON; ver `lib/scorePrefs.ts`) (E3-05). */
 export const SCORE_PREFS_PREF = 'partituras.porPartitura'
-/** Con qué se practica: 'screen' teclado en pantalla, 'midi' teclado MIDI (E4-03). */
+/** Con qué se practica: 'screen' teclado en pantalla, 'midi' teclado MIDI (E4-03), 'mic' micrófono (E4-06). */
 export const PRACTICE_INPUT_PREF = 'partituras.entradaPractica'
 /** Al practicar una mano, la otra suena de acompañamiento: '1' sí, '0' no (E4-03). */
 export const ACCOMPANIMENT_PREF = 'partituras.acompanamiento'
+/**
+ * Acompañamiento cuando se practica con el micrófono (E4-06): aparte, y apagado de fábrica,
+ * porque sin auriculares el micrófono lo escucha. '1' sí, '0' no.
+ */
+export const ACCOMPANIMENT_MIC_PREF = 'partituras.acompanamientoMic'
 /** Metrónomo al practicar con tempo: '1' sí, '0' no (E4-04). */
 export const METRONOME_PREF = 'partituras.metronomo'
 /** Latencia del teclado / adaptador a compensar al practicar con tempo, en ms (E4-04). */

@@ -5,13 +5,13 @@
  */
 import { handsFor, type HandChoice } from './activeKeys.ts'
 import type { PlayScore } from './playback.ts'
-import type { WaitState } from './practice.ts'
+import type { ChordMode, WaitState } from './practice.ts'
 import { GRADE_TEXT, type LastGrade, type TempoState } from './tempo.ts'
 
 /** El estado de cualquier sesión (Esperar o Con tempo): la pantalla usa lo que tienen en común. */
 export type PracticeState = WaitState | TempoState
 
-/** Con qué se toca. `'mic'` llega en E4-06 (todavía no se muestra). */
+/** Con qué se toca: teclado en pantalla, teclado MIDI o micrófono (E4-06). */
 export type PracticeInput = 'screen' | 'midi' | 'mic'
 export const PRACTICE_INPUTS: readonly PracticeInput[] = ['screen', 'midi', 'mic']
 
@@ -24,12 +24,25 @@ export const PRACTICE_MODES: readonly { value: PracticeMode; label: string; soon
   { value: 'tempo', label: 'Con tempo' },
 ]
 
-/** Opciones del selector de entrada (en ese orden). `hidden`: todavía no se muestra. */
-export const INPUT_OPTIONS: readonly { value: PracticeInput; label: string; hidden?: boolean }[] = [
-  { value: 'screen', label: 'En pantalla' },
-  { value: 'midi', label: 'Teclado MIDI' },
-  { value: 'mic', label: 'Micrófono', hidden: true },
+/**
+ * Opciones del selector de entrada (en ese orden). `short`: lo que se ve en el celular (las tres
+ * enteras no entran en 360 px). `hidden`: no se muestra.
+ */
+export const INPUT_OPTIONS: readonly { value: PracticeInput; label: string; short?: string; hidden?: boolean }[] = [
+  { value: 'screen', label: 'En pantalla', short: 'Pantalla' },
+  { value: 'midi', label: 'Teclado MIDI', short: 'MIDI' },
+  { value: 'mic', label: 'Micrófono' },
 ]
+
+/** Con el micrófono alcanza con la nota más aguda de cada mano (escucha una nota por vez). */
+export function chordModeFor(input: PracticeInput): ChordMode {
+  return input === 'mic' ? 'top' : 'all'
+}
+
+/** Avisos del micrófono (E4-06). */
+export const MIC_CHORD_HELP = 'El micrófono escucha una nota por vez: en los acordes tocá o hacé sonar la más aguda.'
+export const MIC_HEADPHONES_HELP = 'Usá auriculares: si no, el micrófono también escucha el acompañamiento y el metrónomo.'
+export const MIC_BOTH_HANDS_HELP = 'Con las dos manos a la vez no distingue las dos notas: mejor una mano por vez.'
 
 /**
  * Las alturas que se practican (las de las manos elegidas), para el rango del teclado en pantalla:

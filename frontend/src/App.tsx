@@ -29,8 +29,10 @@ import {
   type SavedScore,
   type ScoreSummary,
 } from './lib/library'
+import { unlockAppleAudio } from './lib/audioUnlock'
+import { connectMic } from './lib/micInput'
 import { connectMidi } from './lib/noteInput'
-import { disposePiano, stopAudio, toneIfLoaded } from './lib/piano'
+import { disposePiano, ensureRunning, stopAudio, toneIfLoaded } from './lib/piano'
 import { NAME_STYLES } from './lib/noteNames'
 import {
   KEYBOARD_PREF,
@@ -652,8 +654,19 @@ export default function App() {
   function startPracticing() {
     const tone = toneIfLoaded()
     if (tone) stopAudio(tone)
-    // Con el teclado MIDI recordado, el permiso se pide en este clic.
-    if (readPref(PRACTICE_INPUT_PREF) === 'midi') void connectMidi()
+    // Con el teclado MIDI o el micrófono recordado, el permiso se pide en este clic (el micrófono
+    // entra por el AudioContext: se arranca acá también, así el medidor anda en las opciones).
+    const remembered = readPref(PRACTICE_INPUT_PREF)
+    if (remembered === 'midi') void connectMidi()
+    if (remembered === 'mic') {
+      if (tone) {
+        unlockAppleAudio()
+        ensureRunning(tone).catch(() => {
+          /* "Empezar" lo vuelve a intentar y avisa */
+        })
+      }
+      void connectMic()
+    }
     setMenuOpen(false)
     setPracticeFrom(playerStart ?? 0)
     setPracticeErrors([])

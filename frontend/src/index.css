@@ -1957,6 +1957,86 @@ summary:focus-visible {
   color: var(--text);
 }
 
+/* "Tocás con": en el celular, nombres cortos (Pantalla · MIDI · Micrófono) para que entren los tres. */
+.seg-short {
+  display: none;
+}
+
+@media (max-width: 439px) {
+  .seg-long {
+    display: none;
+  }
+
+  .seg-short {
+    display: inline;
+  }
+}
+
+/* Micrófono (E4-06): medidor de nivel chico y la nota que escucha. */
+.practice-mic > .practice-mic-help {
+  flex: 1 1 100%;
+}
+
+.mic-meter {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.mic-meter .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.mic-meter-bar {
+  flex: 1 1 auto;
+  max-width: 160px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.mic-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transition: width 0.06s linear;
+}
+
+.mic-meter-note {
+  flex: none;
+  min-width: 7.5em;
+  white-space: nowrap;
+}
+
+.mic-meter-note strong {
+  color: var(--text);
+}
+
+/* Practicando: una línea finita arriba del teclado. */
+.mic-meter.is-compact {
+  min-height: 20px;
+  font-size: 0.8rem;
+}
+
+.mic-meter.is-compact .mic-meter-bar {
+  height: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-meter-bar > span {
+    transition: none;
+  }
+}
+
 /* Con tempo (E4-04): velocidad propia, latencia, cuenta de entrada y la última calificación. */
 .practice-speed,
 .practice-latency {

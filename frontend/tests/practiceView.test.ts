@@ -81,7 +81,7 @@ test('opciones: "Con tempo" y el micrófono todavía no', () => {
   )
   assert.deepEqual(
     INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value),
-    ['screen', 'midi'],
+    ['screen', 'midi', 'mic'],
   )
 })
 

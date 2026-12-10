@@ -13,7 +13,8 @@ import {
   useComputerBaseNote,
   useMidiState,
 } from '../lib/noteInput'
-import { noteName, type NameStyle, type WrittenNote } from '../lib/noteNames'
+import { connectMic, stopMic, useMicLevel, useMicState } from '../lib/micInput'
+import { noteName, pieceSpellings, spellMidi, type NameStyle, type WrittenNote } from '../lib/noteNames'
 import { ensureRunning, loadPiano, loadTone, stopAudio, toneIfLoaded } from '../lib/piano'
 import { extractScore, firstStepOfMeasure, moveCursorToStep, type PlayScore } from '../lib/playback'
 import { startUserNoteSound } from '../lib/practiceSound'
@@ -37,11 +38,15 @@ import {
   type BestOutcome,
 } from '../lib/practiceResult'
 import {
+  chordModeFor,
   emptyText,
   gradeMs,
   gradeText,
   INPUT_OPTIONS,
   LATENCY_HELP,
+  MIC_BOTH_HANDS_HELP,
+  MIC_CHORD_HELP,
+  MIC_HEADPHONES_HELP,
   practiceMidis,
   PRACTICE_MODES,
   progressOf,
@@ -52,6 +57,7 @@ import {
   type PracticeState,
 } from '../lib/practiceView'
 import {
+  ACCOMPANIMENT_MIC_PREF,
   ACCOMPANIMENT_PREF,
   BEST_RESULTS_PREF,
   LATENCY_PREF,
@@ -94,8 +100,8 @@ type Props = {
   onDone: () => void
 }
 
-/** Entradas que se pueden elegir hoy (el micrófono llega en E4-06). */
-const INPUT_CHOICES = INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value) as Exclude<PracticeInput, 'mic'>[]
+/** Entradas que se pueden elegir. */
+const INPUT_CHOICES = INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value)
 /** Rango del teclado al practicar: una blanca de aire y al menos una octava. */
 const RANGE_OPTIONS = { air: 1, minWhite: 8 }
 
@@ -107,6 +113,10 @@ const PIANO_FAILED =
 const TEMPO_NEEDS_SOUND = isAppleMobile()
   ? 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Si tenés el iPhone en silencio, sacalo y tocá «Empezar» otra vez.'
   : 'Para practicar con tempo hace falta el sonido (la cuenta y el metrónomo). Revisá que el volumen esté alto y tocá «Empezar» otra vez.'
+
+const MIC_NEEDS_SOUND = isAppleMobile()
+  ? 'Para escuchar el micrófono hace falta activar el audio. Si tenés el iPhone en silencio, sacalo y tocá «Empezar» otra vez.'
+  : 'Para escuchar el micrófono hace falta activar el audio. Tocá «Empezar» otra vez.'
 
 const TEMPO_HELP = 'Cuenta de un compás y el cursor avanza solo: cada nota sale a tiempo, temprano, tarde o faltó.'
 
@@ -136,7 +146,11 @@ export default function PracticeBar({
   const [input, setInput] = usePref(PRACTICE_INPUT_PREF, INPUT_CHOICES)
   const [hands, setHands] = useState<HandChoice>(initialHands)
   const [mode, setMode] = useState<PracticeMode>('wait')
-  const [accompaniment, setAccompaniment] = useFlagPref(ACCOMPANIMENT_PREF, true)
+  const [accompanimentKeys, setAccompanimentKeys] = useFlagPref(ACCOMPANIMENT_PREF, true)
+  // Con el micrófono, aparte y apagado de fábrica: sin auriculares, el micrófono lo escucharía.
+  const [accompanimentMic, setAccompanimentMic] = useFlagPref(ACCOMPANIMENT_MIC_PREF, false)
+  const accompaniment = input === 'mic' ? accompanimentMic : accompanimentKeys
+  const setAccompaniment = input === 'mic' ? setAccompanimentMic : setAccompanimentKeys
   const [loop, setLoop] = useState(false)
   // Con tempo: la velocidad empieza en la del reproductor; metrónomo y latencia se recuerdan.
   const [tempoSpeed, setTempoSpeed] = useState(() => clampSpeed(speed))
@@ -153,6 +167,12 @@ export default function PracticeBar({
   const [outcome, setOutcome] = useState<BestOutcome | null>(null)
   const state: PracticeState | null = usePracticeState<PracticeState>(practice)
   const midi = useMidiState()
+  const mic = useMicState()
+  const spellings = useMemo(() => pieceSpellings(notes), [notes])
+  const nameOf = (m: number) => {
+    const sp = spellMidi(m, spellings, fifths)
+    return noteName(sp, nameStyle, sp.octave)
+  }
   const baseNote = useComputerBaseNote()
 
   const practiceRef = useRef<Session | null>(null)
@@ -183,13 +203,18 @@ export default function PracticeBar({
     const stopSound = startUserNoteSound()
     // Con el teclado MIDI recordado, `App` ya lo pidió en el clic de "Practicar"; esto comparte ese
     // pedido (o lo repite si se cortó, como con el doble montaje de StrictMode en desarrollo).
-    if (readPref(PRACTICE_INPUT_PREF) === 'midi') void connectMidi()
+    // Lo mismo con el micrófono (lo pide `App` en el clic de "Practicar").
+    const remembered = readPref(PRACTICE_INPUT_PREF)
+    if (remembered === 'midi') void connectMidi()
+    if (remembered === 'mic') void connectMic()
     return () => {
       mountedRef.current = false
       stopKeys()
       releaseAllNotes('screen')
       stopSound()
       stopMidi()
+      // Libera el micrófono (se apaga el aviso de "grabando" del navegador).
+      stopMic()
     }
   }, [])
 
@@ -272,10 +297,27 @@ export default function PracticeBar({
     if (next !== store) setPref(BEST_RESULTS_PREF, JSON.stringify(next))
   }, [finished, practice, score, scoreKey])
 
-  function chooseInput(value: Exclude<PracticeInput, 'mic'>) {
+  function chooseInput(value: PracticeInput) {
     setInput(value)
     // El aviso de permiso del navegador aparece cuando se espera: en este clic.
     if (value === 'midi') void connectMidi()
+    if (value === 'mic') listenMic()
+    else stopMic()
+  }
+
+  /**
+   * Micrófono (en un clic): arranca el audio (el micrófono entra por el AudioContext, así se ve el
+   * medidor ya en las opciones) y pide el permiso.
+   */
+  function listenMic() {
+    const tone = toneIfLoaded()
+    if (tone) {
+      unlockAppleAudio()
+      ensureRunning(tone).catch(() => {
+        /* "Empezar" lo vuelve a intentar y avisa */
+      })
+    }
+    return connectMic()
   }
 
   /** Arranca la sesión con las opciones elegidas (y el rango de "Practicar estos compases" si hay). */
@@ -293,6 +335,7 @@ export default function PracticeBar({
             toMeasure: range?.to ?? null,
             loop,
             accompaniment: withAccompaniment,
+            chordMode: chordModeFor(input),
             speed: tempoSpeed,
             latencyMs: latency,
             metronome,
@@ -304,6 +347,7 @@ export default function PracticeBar({
             toMeasure: range?.to ?? null,
             loop,
             accompaniment: withAccompaniment,
+            chordMode: chordModeFor(input),
             speed,
           })
     p.start()
@@ -323,6 +367,7 @@ export default function PracticeBar({
     const run = ++runRef.current
     const tone = toneIfLoaded()
     if (!tone) {
+      if (input === 'mic') void connectMic()
       // Sin Tone.js no se puede arrancar el audio en este toque: se baja y se pide otro.
       setAudioMessage('Cargando el sonido… En un momento tocá «Empezar» otra vez.')
       loadTone().then(
@@ -343,6 +388,9 @@ export default function PracticeBar({
         return false
       },
     )
+    // El micrófono: se pide en este clic; sin permiso no se empieza (el motivo se ve arriba).
+    const micReady: Promise<boolean> =
+      input === 'mic' ? connectMic().then((m) => m.status === 'ready') : Promise.resolve(true)
     const ready: Promise<string | null> = running.then((ok) =>
       ok
         ? loadPiano(tone).then(
@@ -356,31 +404,34 @@ export default function PracticeBar({
     )
     const tempo = mode === 'tempo'
     const needsPiano = input === 'screen' || withAccompaniment
+    // Con tempo el reloj es el del AudioContext; con el micrófono, el sonido entra por ahí.
+    const needsRunning = tempo || input === 'mic'
+    const noSound = tempo ? TEMPO_NEEDS_SOUND : MIC_NEEDS_SOUND
     const stale = () => !mountedRef.current || run !== runRef.current
-    if (!needsPiano && !tempo) begin()
+    if (!needsPiano && !needsRunning) begin()
     else setLoading(true)
-    if (tempo && !needsPiano) {
-      // Con MIDI y sin acompañamiento alcanza con que ande el audio; el piano carga atrás.
-      void running.then((ok) => {
+    if (needsRunning && !needsPiano) {
+      // Sin acompañamiento alcanza con que ande el audio; el piano carga atrás.
+      void Promise.all([running, micReady]).then(([ok, mic]) => {
         if (stale()) return
         setLoading(false)
-        if (!ok) setAudioMessage(TEMPO_NEEDS_SOUND)
-        else begin()
+        if (!ok) setAudioMessage(noSound)
+        else if (mic) begin()
       })
       void ready.then((problem) => {
         if (!stale() && problem === PIANO_FAILED) setAudioMessage(problem)
       })
       return
     }
-    void ready.then((problem) => {
+    void Promise.all([ready, micReady]).then(([problem, mic]) => {
       if (stale()) return
       setLoading(false)
-      if (tempo && problem === START_FAILED) {
-        setAudioMessage(TEMPO_NEEDS_SOUND)
+      if (needsRunning && problem === START_FAILED) {
+        setAudioMessage(noSound)
         return
       }
       setAudioMessage(problem)
-      if (needsPiano) begin()
+      if (needsPiano && mic) begin()
     })
   }
 
@@ -427,6 +478,7 @@ export default function PracticeBar({
   }
 
   const midiMessage = input === 'midi' && midi.status !== 'ready' ? midi.message : null
+  const micMessage = input === 'mic' && mic.status !== 'ready' ? mic.message : null
   const keysHint = !touch && (
     <p className="practice-keys-hint">
       Teclado de la compu: <kbd>A</kbd>…<kbd>K</kbd> blancas, <kbd>W</kbd> <kbd>E</kbd> <kbd>T</kbd> <kbd>Y</kbd>{' '}
@@ -552,11 +604,12 @@ export default function PracticeBar({
             <span style={{ width: `${progress.percent}%` }} />
           </div>
         )}
-        {(midiMessage || audioMessage) && (
+        {(midiMessage || micMessage || audioMessage) && (
           <p className="practice-msg" role="status">
-            {midiMessage ?? audioMessage}
+            {midiMessage ?? micMessage ?? audioMessage}
           </p>
         )}
+        {!result && input === 'mic' && mic.status === 'ready' && <MicMeter nameOf={nameOf} compact />}
         {!result && (
           <>
             <Keyboard
@@ -590,14 +643,31 @@ export default function PracticeBar({
               key={o.value}
               type="button"
               aria-pressed={input === o.value}
-              onClick={() => chooseInput(o.value as Exclude<PracticeInput, 'mic'>)}
+              aria-label={o.short ? o.label : undefined}
+              onClick={() => chooseInput(o.value)}
             >
-              {o.label}
+              {o.short ? (
+                <>
+                  <span className="seg-long">{o.label}</span>
+                  <span className="seg-short">{o.short}</span>
+                </>
+              ) : (
+                o.label
+              )}
             </button>
           ))}
         </div>
 
         {input === 'midi' && <MidiStatus />}
+        {input === 'mic' && (
+          <MicStatus
+            nameOf={nameOf}
+            onRetry={() => void listenMic()}
+            bothHands={hands === 'both'}
+            // Auriculares: solo si algo va a sonar (acompañamiento, o la cuenta y el metrónomo).
+            sounds={withAccompaniment || mode === 'tempo'}
+          />
+        )}
 
         <span className="practice-label">Mano</span>
         <HandPicker value={hands} onChange={setHands} purpose="practice" />
@@ -767,7 +837,13 @@ export default function PracticeBar({
           disabled={!score || loading}
         >
           {loading ? <span className="spinner" aria-hidden="true" /> : <PlayIcon />}
-          {loading ? (input === 'screen' || withAccompaniment ? 'Cargando el piano…' : 'Preparando el sonido…') : 'Empezar'}
+          {loading
+            ? input === 'screen' || withAccompaniment
+              ? 'Cargando el piano…'
+              : input === 'mic'
+                ? 'Preparando el micrófono…'
+                : 'Preparando el sonido…'
+            : 'Empezar'}
         </button>
       </div>
     </div>
@@ -889,6 +965,72 @@ function MidiStatus() {
         </button>
       )}
     </div>
+  )
+}
+
+/**
+ * Micrófono en las opciones (E4-06): el medidor y la nota que escucha, los avisos (una nota por vez,
+ * auriculares) y, si algo falta, el mensaje y "Probar de nuevo".
+ */
+function MicStatus({
+  nameOf,
+  onRetry,
+  bothHands,
+  sounds,
+}: {
+  nameOf: (midi: number) => string
+  onRetry: () => void
+  bothHands: boolean
+  sounds: boolean
+}) {
+  const mic = useMicState()
+  const retry = mic.status !== 'ready' && mic.status !== 'asking' && mic.status !== 'insecure' && mic.status !== 'unsupported'
+  const bad = mic.status !== 'ready' && mic.status !== 'asking' && mic.status !== 'idle'
+  return (
+    <div className="practice-midi practice-mic">
+      {mic.status === 'ready' && <MicMeter nameOf={nameOf} />}
+      {mic.message && (
+        <p className={bad ? 'practice-msg' : 'practice-midi-wait'} role="status">
+          {mic.message}
+        </p>
+      )}
+      {retry && (
+        <button type="button" className="btn btn-secondary practice-btn" onClick={onRetry}>
+          {mic.status === 'idle' ? 'Activar el micrófono' : 'Probar de nuevo'}
+        </button>
+      )}
+      <p className="practice-help practice-mic-help">
+        {MIC_CHORD_HELP}
+        {sounds && <> {MIC_HEADPHONES_HELP}</>}
+        {bothHands && <> {MIC_BOTH_HANDS_HELP}</>}
+      </p>
+    </div>
+  )
+}
+
+/** Medidor chico del micrófono y la nota que escucha ("Escucho: Mi4"), para saber si anda. */
+function MicMeter({ nameOf, compact = false }: { nameOf: (midi: number) => string; compact?: boolean }) {
+  const { level, note } = useMicLevel()
+  const percent = Math.round(level * 100)
+  return (
+    <div className={`mic-meter${compact ? ' is-compact' : ''}`}>
+      <MicIcon />
+      <div className="mic-meter-bar" role="meter" aria-label="Nivel del micrófono" aria-valuemin={0} aria-valuemax={100} aria-valuenow={percent}>
+        <span style={{ width: `${percent}%` }} />
+      </div>
+      <span className="mic-meter-note" aria-live="off">
+        Escucho: <strong>{note === null ? '–' : nameOf(note)}</strong>
+      </span>
+    </div>
+  )
+}
+
+function MicIcon() {
+  return (
+    <Icon>
+      <rect x="9" y="3" width="6" height="11" rx="3" />
+      <path d="M5 11a7 7 0 0 0 14 0M12 18v3" />
+    </Icon>
   )
 }
 
