@@ -20,6 +20,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-11 — Micrófono: una nota por momento  (2026-12-10)
+- `chordMode: 'top'` pasa a `'any'`: con micrófono un paso cuenta con cualquier nota del paso de las manos practicadas (también con "Las dos"); equivocada = altura que no está en el paso (incluida la octava de una nota del paso). Con tempo, cada momento es una nota esperada con sus alturas posibles; con micrófono el resultado cuenta momentos.
+- npm test 199/199, lint y build OK; con micrófono simulado y una Oda con acordes en "Las dos": Esperar 30/30 y Con tempo 30/30 a tiempo.
+
 ### E4-06 — Micrófono como entrada  (2026-12-10)
 - `lib/micPitch.ts`: detector propio McLeod (MPM), bloques de 2048 cada 512, claridad ≥ 0,8, volumen sobre el ruido de fondo, ataque por subida de 6 dB, 3 análisis coincidentes, notas repetidas y saltos de octava sin ataque ignorados. `lib/micInput.ts`: getUserMedia sin eco/ruido/ganancia, AudioWorklet, notas con fuente `'mic'`, mensajes en español, libera el micrófono al salir.
 - En la práctica: entrada "Micrófono" con medidor y "Escucho: Sol4", aviso de acordes y de auriculares, acompañamiento con micrófono apagado de fábrica (preferencia aparte); la app no hace sonar lo detectado.
