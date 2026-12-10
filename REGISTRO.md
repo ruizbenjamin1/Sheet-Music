@@ -20,6 +20,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-05 — Resultado al terminar  (2026-12-10)
+- Tarjeta de resultado: porcentaje (Esperar: bien / (bien + equivocadas); Con tempo: tocadas / (esperadas + equivocadas), redondeado hacia abajo), desglose, tempo medido, los 3 compases con más errores y compases pintados con rojo más fuerte según errores. "Practicar estos compases" (hasta 8 compases, la ventana con más errores) con Repetir.
+- Mejor resultado por partitura, modo y mano en el dispositivo (`partituras.mejores`, solo con la pieza entera). Opciones de Con tempo compactadas con "Ajustes ▾" (375 px a 360 px de ancho, antes ~550).
+- npm test 168/168, lint y build OK; probado en Chromium a 360 y 1280 px claro y oscuro con MIDI simulado y recarga.
+- Pendiente: con Repetir la práctica no termina y no muestra resultado del rango; "Toda la pieza" mide 36 px; no se pueden borrar los mejores.
+
 ### E4-07 — HTTPS en desarrollo  (2026-12-10)
 - `npm run dev:https` (`vite --mode https --host`, puerto 5173) con `@vitejs/plugin-basic-ssl` 2.3.0 (MIT, sin dependencias), solo en ese modo: `npm run dev` y `vite preview` no cambian. El certificado se arma solo en `node_modules/.vite/basic-ssl/` (ignorado por git). Sin service worker en desarrollo.
 - README: "Probar MIDI y micrófono desde el celular" (IP con `ipconfig`, advertencia del certificado en Android e iPhone, iPhone sin MIDI).

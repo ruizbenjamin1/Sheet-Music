@@ -8,10 +8,13 @@ React 19 + Vite + TypeScript en `frontend/`. Sin framework de estilos: CSS propi
 cd frontend
 npm install
 npm run dev      # http://localhost:5173
+npm run dev:https  # https con --host, para probar MIDI y micrófono desde el celular (E4-07; ver README)
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
 npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
 ```
+
+`dev:https` corre Vite en modo `https`: solo en ese modo se activa `@vitejs/plugin-basic-ssl`, que arma un certificado propio en `node_modules/.vite/basic-ssl/` (ignorado por git, dura 30 días). Web MIDI y el micrófono solo andan en contexto seguro (https o localhost).
 
 ## Organización
 

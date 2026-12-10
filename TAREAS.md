@@ -12,7 +12,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
-| 4 | Practicar (MIDI) | 10 | 5 | Abierta |
+| 4 | Practicar (MIDI) | 10 | 6 | Abierta |
 | 5 | Entender (IA) | — | — | Pendiente |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
@@ -121,7 +121,7 @@ Decisiones tomadas por defecto (2026-12-10, Benjamin puede cambiarlas): dos modo
 - [x] **E4-02** `[audio]` Modo Esperar (lógica pura con pruebas): recorre los pasos de `extractScore` de la mano elegida (Las dos / Derecha / Izquierda), espera las notas del paso (acorde: todas apretadas a la vez, sin importar el orden), avanza el cursor, cuenta aciertos y notas equivocadas por compás, y la mano que no se practica puede sonar sola de acompañamiento (opcional). Desde un compás elegido y repetir un rango de compases.
 - [x] **E4-03** `[ui]` Pantalla de práctica: botón "Practicar" en la partitura; elegir entrada, mano y modo; el teclado animado muestra la(s) próxima(s) tecla(s) a tocar, lo que se aprieta (verde bien, rojo mal) y se puede tocar con el dedo (es el teclado en pantalla de E4-01). Las notas equivocadas se marcan en la partitura. Entra en 360 px.
 - [x] **E4-04** `[audio]` Modo Con tempo: cuenta de entrada de un compás, metrónomo que se puede apagar, el cursor avanza a la velocidad elegida y cada nota se califica (ventana de tiempo que se agranda a velocidades lentas). Mide el tempo real al que tocaste. La latencia del teclado/adaptador se puede compensar.
-- [ ] **E4-05** `[ui]` Resultado al terminar: porcentaje de notas bien, a tiempo / temprano / tarde / faltaron, tempo medido, compases con más errores pintados en la partitura y botón "Practicar estos compases". Se guarda el mejor resultado por partitura (en el dispositivo).
+- [x] **E4-05** `[ui]` Resultado al terminar: porcentaje de notas bien, a tiempo / temprano / tarde / faltaron, tempo medido, compases con más errores pintados en la partitura y botón "Practicar estos compases". Se guarda el mejor resultado por partitura (en el dispositivo).
 - [ ] **E4-06** `[audio]` Micrófono como entrada: detectar la altura de lo que suena (una nota por vez, algoritmo propio sin librerías de licencia dudosa), con aviso de que los acordes no se detectan bien (se pide la nota más aguda). Probado con grabaciones de piano generadas con el sampler.
 - [x] **E4-07** `[ui]` HTTPS en desarrollo para probar MIDI y micrófono desde el celular (`npm run dev:https`, certificado propio) y los pasos en `README.md`.
 - [ ] **E4-08** `[test]` Pruebas de la etapa (automáticas + práctica completa con MIDI simulado, teclado en pantalla y micrófono simulado, a 360/390/1280 px).
