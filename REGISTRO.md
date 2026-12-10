@@ -20,6 +20,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-08 y E4-09 — Pruebas y auditoría de la Etapa 4  (2026-12-10)
+- Pruebas: pytest 154/154, npm test 199/199, lint, build, npm audit sin altas (4 moderadas de workbox-build, como antes); humo por http y https (también por la IP). Manual en Chromium a 360/390/1280 px claro y oscuro: las tres entradas, los dos modos, las tres manos, resultado, mejor resultado, salidas limpias y casos de error OK. Fallas: Con tempo, tocar un compás practicando a veces saltea la cuenta (6 de 16); a 360 × 600 la barra de opciones no entra.
+- Auditoría: aprobada con correcciones, 0 bloqueantes; 4 a corregir (misma altura en las dos manos con tempo, opciones viejas al empezar, sesión de audio del iPhone con micrófono, botones de 36 px) y sugerencias. → E4-12 y E4-13.
+
 ### E4-11 — Micrófono: una nota por momento  (2026-12-10)
 - `chordMode: 'top'` pasa a `'any'`: con micrófono un paso cuenta con cualquier nota del paso de las manos practicadas (también con "Las dos"); equivocada = altura que no está en el paso (incluida la octava de una nota del paso). Con tempo, cada momento es una nota esperada con sus alturas posibles; con micrófono el resultado cuenta momentos.
 - npm test 199/199, lint y build OK; con micrófono simulado y una Oda con acordes en "Las dos": Esperar 30/30 y Con tempo 30/30 a tiempo.
