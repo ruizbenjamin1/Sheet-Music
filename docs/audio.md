@@ -173,3 +173,76 @@ type MidiStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'e
 Cuando llegue el micrófono (E4-06), el mensaje de `unsupported` puede sugerirlo en vez del teclado en pantalla.
 
 Pruebas: `tests/noteInput.test.ts` (eventos y notas apretadas con dos fuentes, teclado en pantalla, teclado de la compu con un `EventTarget` y eventos de mentira: mapeo, auto-repeat, Ctrl, campos de texto, octavas y sus límites, `blur`; MIDI con un `MIDIAccess` de mentira: sin Web MIDI, sin contexto seguro, permiso negado, error, nada enchufado, enchufar / desenchufar sin recargar, velocity 0, canal 10, varios teclados y elegir uno, que se recuerde, `stopMidi` y un permiso que llega tarde). Falta probar con el Casio de verdad (E4-10).
+
+## Modo Esperar (E4-02)
+
+La app espera que toques las notas del paso actual; recién ahí avanza el cursor. Dos capas:
+
+- `src/lib/practice.ts`: **lógica pura** (sin Tone ni OSMD), estado inmutable. Pruebas: `tests/practice.test.ts`.
+- `src/lib/waitPractice.ts`: **capa delgada** (`WaitPractice`) que la conecta con `subscribeNoteInput`, el cursor de OSMD y el acompañamiento con el piano compartido. Pruebas: `tests/waitPractice.test.ts` (cursor, entrada y Tone de mentira).
+
+```ts
+// practice.ts — compases desde 0 (como PlayStep.measure y onMeasureTap)
+type WaitOptions = { hands?: HandChoice /* 'both' */; fromMeasure?: number /* 0 */; toMeasure?: number | null /* hasta el final */;
+                     loop?: boolean /* false */; chordMode?: 'all' | 'top' /* 'all' */ }
+createWaitSession(score: PlayScore, options?: WaitOptions): WaitState
+waitNoteEvent(state: WaitState, e: { type: 'on' | 'off'; midi: number; source?: string }): WaitState   // un NoteEvent sirve tal cual
+expectedNotes(score, step, hands, chordMode): ExpectedNote[]
+accuracy(state): number | null                       // % de notas bien = correct / (correct + wrong)
+
+WaitState = {
+  step: number | null          // paso actual = posición del cursor de OSMD; null si terminó o no había nada
+  measure: number | null
+  expected: { midi, hand }[]   // lo que hay que tocar ahora (para pintar en el teclado animado)
+  hit: number[]                // alturas esperadas ya tocadas en este paso (y apretadas)
+  pressed: { midi, ok }[]      // teclas apretadas ahora: ok = su último ataque estuvo bien (verde / rojo)
+  lastWrong: { midi, step, measure, seq } | null   // seq cambia con cada equivocada
+  measures: { measure, correct, wrong }[]          // uno por compás con notas para tocar en el rango
+  correct, wrong, round /* 1, 2… al repetir */, finished, moves /* sube con cada avance */
+  practiceSteps, position, startStep, endStep, hands, options
+  accompaniment: { midi, hand, length, at, step }[] // notas de la otra mano que pasaron en esta transición
+}
+
+// waitPractice.ts
+new WaitPractice(osmd, score, options?: WaitOptions & { accompaniment?: boolean; speed?: number /* % */ }, deps?)
+  .start()            // escucha las notas, lleva el cursor al paso actual, toca la introducción
+  .getState() / .subscribe(fn)    // para useSyncExternalStore
+  .restart(cambios?)  // sesión nueva (otra mano, rango, repetir…), contadores a cero
+  .setAccompaniment(on) / .setSpeed(pct)
+  .dispose()          // deja de escuchar, descarta el acompañamiento, apaga sus teclas
+useWaitPractice(practice | null): WaitState | null
+```
+
+**Cómo se cumple un paso.**
+- Las notas esperadas son las del paso de las manos practicadas. Con `chordMode: 'top'` (micrófono, E4-06) alcanza con la **más aguda de cada mano**; las otras notas de ese acorde no cuentan como error.
+- El paso se cumple cuando **todas** las alturas esperadas están apretadas **a la vez** y cada una fue **atacada después de que el paso pasó a ser el actual**. Orden libre. Si se suelta una antes de completar, hay que volver a apretarla.
+- Una nota que sigue apretada del paso anterior **no vale** para el siguiente aunque sea la misma altura (Mi Mi): hay que soltarla y volver a tocarla. Tocar legato (apretar la siguiente sin soltar la anterior) sí vale.
+- Ligaduras: `extractScore` ya las une (la nota ligada no aparece en el paso siguiente), así que no se vuelve a pedir y mantenerla apretada no es error.
+- La misma altura en las dos manos (con "Las dos") se toca una sola vez.
+- Un `'on'` nuevo cuenta como ataque aunque la altura ya estuviera apretada (así lo avisa `noteInput`). Cada altura guarda qué fuentes la tienen apretada: sigue apretada hasta que la sueltan todas.
+- Al cumplirse, `correct` suma las notas del paso (un acorde de 3 = 3) en el compás del paso.
+
+**Notas equivocadas.** Cualquier ataque de una altura que no es del paso actual (también una nota de la mano que no se practica, o la del paso siguiente tocada antes de tiempo) suma 1 a `wrong` en el compás del paso actual, se marca en `lastWrong` y en `pressed` (`ok: false`), y **no frena**. Dejarla apretada no suma más; volver a tocarla, sí. Después de terminar no se cuenta nada.
+
+**Pasos que se saltan.** Los pasos sin notas de la mano practicada (solo la otra mano, silencios, notas ligadas) se saltan solos. Sus notas de la otra mano van a `accompaniment`, con `at` = cuándo (en redondas desde el avance, sumando lo que dura cada paso hasta el siguiente): primero las de la otra mano del paso que se acaba de tocar (`at: 0`, suenan con lo que tocaste) y después las de los saltados. En el estado inicial, `accompaniment` trae lo de antes del primer paso del rango (introducción). Con "Las dos" siempre está vacío.
+
+**Rango y repetir.** `fromMeasure` empieza en el primer paso de ese compás (`firstStepOfMeasure`; con repeticiones, la primera vez que pasa). Con `toMeasure`, se recorren los pasos desde ahí **mientras el compás esté dentro del rango** (una repetición dentro del rango se toca; una que salta afuera corta). Sin `toMeasure`, hasta el final de la pieza. Si no hay notas de esa mano en el rango (o el compás no existe), la sesión nace `finished` con `practiceSteps` vacío: la pantalla tiene que decirlo. Con `loop`, al terminar el rango vuelve al primero: `round` sube y los contadores **siguen sumando** (`restart()` los pone en cero). Al dar la vuelta, `accompaniment` trae lo que queda hasta el final del rango y la introducción del rango.
+
+**Capa `WaitPractice`.**
+- **Cursor**: va **derecho al paso que hay que tocar** apenas se cumple el anterior (hacia adelante con `cursor.next()` + `show()`; para atrás, al dar la vuelta o al `restart`, con `moveCursorToStep`). En este modo el cursor marca lo que hay que tocar, no lo que suena.
+- **Acompañamiento** (si `accompaniment: true` y el piano ya cargó: usa `toneIfLoaded()` y `loadedSampler()`; si no, no suena y en desarrollo se loguea): en cada avance se programan las notas de `accompaniment` en el **Transport** (`position = 0`, tempo = el de la partitura × `speed`, ticks como en `schedulePlayback`) y se arranca. Cada nota suena con `triggerAttackRelease` en el `time` del Transport y prende / apaga su tecla en `activeKeys` con `Draw.schedule` en ese mismo `time` y en `time + duración` (lo que se ve coincide con lo que suena). Cada grupo suena una sola vez (Tone 15 puede disparar dos veces un evento).
+- **El que avanza es el que toca**: cada avance descarta lo que quedaba programado del anterior y todavía no sonó (`transport.cancel()`, sin cortar lo que ya suena). Si tocás más rápido que el tempo, esas notas del acompañamiento no suenan. Apagar el acompañamiento también descarta lo programado. Se frena con `stopTransport` (nunca `stop()` sobre un Transport frenado, E3-11) y solo si hubo algo programado.
+- **No hace sonar lo que toca el usuario**: eso lo hace la pantalla, solo con `'screen'` y `'computer'` (ver "Entrada de notas").
+- Usa el mismo Transport que el reproductor: **mientras se practica, el reproductor no tiene que estar sonando** (la pantalla lo frena antes con `stopAudio`).
+- `dispose()`: deja de escuchar, descarta lo programado, `Draw.cancel()`, `releaseAll()` y `clearActiveKeys()`. Llamarlo al salir de la pantalla, al cambiar la partitura (`osmd` nuevo o `null`) o antes de crear otra.
+
+**Lo que tiene que hacer la pantalla (E4-03).**
+1. `score = extractScore(osmd)` (deja el cursor al principio) y `new WaitPractice(osmd, score, { hands, fromMeasure, toMeasure, loop, chordMode, accompaniment, speed })`; `start()`; `useWaitPractice(practice)` para el estado. `dispose()` en el cleanup del efecto.
+2. Si el acompañamiento está prendido, preparar el piano **en un clic** ("Empezar"): `unlockAppleAudio()` + `ensureRunning(tone)` sin `await` antes, y después `loadPiano(tone)` (como `prime()` de `useEditAudio`). Hasta que carga, el acompañamiento no suena (la introducción se pierde: mejor llamar `start()` / `restart()` cuando ya cargó).
+3. Teclado animado: pintar `expected` (con su mano) como "próximas teclas"; `pressed` en verde (`ok`) o rojo; `activeKeys` sigue mostrando lo que suena del acompañamiento. `lastWrong.seq` sirve para animar de nuevo la misma tecla.
+4. Partitura: marcar las equivocadas por compás con `measures` (o `lastWrong.measure`). Progreso: `position` / `practiceSteps.length`, `round`.
+5. Cambiar mano, rango o repetir: `restart({ ... })`. Velocidad del acompañamiento: `setSpeed`.
+6. `finished` con `practiceSteps.length === 0`: avisar que no hay notas de esa mano en esos compases.
+7. Hacer sonar las notas del teclado en pantalla y de la compu (no las del MIDI).
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): la introducción de la otra mano suena al empezar; el acompañamiento pendiente se descarta si se avanza antes de que suene; una nota de la mano que no se practica cuenta como equivocada; los contadores suman entre vueltas.

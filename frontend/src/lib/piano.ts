@@ -5,9 +5,9 @@
  * de Corregir. `disposePiano()` lo libera al salir de la pantalla.
  */
 import type { Sampler } from 'tone'
-import { clearActiveKeys } from './activeKeys'
-import { isAppleMobile } from './audioUnlock'
-import { SALAMANDER_BASE_URL, salamanderUrls, stopTransport } from './playback'
+import { clearActiveKeys } from './activeKeys.ts'
+import { isAppleMobile } from './audioUnlock.ts'
+import { SALAMANDER_BASE_URL, salamanderUrls, stopTransport } from './playback.ts'
 
 export type ToneModule = typeof import('tone')
 export type SamplesState = 'sin pedir' | 'cargando' | 'cargados' | 'error'
