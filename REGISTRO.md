@@ -20,6 +20,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-02 — Modo Esperar  (2026-12-10)
+- `lib/practice.ts` (lógica pura): pide las notas de la mano elegida en cada paso, avanza cuando están todas apretadas a la vez (cada una apretada después de que el paso empezó: una nota sostenida del paso anterior hay que volver a tocarla; legato vale), cuenta aciertos y equivocadas por compás, salta pasos sin notas de esa mano, rango de compases y repetir. `chordMode: 'top'` para el micrófono.
+- `lib/waitPractice.ts`: conecta con la entrada de notas, mueve el cursor y hace sonar el acompañamiento de la otra mano (opcional) con las teclas sincronizadas.
+- npm test 123/123 (19 nuevas), lint y build OK. Docs: `docs/audio.md` "Modo Esperar (E4-02)".
+- Decisiones por defecto: suena la introducción de la otra mano; si tocás más rápido que el tempo se pierde acompañamiento; una nota de la mano no practicada cuenta como error; con repetir los contadores suman.
+
 ### E4-01 — Entrada de notas  (2026-12-10)
 - `lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" con fuentes teclado MIDI (Web MIDI: permiso, elegir teclado y recordarlo, enchufar y desenchufar sin recargar, canal 10 ignorado, velocity 0 = soltar, tiempo del `timeStamp` del mensaje), teclado en pantalla y teclado de la compu (A…K = Do a Do, Z/X octava). Mensajes en español para sin MIDI (iPhone/Safari), página no segura, permiso negado y nada enchufado. No hace sonar nada: la pantalla de práctica hará sonar el piano solo para pantalla y compu.
 - npm test 104/104 (17 nuevas con MIDI simulado), lint y build OK. Docs: `docs/audio.md` "Entrada de notas (E4-01)".

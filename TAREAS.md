@@ -12,7 +12,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
-| 4 | Practicar (MIDI) | 10 | 1 | Abierta |
+| 4 | Practicar (MIDI) | 10 | 2 | Abierta |
 | 5 | Entender (IA) | — | — | Pendiente |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
@@ -118,7 +118,7 @@ Datos (2026-12-10): el Casio CT-670 sale por MIDI DIN de 5 pines, así que neces
 Decisiones tomadas por defecto (2026-12-10, Benjamin puede cambiarlas): dos modos, **Esperar** (la app no avanza hasta que tocás la nota o el acorde entero de la mano elegida; una nota equivocada se marca pero no frena) y **Con tempo** (el cursor avanza solo, con cuenta de entrada y metrónomo, y cada nota se califica: a tiempo, temprano, tarde, faltó o equivocada). Con micrófono, en los acordes alcanza con la nota más aguda de la mano elegida. Con el teclado MIDI la app no hace sonar el piano (suena el Casio); con el teclado en pantalla, sí.
 
 - [x] **E4-01** `[audio]` Entrada de notas (`lib/noteInput.ts`): una sola interfaz de "nota apretada / soltada" con tres fuentes: teclado MIDI (Web MIDI, pedir permiso, elegir el dispositivo, enchufar y desenchufar sin recargar, ignorar canal 10 y velocity 0 = soltar), teclado en pantalla y teclado de la compu (para probar sin el Casio). Mensajes claros en español si el navegador no tiene MIDI (iPhone, Safari) o si no hay nada enchufado. Pruebas con un MIDI simulado.
-- [ ] **E4-02** `[audio]` Modo Esperar (lógica pura con pruebas): recorre los pasos de `extractScore` de la mano elegida (Las dos / Derecha / Izquierda), espera las notas del paso (acorde: todas apretadas a la vez, sin importar el orden), avanza el cursor, cuenta aciertos y notas equivocadas por compás, y la mano que no se practica puede sonar sola de acompañamiento (opcional). Desde un compás elegido y repetir un rango de compases.
+- [x] **E4-02** `[audio]` Modo Esperar (lógica pura con pruebas): recorre los pasos de `extractScore` de la mano elegida (Las dos / Derecha / Izquierda), espera las notas del paso (acorde: todas apretadas a la vez, sin importar el orden), avanza el cursor, cuenta aciertos y notas equivocadas por compás, y la mano que no se practica puede sonar sola de acompañamiento (opcional). Desde un compás elegido y repetir un rango de compases.
 - [ ] **E4-03** `[ui]` Pantalla de práctica: botón "Practicar" en la partitura; elegir entrada, mano y modo; el teclado animado muestra la(s) próxima(s) tecla(s) a tocar, lo que se aprieta (verde bien, rojo mal) y se puede tocar con el dedo (es el teclado en pantalla de E4-01). Las notas equivocadas se marcan en la partitura. Entra en 360 px.
 - [ ] **E4-04** `[audio]` Modo Con tempo: cuenta de entrada de un compás, metrónomo que se puede apagar, el cursor avanza a la velocidad elegida y cada nota se califica (ventana de tiempo que se agranda a velocidades lentas). Mide el tempo real al que tocaste. La latencia del teclado/adaptador se puede compensar.
 - [ ] **E4-05** `[ui]` Resultado al terminar: porcentaje de notas bien, a tiempo / temprano / tarde / faltaron, tempo medido, compases con más errores pintados en la partitura y botón "Practicar estos compases". Se guarda el mejor resultado por partitura (en el dispositivo).
