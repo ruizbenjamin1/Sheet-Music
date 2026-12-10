@@ -20,6 +20,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-01 — Entrada de notas  (2026-12-10)
+- `lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" con fuentes teclado MIDI (Web MIDI: permiso, elegir teclado y recordarlo, enchufar y desenchufar sin recargar, canal 10 ignorado, velocity 0 = soltar, tiempo del `timeStamp` del mensaje), teclado en pantalla y teclado de la compu (A…K = Do a Do, Z/X octava). Mensajes en español para sin MIDI (iPhone/Safari), página no segura, permiso negado y nada enchufado. No hace sonar nada: la pantalla de práctica hará sonar el piano solo para pantalla y compu.
+- npm test 104/104 (17 nuevas con MIDI simulado), lint y build OK. Docs: `docs/audio.md` "Entrada de notas (E4-01)".
+- Decisión por defecto: con varios teclados enchufados y ninguno elegido, escucha a todos. Pedal de sustain ignorado por ahora.
+
 ### E3-09 a E3-11 — Correcciones de la auditoría y las pruebas de la Etapa 3  (2026-12-03)
 - Preferencias que cambian aunque localStorage esté lleno; menú "Do Re Mi | C D E" a 44 px; colores de mano con contraste ≥ 3:1 (claro azul #2563eb / naranja #d9650a; oscuro #3366e6 / #c2570c); nombres con la mano de la primera clave; gris de los Do a #55515c. `npm audit fix` (cross-spawn 7.1.2; quedan 4 moderadas de workbox-build, como en la Etapa 2).
 - "Reproducir" después de Detener arrancaba a veces en el compás 3: Tone 15 borra el stop anterior si se llama `stop()` con el Transport ya frenado. `stopTransport()` solo frena si hace falta; 0 fallas en 24 corridas (antes 1 de 20).
