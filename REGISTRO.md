@@ -20,6 +20,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-04 — Modo Con tempo  (2026-12-10)
+- `lib/tempo.ts` (pura) y `lib/tempoPractice.ts`: cuenta de entrada de un compás (4, 3, 2, 1 a la vista), metrónomo con `MembraneSynth` (se puede apagar, se recuerda), cursor, acompañamiento y clics con el reloj de Tone. Cada nota: a tiempo (± max(120 ms, 12 % de negra)), temprano / tarde (± max(250 ms, 30 % de negra)), faltó o equivocada. Tempo medido por regresión ("♩ = N"). Latencia 0–300 ms (se recuerda) y velocidad propia 25–150 %.
+- npm test 158/158, lint y build OK; en Chromium con MIDI simulado a tiempo / tarde / temprano / faltantes las calificaciones salieron exactas, clics cada 0,600 s a ♩ = 100 y cursor dentro de un cuadro.
+- Decisiones por defecto: la cuenta suena siempre; lo tocado durante la cuenta no cuenta; "mal" = equivocadas + faltaron; el metrónomo sigue el compás del inicio.
+- Pendiente: las opciones de Con tempo miden ~550 px a 360 px (compactar en E4-05); usa un campo privado de Tone para `getOutputTimestamp` (con respaldo).
+
 ### E4-03 — Pantalla de práctica  (2026-12-10)
 - Botón "Practicar" (modo como Corregir, frena el reproductor). Opciones: tocás con En pantalla o Teclado MIDI (conectar, elegir teclado, mensajes), teclado de la compu siempre activo con ayuda, mano, modo (Con tempo deshabilitado hasta E4-04), acompañamiento, repetir y desde qué compás (el tocado antes, o tocar uno mientras se practica).
 - Teclado: próximas teclas con borde y punto del color de la mano, apretadas verde/rojo (≥ 3,4:1), tocable con varios dedos sin mover la página; a 360 px entran las dos manos de la Oda. Suena el piano para pantalla y compu, no para MIDI. Compases con errores en rojo suave. Al terminar "¡Terminaste! X de Y notas bien."
