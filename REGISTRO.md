@@ -20,6 +20,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E4-06 — Micrófono como entrada  (2026-12-10)
+- `lib/micPitch.ts`: detector propio McLeod (MPM), bloques de 2048 cada 512, claridad ≥ 0,8, volumen sobre el ruido de fondo, ataque por subida de 6 dB, 3 análisis coincidentes, notas repetidas y saltos de octava sin ataque ignorados. `lib/micInput.ts`: getUserMedia sin eco/ruido/ganancia, AudioWorklet, notas con fuente `'mic'`, mensajes en español, libera el micrófono al salir.
+- En la práctica: entrada "Micrófono" con medidor y "Escucho: Sol4", aviso de acordes y de auriculares, acompañamiento con micrófono apagado de fábrica (preferencia aparte); la app no hace sonar lo detectado.
+- Medido: Salamander Do2–Do7 119/122 (fallan repeticiones suaves de graves), demora 45–73 ms; con micrófono simulado, Esperar 30/30 y Con tempo 30/30 a tiempo. Límites: de La1 a Re7; acordes no dan la nota más aguda.
+- npm test 197/197, lint y build OK.
+
 ### E4-05 — Resultado al terminar  (2026-12-10)
 - Tarjeta de resultado: porcentaje (Esperar: bien / (bien + equivocadas); Con tempo: tocadas / (esperadas + equivocadas), redondeado hacia abajo), desglose, tempo medido, los 3 compases con más errores y compases pintados con rojo más fuerte según errores. "Practicar estos compases" (hasta 8 compases, la ventana con más errores) con Repetir.
 - Mejor resultado por partitura, modo y mano en el dispositivo (`partituras.mejores`, solo con la pieza entera). Opciones de Con tempo compactadas con "Ajustes ▾" (375 px a 360 px de ancho, antes ~550).
