@@ -9,10 +9,12 @@ import { CatalogCard, MoreButton, Rail, RailItem, RailSkeleton, SectionHead } fr
 import Cover from './Cover'
 import HeroScore from './HeroScore'
 import { FlameIcon, PlayIcon } from './icons'
-import OpenPanel, { type OpenActions } from './OpenPanel'
+import OpenPanel, { OpenQuick, type OpenActions } from './OpenPanel'
 
 type Props = {
   open: OpenActions
+  /** Abre la hoja "Abrir una partitura" (el tablero en el celular solo muestra una fila compacta). */
+  onOpenSheet: () => void
   /** Las últimas abiertas que todavía se pueden abrir, la más reciente primero. */
   recents: RecentEntry[]
   onContinue: (entry: RecentEntry) => void
@@ -92,7 +94,9 @@ export default function HomeTab(props: Props) {
         ) : (
           <WeekCard progress={progress} onNavigate={onNavigate} standalone />
         )}
-        <OpenPanel {...open} />
+        {/* En el celular, una fila compacta que abre la hoja; desde 900 px, el panel entero. */}
+        <OpenQuick {...open} onOpenSheet={props.onOpenSheet} className="home-open-quick" />
+        <OpenPanel {...open} className="home-open-full" />
         {last && progress.sessions > 0 && <WeekCard progress={progress} onNavigate={onNavigate} />}
       </div>
 

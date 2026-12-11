@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type DragEvent } from 'react'
-import { CameraIcon, CloseIcon, CodeFileIcon, FileIcon, PlayIcon } from './icons'
+import { CameraIcon, CloseIcon, CodeFileIcon, FileIcon, PlayIcon, PlusIcon } from './icons'
 
 export const MAX_UPLOAD_MB = 20
 const SCAN_ACCEPT = 'application/pdf,.pdf,image/png,image/jpeg,image/webp'
@@ -39,7 +39,8 @@ export default function OpenPanel({
   backendDown,
   titleId = 'open-title',
   heading = true,
-}: OpenActions & { titleId?: string; heading?: boolean }) {
+  className = '',
+}: OpenActions & { titleId?: string; heading?: boolean; className?: string }) {
   const [dragging, setDragging] = useState(false)
   const pick = (handler: (file: File) => void) => (e: ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]
@@ -56,7 +57,7 @@ export default function OpenPanel({
   }
   return (
     <section
-      className={`open-panel${dragging ? ' is-dragging' : ''}`}
+      className={`open-panel${dragging ? ' is-dragging' : ''}${className ? ` ${className}` : ''}`}
       aria-labelledby={heading ? titleId : undefined}
       aria-label={heading ? undefined : 'Abrir una partitura'}
       onDragOver={(e) => {
@@ -146,6 +147,51 @@ export default function OpenPanel({
 }
 
 /** El mismo panel en una hoja (desde la barra lateral o Mis partituras). Se cierra con Esc o tocando afuera. */
+/**
+ * "Abrir una partitura" compacto, para el tablero del inicio en el celular (D-06): un botón que
+ * abre la hoja con todas las formas y, en pantallas táctiles, la cámara directo.
+ */
+export function OpenQuick({
+  onScan,
+  touch,
+  backendDown,
+  onOpenSheet,
+  className = '',
+}: Pick<OpenActions, 'onScan' | 'touch' | 'backendDown'> & { onOpenSheet: () => void; className?: string }) {
+  const camera = touch && !backendDown
+  return (
+    <section className={`open-quick${className ? ` ${className}` : ''}`} aria-label="Abrir una partitura">
+      <div className="open-quick-row">
+        <button type="button" className="btn btn-primary btn-lg open-quick-main" onClick={onOpenSheet} aria-haspopup="dialog">
+          <PlusIcon />
+          Abrir partitura
+        </button>
+        {camera && (
+          <label className="btn btn-secondary btn-lg open-quick-camera" aria-label="Sacar una foto">
+            <input
+              type="file"
+              className="visually-hidden"
+              accept="image/*"
+              capture="environment"
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                e.target.value = ''
+                if (file) onScan(file)
+              }}
+            />
+            <CameraIcon />
+          </label>
+        )}
+      </div>
+      {backendDown && (
+        <p className="open-quick-note" role="status">
+          El servidor de lectura no responde: por ahora podés abrir un MusicXML o el ejemplo.
+        </p>
+      )}
+    </section>
+  )
+}
+
 export function OpenSheet({ onClose, ...actions }: OpenActions & { onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {

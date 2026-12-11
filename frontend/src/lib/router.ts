@@ -10,7 +10,14 @@
  */
 
 export type TabName = 'inicio' | 'descubrir' | 'mis-partituras' | 'progreso'
-export type Route = { name: TabName } | { name: 'partitura' } | { name: 'leyendo' }
+/**
+ * `partitura` lleva el id si la abierta está guardada (`#/partitura/<id>`): así se vuelve a abrir al
+ * recargar. Las que no están guardadas (ejemplo, catálogo sin corregir) van sin id.
+ */
+export type Route = { name: TabName } | { name: 'partitura'; id?: string } | { name: 'leyendo' }
+
+/** Ids de partituras guardadas (`crypto.randomUUID` o el armado a mano de `newScoreId`). */
+const SCORE_ID = /^[A-Za-z0-9-]{1,80}$/
 
 export const TABS: readonly TabName[] = ['inicio', 'descubrir', 'mis-partituras', 'progreso']
 
@@ -32,10 +39,13 @@ export function parseRoute(hash: string): Route {
   } catch {
     return { name: 'inicio' }
   }
-  const path = raw
-    .replace(/[?#].*$/, '')
-    .replace(/\/+$/, '')
-    .toLowerCase()
+  const clean = raw.replace(/[?#].*$/, '').replace(/\/+$/, '')
+  const withId = /^partitura\/(.+)$/i.exec(clean)
+  if (withId) {
+    // El id respeta mayúsculas; si no tiene la forma de un id, la partitura sin id (va al inicio).
+    return SCORE_ID.test(withId[1]) ? { name: 'partitura', id: withId[1] } : { name: 'partitura' }
+  }
+  const path = clean.toLowerCase()
   for (const [name, p] of Object.entries(PATHS) as [Route['name'], string][]) {
     if (p === path) return { name } as Route
   }
@@ -43,7 +53,13 @@ export function parseRoute(hash: string): Route {
 }
 
 export function routeHref(route: Route): string {
+  if (route.name === 'partitura' && route.id) return `#/partitura/${encodeURIComponent(route.id)}`
   return `#/${PATHS[route.name]}`
+}
+
+/** Si dos rutas son la misma (nombre e id). */
+export function sameRoute(a: Route, b: Route): boolean {
+  return routeHref(a) === routeHref(b)
 }
 
 export function isTab(route: Route): route is { name: TabName } {
@@ -57,7 +73,7 @@ let current: Route = typeof location === 'undefined' ? { name: 'inicio' } : pars
 
 function update() {
   const next = parseRoute(location.hash)
-  if (next.name === current.name) return
+  if (sameRoute(next, current)) return
   current = next
   for (const l of listeners) l()
 }
@@ -66,7 +82,7 @@ if (typeof window !== 'undefined') {
   // El botón atrás / adelante (y escribir la URL a mano). Pueden llegar los dos eventos juntos:
   // solo cuenta el primero que cambia algo.
   const onHistory = () => {
-    if (parseRoute(location.hash).name !== current.name) withTransition(update)
+    if (!sameRoute(parseRoute(location.hash), current)) withTransition(update)
   }
   window.addEventListener('popstate', onHistory)
   window.addEventListener('hashchange', onHistory)

@@ -184,14 +184,14 @@ Navegación (pestañas abajo en el celular · barra lateral desde 1024 px)
 
 Herramientas (pantalla completa, sin navegación, con "Volver" = atrás)
 ├── Leyendo           #/leyendo          lectura de foto / PDF, con Cancelar
-└── Partitura         #/partitura        reproducir · Entender · Practicar · Corregir · menú ⋯
+└── Partitura         #/partitura[/id]   reproducir · Entender · Practicar · Corregir · menú ⋯
     (Abrir una partitura también vive en una hoja: botón de la barra lateral y "Abrir" en Mis partituras)
 ```
 
 ### Decisiones
 
 - **Secciones vs. herramienta.** Las cuatro secciones son lugares para elegir qué hacer; la partitura es donde se hace. La partitura no lleva la navegación: necesita todo el alto para el papel, el teclado y las barras de abajo, y una barra de pestañas encima del reproductor sería un tercer piso de controles. Se sale con "Volver" o con el atrás del celular (las rutas viven en el historial).
-- **Cuatro pestañas, no cinco.** "Abrir una partitura" no es una pestaña: es una acción. Vive donde se la busca (el inicio, como panel principal; la barra lateral, como botón; Mis partituras, como "Abrir") en el mismo panel ordenado: lo principal (foto o archivo) arriba, el interruptor de manuscrita justo abajo porque cambia cómo se lee, y después MusicXML y el ejemplo. En la compu se puede soltar un archivo.
+- **Cuatro pestañas, no cinco.** "Abrir una partitura" no es una pestaña: es una acción. Vive donde se la busca (el inicio, como panel principal la primera vez y en la compu, y como fila compacta —"Abrir partitura" + cámara— en el tablero del celular, para que no empuje lo propio hacia abajo; la barra lateral, como botón; Mis partituras, como "Abrir") en el mismo panel ordenado: lo principal (foto o archivo) arriba, el interruptor de manuscrita justo abajo porque cambia cómo se lee, y después MusicXML y el ejemplo. En la compu se puede soltar un archivo.
 - **Inicio = tablero, no folleto.** Quien vuelve quiere seguir: primero "Seguí donde dejaste" con su tapa y su mejor resultado. La presentación (la pieza animada y "Sacale una foto…") queda para la primera vez, cuando todavía no hay nada propio que mostrar.
 - **Progreso solo con datos reales.** Se guarda cada práctica terminada (IndexedDB) y de ahí salen racha, días y mejores resultados. Sin prácticas, un estado vacío que invita a practicar; nada de números de ejemplo. La racha se celebra con poco: un fueguito bermellón, sin medallas ni sonidos.
 - **Colecciones armadas con datos.** Para empezar, Piezas cortas, Un paso más, Desafíos y Por compositor salen del índice del catálogo (nivel, compases, compositor); no hay listas a mano que envejezcan.

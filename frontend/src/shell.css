@@ -1197,6 +1197,49 @@
   }
 }
 
+/* Abrir una partitura en el tablero: fila compacta en el celular, panel entero desde 900 px. */
+.open-quick {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.open-quick-row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.open-quick-main {
+  flex: 1;
+  min-height: 56px;
+}
+
+.open-quick-camera {
+  flex: none;
+  width: 56px;
+  min-height: 56px;
+  padding: 0;
+}
+
+.open-quick-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--fs-sm);
+}
+
+.home-grid > .home-open-full {
+  display: none;
+}
+
+@media (min-width: 900px) {
+  .home-grid > .home-open-quick {
+    display: none;
+  }
+
+  .home-grid > .home-open-full {
+    display: flex;
+  }
+}
+
 .continue {
   display: grid;
   grid-template-columns: 104px minmax(0, 1fr);

@@ -62,7 +62,7 @@ import {
   type ScoreSummary,
 } from './lib/library'
 import { summarize, type PieceRef, type PracticeOutcome, type PracticeRecord } from './lib/progress'
-import { getRoute, goBack, isTab, navigate, setRouteFlush, subscribeRoute, type TabName } from './lib/router'
+import { getRoute, goBack, isTab, navigate, sameRoute, setRouteFlush, subscribeRoute, type Route, type TabName } from './lib/router'
 import { liveRecents, parseRecents, withRecent } from './lib/shelf'
 import { unlockAppleAudio } from './lib/audioUnlock'
 import { connectMic } from './lib/micInput'
@@ -662,18 +662,20 @@ export default function App() {
     }
   }
 
-  async function openSaved(id: string) {
+  /** Abre una guardada. Devuelve si la pudo abrir. */
+  async function openSaved(id: string): Promise<boolean> {
     resetMessages()
     try {
       const saved = await getScore(id)
       if (!saved) {
         setError('Esa partitura ya no está guardada en este dispositivo.')
         setLibraryVersion((v) => v + 1)
-        return
+        return false
       }
-      openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved, source: 'saved' })
+      return openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved, source: 'saved' })
     } catch {
       setError('No pude abrir esa partitura guardada. Probá de nuevo; si sigue fallando, recargá la página.')
+      return false
     }
   }
 
@@ -893,15 +895,27 @@ export default function App() {
 
   // La pantalla manda en la URL: abrir una partitura deja "#/partitura" en el historial (así el
   // botón atrás del celular vuelve a la sección), y la lectura, "#/leyendo".
+  // Si la partitura está guardada, la URL lleva su id ("#/partitura/<id>") y al recargar se vuelve
+  // a abrir; si no (ejemplo, catálogo sin corregir), va sin id. Cuando se guarda por primera vez o
+  // se pasa a otra guardada (versión fácil, "Ver la original"), se reemplaza la URL.
+  const scoreRouteId =
+    // (persistedRef se llena antes de `setSaveState('saved')`, que redibuja.)
+    screen.name === 'score' && persistedRef.current.has(screen.id) ? screen.id : undefined
   const prevScreenRef = useRef(screen.name)
   useEffect(() => {
     const prev = prevScreenRef.current
     prevScreenRef.current = screen.name
-    if (prev === screen.name) return
-    if (screen.name === 'reading') navigate({ name: 'leyendo' }, { transition: false })
-    else if (screen.name === 'score') navigate({ name: 'partitura' }, { replace: prev === 'reading', transition: false })
-    else if (!isTab(getRoute())) goBack({ name: 'inicio' })
-  }, [screen.name])
+    const now = getRoute()
+    if (screen.name === 'reading') {
+      if (prev !== 'reading') navigate({ name: 'leyendo' }, { transition: false })
+    } else if (screen.name === 'score') {
+      const target: Route = scoreRouteId ? { name: 'partitura', id: scoreRouteId } : { name: 'partitura' }
+      if (sameRoute(now, target)) return
+      // Desde la lectura, o si ya se estaba en la partitura (se guardó, o al recargar): sin dejar
+      // otra entrada en el historial.
+      navigate(target, { replace: prev !== 'home' || now.name === 'partitura', transition: false })
+    } else if (prev !== screen.name && !isTab(now)) goBack({ name: 'inicio' })
+  }, [screen.name, scoreRouteId])
 
   // Y la URL manda en la pantalla: atrás (o "Volver") desde la partitura o la lectura vuelve a la
   // sección. Entrar directo a "#/partitura" sin nada abierto (por ejemplo, al recargar) va al inicio.
@@ -909,12 +923,29 @@ export default function App() {
   useEffect(() => {
     leaveRef.current = leaveScore
   })
+  const openSavedRef = useRef(openSaved)
+  const restoringRef = useRef<string | null>(null)
+  useEffect(() => {
+    openSavedRef.current = openSaved
+  })
   useEffect(() => {
     if (isTab(route)) {
       if (screen.name === 'reading') abortRef.current?.abort()
       else if (screen.name === 'score') leaveRef.current()
     } else if (screen.name === 'home') {
-      navigate({ name: 'inicio' }, { replace: true, transition: false })
+      const toHome = () => navigate({ name: 'inicio' }, { replace: true, transition: false })
+      // Una guardada ("#/partitura/<id>", por ejemplo al recargar): se vuelve a abrir. Si ya no
+      // está o no se puede abrir, al inicio con el error.
+      if (route.name === 'partitura' && route.id) {
+        const id = route.id
+        if (restoringRef.current === id) return // ya se está abriendo (React en modo estricto corre esto dos veces)
+        restoringRef.current = id
+        openSavedRef.current(id).then((ok) => {
+          restoringRef.current = null
+          const now = getRoute()
+          if (!ok && now.name === 'partitura' && now.id === id) toHome()
+        })
+      } else toHome()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia la ruta
   }, [route])
@@ -1872,6 +1903,7 @@ export default function App() {
       {tab === 'inicio' && (
         <HomeTab
           open={openActions}
+          onOpenSheet={() => setOpenSheet(true)}
           recents={recents}
           onContinue={(entry) => void openRef(entry.ref)}
           progress={progress}
