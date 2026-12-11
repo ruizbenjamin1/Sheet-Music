@@ -12,8 +12,8 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
-| 5 | Entender (IA) | 13 | 1 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
-| 5 | Entender (IA) | 8 | 0 | Abierta |
+| 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
+| 5 | Entender (IA) | 8 | 1 | Abierta |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
