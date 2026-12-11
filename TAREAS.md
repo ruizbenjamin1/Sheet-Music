@@ -15,7 +15,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
 | 5 | Entender (IA) | 9 | 8 | Cerrada (falta la prueba de Benjamin, E5-08) |
 | 6 | Descubrir (catálogo) | 6 | 5 | Cerrada (falta la prueba de Benjamin, E6-05) |
-| 7 | Simplificar | — | — | Pendiente |
+| 7 | Simplificar | 4 | 0 | Abierta |
 | 8 | Manuscritas | — | — | Pendiente |
 | 9 | Escalar | — | — | Pendiente |
 | D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | — | — | Pendiente |
@@ -163,7 +163,15 @@ Regla: solo obras de **dominio público o CC0** (o licencias libres que permitan
 - [ ] **E6-05** `[yo]` (no bloquea el cierre) Benjamin busca y abre una pieza del catálogo y cuenta si le sirve.
 
 ## Etapa 7 — Simplificar
-Versión fácil de cualquier pieza con music21.
+
+Objetivo: una versión más fácil de cualquier pieza, para empezar por ahí y después pasar a la original.
+
+Decisiones tomadas por defecto (2026-12-11, Benjamin puede cambiarlas): tres niveles. **1** = sin adornos, acordes de la derecha reducidos a la nota de arriba y de la izquierda a la de abajo. **2** = lo anterior y la izquierda toca solo la nota base del acorde en los tiempos fuertes; ritmos de la derecha sin figuras más cortas que la corchea. **3** = melodía de la derecha y una nota de bajo por compás, ritmos a negras. Opción de pasar a una tonalidad fácil (Do, Sol, Fa o La menor). La versión fácil es una partitura aparte, enlazada a la original. Benjamin pidió ahorrar tokens: pocas tareas y una sola pasada de revisión.
+
+- [ ] **E7-01** `[omr]` `POST /api/simplify` (`{musicxml, level: 1|2|3, transpose: bool}`) con music21 y el análisis de E5-01: devuelve el MusicXML simplificado (compases completos, mismo compás y número de compases, título con "(versión fácil N)"), con pytest.
+- [ ] **E7-02** `[ui]` "Versión fácil" en el menú ⋯ y en las piezas difíciles de Descubrir: elegir nivel y si se pasa a una tonalidad fácil; abre la versión como partitura aparte guardada en "Tus partituras" con un enlace "Ver la original" (y desde la original, a sus versiones). Funciona con todo lo demás (tocar, practicar, entender, digitación).
+- [ ] **E7-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada).
+- [ ] **E7-04** `[yo]` (no bloquea el cierre) Benjamin prueba una versión fácil de una pieza del catálogo y cuenta si le sirve.
 
 ## Etapa 8 — Manuscritas
 Lectura de partituras escritas a mano con un LLM con visión.
