@@ -6,6 +6,7 @@ import { catalogQuery, parsePieces, pieceDetails, safeUrl, searchCatalog } from 
 test('catalogQuery: solo manda lo que hay', () => {
   assert.equal(catalogQuery('', null), '/api/catalog')
   assert.equal(catalogQuery(' bach ', 'fácil'), '/api/catalog?q=bach&level=f%C3%A1cil')
+  assert.equal(catalogQuery('', null, ' Erik Satie '), '/api/catalog?composer=Erik+Satie')
 })
 
 test('safeUrl: solo http(s)', () => {

@@ -3,9 +3,12 @@
 // Una base `partituras` con el almacén `scores` (clave `id`). Cada registro guarda el
 // MusicXML que devolvió la lectura (`originalXml`), el corregido actual (`musicxml`) y los
 // compases dudosos que todavía no se revisaron. Desde la versión 2 (E5-04) también el almacén
-// `explanations` (clave `key`): la explicación de cada partitura. Sin librerías: IndexedDB a mano
-// con promesas.
+// `explanations` (clave `key`): la explicación de cada partitura. Desde la versión 3 (D-06), el
+// almacén `practice` (clave numérica automática, índice `at`): cada práctica terminada, para la
+// sección Progreso. Subir de versión solo agrega almacenes: lo guardado antes queda igual.
+// Sin librerías: IndexedDB a mano con promesas.
 import type { SavedExplanation } from './explain.ts'
+import { cleanRecords, type PracticeRecord } from './progress.ts'
 
 /** Un compás que la lectura marcó como dudoso (ver `doubtful_measures` en docs/arquitectura.md). */
 export type Doubtful = {
@@ -43,16 +46,25 @@ export type SavedScore = {
 /** Crédito de una pieza del catálogo. */
 export type SavedCredit = { composer: string; license: string; license_url: string; source: string; source_url: string }
 
-/** Lo que muestra la lista "Tus partituras" (sin los MusicXML). */
-export type ScoreSummary = Pick<SavedScore, 'id' | 'title' | 'composer' | 'createdAt' | 'updatedAt'> & {
+/** Lo que muestra "Mis partituras" (sin los MusicXML). */
+export type ScoreSummary = Pick<
+  SavedScore,
+  'id' | 'title' | 'composer' | 'createdAt' | 'updatedAt' | 'originalId' | 'easyLevel' | 'easyTranspose'
+> & {
   doubtfulCount: number
+  /** Si viene del catálogo. */
+  fromCatalog: boolean
 }
 
 const DB_NAME = 'partituras'
-const DB_VERSION = 2
+const DB_VERSION = 3
 const STORE = 'scores'
 /** Explicaciones de la pieza (E5-04), una por partitura (clave = `scoreKey` del MusicXML original). */
 const EXPLAIN_STORE = 'explanations'
+/** Prácticas terminadas (D-06), para Progreso. */
+const PRACTICE_STORE = 'practice'
+/** Cuántas prácticas se guardan como mucho (las más viejas se borran). */
+export const MAX_PRACTICES = 2000
 
 let dbPromise: Promise<IDBDatabase> | null = null
 /** Conexiones que se cerraron solas (Safari las pierde, por ejemplo al volver de segundo plano). */
@@ -71,6 +83,10 @@ function openDb(): Promise<IDBDatabase> {
       const db = req.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' })
       if (!db.objectStoreNames.contains(EXPLAIN_STORE)) db.createObjectStore(EXPLAIN_STORE, { keyPath: 'key' })
+      if (!db.objectStoreNames.contains(PRACTICE_STORE)) {
+        const practice = db.createObjectStore(PRACTICE_STORE, { keyPath: 'id', autoIncrement: true })
+        practice.createIndex('at', 'at')
+      }
     }
     req.onsuccess = () => {
       const db = req.result
@@ -169,6 +185,10 @@ export async function listScores(): Promise<ScoreSummary[]> {
       createdAt: s.createdAt,
       updatedAt: s.updatedAt,
       doubtfulCount: s.doubtful?.length ?? 0,
+      originalId: s.originalId,
+      easyLevel: s.easyLevel,
+      easyTranspose: s.easyTranspose,
+      fromCatalog: !!s.credit,
     }))
     .sort((a, b) => b.updatedAt - a.updatedAt)
 }
@@ -186,6 +206,28 @@ export async function saveExplanation(saved: SavedExplanation): Promise<void> {
 export async function getExplanation(key: string): Promise<SavedExplanation | null> {
   const found = await withStore('readonly', (store) => store.get(key) as IDBRequest<SavedExplanation | undefined>, EXPLAIN_STORE)
   return found ?? null
+}
+
+/** Guarda una práctica terminada (D-06). Si hay demasiadas, borra las más viejas. */
+export async function savePractice(record: PracticeRecord): Promise<void> {
+  // Sin `id`: lo pone IndexedDB (autoincremental).
+  const rest: PracticeRecord = { ...record }
+  delete rest.id
+  await withStore('readwrite', (store) => store.add(rest), PRACTICE_STORE)
+  const count = await withStore('readonly', (store) => store.count(), PRACTICE_STORE)
+  if (count <= MAX_PRACTICES) return
+  const keys = await withStore(
+    'readonly',
+    (store) => store.index('at').getAllKeys(null, count - MAX_PRACTICES) as IDBRequest<IDBValidKey[]>,
+    PRACTICE_STORE,
+  )
+  for (const key of keys) await withStore('readwrite', (store) => store.delete(key), PRACTICE_STORE)
+}
+
+/** Todas las prácticas guardadas (sin las mal formadas), de la más vieja a la más nueva. */
+export async function listPractice(): Promise<PracticeRecord[]> {
+  const all = await withStore('readonly', (store) => store.index('at').getAll() as IDBRequest<unknown[]>, PRACTICE_STORE)
+  return cleanRecords(all)
 }
 
 /** Las versiones fáciles guardadas de una partitura (por nivel; sin tocar el resto de la base). */

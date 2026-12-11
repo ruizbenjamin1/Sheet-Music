@@ -10,12 +10,15 @@ import {
   listEasyVersions,
   saveEasyVersion,
   getScore,
+  listPractice,
   listScores,
   musicXmlFilename,
+  savePractice,
   newScoreId,
   saveScore,
   type SavedScore,
 } from '../src/lib/library.ts'
+import type { PracticeRecord } from '../src/lib/progress.ts'
 
 const XML = '<?xml version="1.0"?><score-partwise version="4.0"><part-list/></score-partwise>'
 
@@ -250,4 +253,83 @@ test('versión fácil: si la original ya estaba guardada con correcciones, no se
   await saveScore(score('orig', 5000, { title: 'Corregida' }))
   await saveEasyVersion(score('orig', 9000, { title: 'Otra' }), XML, 2, false)
   assert.equal((await getScore('orig'))?.title, 'Corregida')
+})
+
+// ---------- D-06: base versión 3 (prácticas) ----------
+
+test('migración 2 → 3: lo guardado antes sigue y aparece el almacén de prácticas', async () => {
+  // Una base de la versión 2 (scores + explanations) con una partitura.
+  await new Promise<void>((resolve, reject) => {
+    const req = indexedDB.open('partituras', 2)
+    req.onupgradeneeded = () => {
+      req.result.createObjectStore('scores', { keyPath: 'id' })
+      req.result.createObjectStore('explanations', { keyPath: 'key' })
+    }
+    req.onsuccess = () => {
+      const db = req.result
+      const tx = db.transaction(['scores', 'explanations'], 'readwrite')
+      tx.objectStore('scores').put(score('vieja', 5))
+      tx.objectStore('explanations').put({ key: 'k', text: 'x' })
+      tx.oncomplete = () => {
+        db.close()
+        resolve()
+      }
+      tx.onerror = () => reject(tx.error)
+    }
+    req.onerror = () => reject(req.error)
+  })
+  const list = await listScores()
+  assert.deepEqual(
+    list.map((s) => s.id),
+    ['vieja'],
+  )
+  assert.deepEqual(await listPractice(), [])
+  await savePractice(practice(10))
+  assert.equal((await listPractice()).length, 1)
+  assert.equal((await getScore('vieja'))?.title, 'Partitura vieja')
+})
+
+function practice(at: number, extra: Partial<PracticeRecord> = {}): PracticeRecord {
+  return {
+    at,
+    key: 'k',
+    title: 'Oda',
+    composer: '',
+    ref: { kind: 'sample' },
+    mode: 'wait',
+    hands: 'both',
+    percent: 90,
+    correct: 9,
+    wrong: 1,
+    whole: true,
+    first: 1,
+    last: 8,
+    ...extra,
+  }
+}
+
+test('prácticas: se guardan con id propio y se listan de la más vieja a la más nueva', async () => {
+  await savePractice(practice(30, { id: 999 }))
+  await savePractice(practice(10))
+  await savePractice(practice(20, { mode: 'tempo', onTime: 3, early: 1, late: 0 }))
+  const list = await listPractice()
+  assert.deepEqual(
+    list.map((r) => r.at),
+    [10, 20, 30],
+  )
+  assert.ok(list.every((r) => typeof r.id === 'number'))
+  assert.notEqual(list[2].id, 999)
+  assert.equal(list[1].onTime, 3)
+})
+
+test('listScores trae lo que agrupa Mis partituras (versión fácil y si viene del catálogo)', async () => {
+  const credit = { composer: 'X', license: 'CC0', license_url: '', source: '', source_url: '' }
+  await saveScore(score('o', 10, { credit }))
+  await saveScore(score('v', 20, { originalId: 'o', easyLevel: 2, easyTranspose: true }))
+  const [v, o] = await listScores()
+  assert.equal(v.originalId, 'o')
+  assert.equal(v.easyLevel, 2)
+  assert.equal(v.easyTranspose, true)
+  assert.equal(o.fromCatalog, true)
+  assert.equal(v.fromCatalog, false)
 })

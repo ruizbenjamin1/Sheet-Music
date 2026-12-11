@@ -31,10 +31,11 @@ export const LEVELS: { value: CatalogLevel; label: string }[] = [
 export const CATALOG_DOWN = 'No pude cargar el catálogo. Revisá tu conexión y probá de nuevo en un rato.'
 
 /** Los parámetros del pedido; lo vacío no se manda. */
-export function catalogQuery(q: string, level: CatalogLevel | null): string {
+export function catalogQuery(q: string, level: CatalogLevel | null, composer = ''): string {
   const params = new URLSearchParams()
   if (q.trim()) params.set('q', q.trim())
   if (level) params.set('level', level)
+  if (composer.trim()) params.set('composer', composer.trim())
   const text = params.toString()
   return `/api/catalog${text ? `?${text}` : ''}`
 }
@@ -65,10 +66,15 @@ export function parsePieces(body: unknown): CatalogPiece[] {
   )
 }
 
-export async function searchCatalog(q: string, level: CatalogLevel | null, signal?: AbortSignal): Promise<CatalogPiece[]> {
+export async function searchCatalog(
+  q: string,
+  level: CatalogLevel | null,
+  signal?: AbortSignal,
+  composer = '',
+): Promise<CatalogPiece[]> {
   let res: Response
   try {
-    res = await fetch(`${API}${catalogQuery(q, level)}`, { signal })
+    res = await fetch(`${API}${catalogQuery(q, level, composer)}`, { signal })
   } catch (e) {
     if (signal?.aborted || (e instanceof DOMException && e.name === 'AbortError')) {
       throw new DOMException('Cancelado', 'AbortError')
@@ -81,6 +87,28 @@ export async function searchCatalog(q: string, level: CatalogLevel | null, signa
   } catch {
     throw new Error(CATALOG_DOWN)
   }
+}
+
+let allPieces: Promise<CatalogPiece[]> | null = null
+
+/**
+ * El catálogo entero (para las colecciones de Descubrir y las recomendadas del inicio). Se pide una
+ * vez y se comparte entre secciones; si falla, la próxima vez se vuelve a pedir.
+ */
+export function loadCatalog(): Promise<CatalogPiece[]> {
+  if (!allPieces) {
+    const promise = searchCatalog('', null)
+    allPieces = promise
+    promise.catch(() => {
+      if (allPieces === promise) allPieces = null
+    })
+  }
+  return allPieces
+}
+
+/** 1, 2 o 3 según el nivel (para los puntitos). */
+export function levelRank(level: string): 1 | 2 | 3 {
+  return level === 'difícil' ? 3 : level === 'intermedia' ? 2 : 1
 }
 
 export async function getCatalogXml(id: string, signal?: AbortSignal): Promise<string> {
