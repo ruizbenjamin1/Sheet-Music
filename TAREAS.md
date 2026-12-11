@@ -18,7 +18,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
 | 8 | Manuscritas | 5 | 4 | Cerrada (falta la prueba de Benjamin, E8-04) |
 | 9 | Escalar | — | — | Pendiente (espera decisiones de hosting y presupuesto) |
-| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 5 | 4 | Cerrada (falta que Benjamin la mire, D-04) |
+| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 7 | 4 | Reabierta: rediseño de la organización (D-06) |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -197,4 +197,6 @@ Pedido de Benjamin (2026-12-11): trabajar como un diseñador profesional, con li
 - [x] **D-02** `[ui]` Pasada por todas las pantallas con la nueva identidad: inicio con una pieza visual protagonista (puede ser 3D o animada), partitura y reproductor, práctica, entender, Descubrir, versión fácil y manuscritas; transiciones y microanimaciones; arreglar lo anotado (título cortado a 360 px, números de compás pegados a los dedos).
 - [x] **D-05** `[ui]` Corrección de la auditoría: color del texto de ejemplo en los buscadores (no llegaba a AA en oscuro), contraste de los interruptores apagados, foco visible en el menú ⋯, aviso de la partitura cortado en el celular, enlaces de crédito más fáciles de tocar y estilos que ya no se usan.
 - [x] **D-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada): todo lo anterior sigue andando, contraste, 44 px, 360 px, claro y oscuro, reducir movimiento, peso del build y tiempo de carga, licencias.
+- [ ] **D-06** `[ui]` Rediseño de la organización (Benjamin, 2026-12-11: "medio básico, le falta hasta organización"): la app pasa de una página larga a una app con navegación (barra de pestañas abajo en el celular, lateral en la compu): **Inicio** (seguir donde dejaste, abrir una partitura, recomendadas), **Descubrir** (colecciones, compositores, niveles), **Mis partituras** (grilla con miniaturas, buscar, ordenar, versiones agrupadas) y **Progreso** si hay datos reales de práctica. Portadas y miniaturas generadas de cada pieza, jerarquía visual clara y transiciones entre secciones.
+- [ ] **D-07** `[test]` Pruebas y auditoría del rediseño (una sola pasada).
 - [ ] **D-04** `[yo]` (no bloquea el cierre) Benjamin mira el diseño y dice qué cambiar, incluido el nombre.
