@@ -148,3 +148,17 @@ test('recommend: del nivel elegido, primero las que no abrió', () => {
     ['Dos', 'Uno'],
   )
 })
+
+test('filterCatalog: palabras, nivel y compositor', async () => {
+  const { filterCatalog } = await import('../src/lib/shelf.ts')
+  const all = [
+    { ...piece('Minueto en sol', 'fácil', 3, 10, 'Christian Petzold') },
+    { ...piece('Vals en si menor', 'intermedia', 4, 10, 'Frédéric Chopin') },
+    { ...piece('Nocturno', 'difícil', 5, 10, 'Frédéric Chopin') },
+  ]
+  assert.deepEqual(filterCatalog(all, 'chopin', null, null).map((p) => p.id), ['Vals en si menor', 'Nocturno'])
+  assert.deepEqual(filterCatalog(all, 'frederic vals', null, null).map((p) => p.id), ['Vals en si menor'])
+  assert.deepEqual(filterCatalog(all, '', 'difícil', null).map((p) => p.id), ['Nocturno'])
+  assert.deepEqual(filterCatalog(all, '', null, 'Christian Petzold').map((p) => p.id), ['Minueto en sol'])
+  assert.equal(filterCatalog(all, 'nada', null, null).length, 0)
+})

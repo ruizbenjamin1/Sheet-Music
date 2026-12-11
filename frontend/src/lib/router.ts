@@ -109,7 +109,8 @@ export function goBack(fallback: Route) {
 
 // ---------- Transición entre secciones ----------
 
-type ViewTransitionDoc = Document & { startViewTransition?: (cb: () => void) => unknown }
+type Transition = { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> }
+type ViewTransitionDoc = Document & { startViewTransition?: (cb: () => void) => Transition }
 let flush: (fn: () => void) => void = (fn) => fn()
 
 /** React pasa acá su `flushSync`, así la transición fotografía la pantalla nueva ya dibujada. */
@@ -129,7 +130,10 @@ function withTransition(change: () => void) {
     return
   }
   try {
-    doc.startViewTransition(() => flush(change))
+    const t = doc.startViewTransition(() => flush(change))
+    // Si llega otra navegación antes de que termine, el navegador la saltea (rechaza estas promesas):
+    // no es un error, el cambio igual se hace.
+    for (const p of [t?.ready, t?.finished, t?.updateCallbackDone]) p?.catch(() => {})
   } catch {
     change()
   }

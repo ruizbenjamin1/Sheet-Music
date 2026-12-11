@@ -202,3 +202,25 @@ export function recommend(
   const fresh = ofLevel.filter((p) => !seen.has(fold(p.title)))
   return (fresh.length > 0 ? fresh : ofLevel).slice(0, count)
 }
+
+/**
+ * Filtra el catálogo en el dispositivo (ya está entero en memoria): todas las palabras en el título
+ * o el compositor, el nivel y el compositor exacto. Mismo criterio que el buscador del backend.
+ */
+export function filterCatalog(
+  pieces: readonly CatalogPiece[],
+  query: string,
+  level: CatalogLevel | null,
+  composer: string | null,
+): CatalogPiece[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  return pieces
+    .filter((p) => !level || p.difficulty.level === level)
+    .filter((p) => !composer || p.composer === composer)
+    .filter((p) => {
+      if (words.length === 0) return true
+      const text = fold(`${p.title} ${p.composer}`)
+      return words.every((w) => text.includes(w))
+    })
+    .sort((a, b) => a.difficulty.score - b.difficulty.score || fold(a.title).localeCompare(fold(b.title)))
+}

@@ -30,6 +30,11 @@ export const BEST_RESULTS_PREF = 'partituras.mejores'
 
 /** Digitación en la partitura, el teclado y la práctica: '1' sí, '0' no (E5-05). */
 export const FINGERING_PREF = 'partituras.digitacion'
+/** Las últimas partituras abiertas (JSON; ver `lib/shelf.ts`, "Seguí donde dejaste") (D-06). */
+export const RECENTS_PREF = 'partituras.recientes'
+/** Nivel para las recomendadas del inicio: 'fácil', 'intermedia' o 'difícil' (D-06). */
+export const LEVEL_PREF = 'partituras.nivel'
+
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
 

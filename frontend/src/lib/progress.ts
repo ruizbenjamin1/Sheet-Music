@@ -162,7 +162,13 @@ export type ProgressSummary = {
   pieces: PieceProgress[]
   /** Las últimas prácticas, la más nueva primero. */
   recent: PracticeRecord[]
+  /** Los últimos 7 días y las últimas 12 semanas (84 días), del más viejo a hoy. */
+  week: { key: string; at: number; sessions: number }[]
+  calendar: { key: string; at: number; sessions: number }[]
 }
+
+/** Días del calendario de Progreso. */
+export const CALENDAR_DAYS = 84
 
 export function summarize(records: readonly PracticeRecord[], now = Date.now(), recentCount = 8): ProgressSummary {
   return {
@@ -171,6 +177,8 @@ export function summarize(records: readonly PracticeRecord[], now = Date.now(), 
     streak: streak(records, now),
     pieces: piecesProgress(records),
     recent: [...records].sort((a, b) => b.at - a.at).slice(0, recentCount),
+    week: lastDays(records, 7, now),
+    calendar: lastDays(records, CALENDAR_DAYS, now),
   }
 }
 

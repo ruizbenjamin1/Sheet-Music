@@ -71,6 +71,7 @@ import {
 import { clampSpeed, MAX_SPEED, MIN_SPEED, nudgeSpeed, realTempo } from '../lib/scorePrefs'
 import { MAX_LATENCY_MS } from '../lib/tempo'
 import type { PracticeAudio } from '../lib/practiceSession'
+import type { PracticeOutcome } from '../lib/progress'
 import { meterAt, usePracticeState, TempoPractice } from '../lib/tempoPractice'
 import { WaitPractice } from '../lib/waitPractice'
 import HandPicker from './HandPicker'
@@ -98,6 +99,8 @@ type Props = {
   touch: boolean
   /** "Listo" / "Salir": volver al reproductor. */
   onDone: () => void
+  /** Al terminar una práctica con algo para contar (una vez por final): para guardarla en Progreso (D-06). */
+  onResult?: (outcome: PracticeOutcome) => void
   /** Mostrar el dedo en las próximas teclas y en las que suenan, si la nota lo tiene (E5-05). */
   fingers?: boolean
 }
@@ -151,6 +154,7 @@ export default function PracticeBar({
   scoreKey,
   touch,
   onDone,
+  onResult,
   fingers = false,
 }: Props) {
   const [input, setInput] = usePref(PRACTICE_INPUT_PREF, INPUT_CHOICES)
@@ -278,8 +282,10 @@ export default function PracticeBar({
   const errors = useMemo(() => measureHeat(state?.measures), [state])
   const errorsKey = errors.map((e) => `${e.measure}:${e.level}`).join(',')
   const onErrorsRef = useRef(onErrorMeasures)
+  const onResultRef = useRef(onResult)
   useEffect(() => {
     onErrorsRef.current = onErrorMeasures
+    onResultRef.current = onResult
   })
   useEffect(() => {
     onErrorsRef.current(errors)
@@ -299,12 +305,26 @@ export default function PracticeBar({
     wasFinishedRef.current = true
     const s: PracticeState = practice.getState()
     const percent = resultPercent(s)
+    const tempo = 'mode' in s && s.mode === 'tempo' ? s : null
+    const whole = coversWholePiece(s.measures, score, s.options.hands)
+    const span = sessionSpan(s.measures)
+    if (percent !== null && span) {
+      onResultRef.current?.({
+        mode: tempo ? 'tempo' : 'wait',
+        hands: s.options.hands,
+        percent,
+        correct: s.correct,
+        wrong: s.wrong,
+        ...(tempo ? { onTime: tempo.onTime, early: tempo.early, late: tempo.late, missed: tempo.missed, speed: tempo.options.speed } : {}),
+        whole,
+        first: span.first + 1,
+        last: span.last + 1,
+      })
+    }
     if (percent === null || !scoreKey) {
       setOutcome(null)
       return
     }
-    const tempo = 'mode' in s && s.mode === 'tempo' ? s : null
-    const whole = coversWholePiece(s.measures, score, s.options.hands)
     const slot = bestSlot(tempo ? 'tempo' : 'wait', s.options.hands)
     const store = parseBestStore(readPref(BEST_RESULTS_PREF))
     setOutcome(compareBest(percent, bestFrom(store, scoreKey, slot), whole))

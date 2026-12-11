@@ -111,3 +111,13 @@ test('sessionLabel', () => {
   assert.equal(sessionLabel({ mode: 'tempo', hands: 'right', speed: 75 }), 'Con tempo al 75 % · mano derecha')
   assert.equal(sessionLabel({ mode: 'tempo', hands: 'left', speed: 100 }), 'Con tempo · mano izquierda')
 })
+
+test('summarize: semana y calendario terminan hoy', () => {
+  const s = summarize([rec(day(11)), rec(day(5))], day(11, 20))
+  assert.equal(s.week.length, 7)
+  assert.equal(s.week[6].key, '2026-12-11')
+  assert.equal(s.week[6].sessions, 1)
+  assert.equal(s.week[0].sessions, 1)
+  assert.equal(s.calendar.length, 84)
+  assert.equal(s.calendar.filter((d) => d.sessions > 0).length, 2)
+})

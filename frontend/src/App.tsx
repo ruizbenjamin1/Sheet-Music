@@ -2,14 +2,17 @@ import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
-  type ChangeEvent,
   type ReactNode,
 } from 'react'
+import { flushSync } from 'react-dom'
+import AppShell from './components/AppShell'
 import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
 import ExplainPanel, { type MeasureTap } from './components/ExplainPanel'
@@ -17,10 +20,29 @@ import Discover, { CreditLinks } from './components/Discover'
 import EasyDialog, { type EasyLevel } from './components/EasyDialog'
 import HandPicker from './components/HandPicker'
 import HeroScore from './components/HeroScore'
+import HomeTab from './components/HomeTab'
 import Keyboard from './components/Keyboard'
+import LibraryTab from './components/LibraryTab'
+import Menu from './components/Menu'
+import { MAX_UPLOAD_MB, OpenSheet, type OpenActions } from './components/OpenPanel'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import PracticeBar from './components/PracticeBar'
-import type { CatalogCredit, CatalogPiece } from './lib/catalog'
+import ProgressTab from './components/ProgressTab'
+import {
+  BackIcon,
+  CheckIcon,
+  CloseIcon,
+  DownloadIcon,
+  ExplainIcon,
+  KeyboardIcon,
+  NextIcon,
+  PencilIcon,
+  PracticeIcon,
+  PrevIcon,
+  ZoomInIcon,
+  ZoomOutIcon,
+} from './components/icons'
+import { getCatalogXml, LEVELS, loadCatalog, type CatalogCredit, type CatalogLevel, type CatalogPiece } from './lib/catalog'
 import { getHealth, readScore, requestFingering, requestSimplify, type JobStatus } from './lib/api'
 import { countSuggestedFingerings, stripSuggestedFingerings } from './lib/fingering'
 import { downloadMusicXml } from './lib/download'
@@ -29,14 +51,19 @@ import {
   deleteScore,
   getScore,
   listEasyVersions,
+  listPractice,
   listScores,
   saveEasyVersion,
   newScoreId,
+  savePractice,
   saveScore,
   type Doubtful,
   type SavedScore,
   type ScoreSummary,
 } from './lib/library'
+import { summarize, type PieceRef, type PracticeOutcome, type PracticeRecord } from './lib/progress'
+import { getRoute, goBack, isTab, navigate, setRouteFlush, subscribeRoute, type TabName } from './lib/router'
+import { liveRecents, parseRecents, withRecent } from './lib/shelf'
 import { unlockAppleAudio } from './lib/audioUnlock'
 import { connectMic } from './lib/micInput'
 import { connectMidi } from './lib/noteInput'
@@ -47,8 +74,12 @@ import {
   KEYBOARD_PREF,
   NAME_STYLE_PREF,
   PRACTICE_INPUT_PREF,
+  LEVEL_PREF,
   readPref,
+  RECENTS_PREF,
   SCORE_NAMES_PREF,
+  setPref,
+  subscribePrefs,
   useFlagPref,
   usePref,
 } from './lib/prefs'
@@ -73,8 +104,11 @@ import type { ErrorMeasure, ExplainMarks } from './components/ScoreView'
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
 
+// La transición entre secciones fotografía la pantalla nueva ya dibujada (ver lib/router.ts).
+setRouteFlush((fn) => flushSync(fn))
+
 const SAMPLE_URL = '/samples/oda-a-la-alegria.musicxml'
-const MAX_UPLOAD_MB = 20
+const LEVEL_VALUES = LEVELS.map((l) => l.value)
 /** Zoom del usuario sobre el automático (ver ScoreView). */
 const ZOOM_LEVELS = [0.7, 0.85, 1, 1.2, 1.45, 1.75]
 /** Cuántas versiones se guardan para deshacer. */
@@ -128,6 +162,8 @@ type ScoreScreen = {
   originalId?: string
   easyLevel?: number
   easyTranspose?: boolean
+  /** De dónde se abrió, para volver a abrirla (Seguí donde dejaste, Progreso) si no se guarda. */
+  origin: PieceRef | null
 }
 
 type OpenOptions = {
@@ -141,6 +177,8 @@ type OpenOptions = {
   /** De dónde viene (para el mensaje si el MusicXML está roto). */
   source: ScoreSource
   credit?: CatalogCredit
+  /** Id en el catálogo, si viene de ahí. */
+  catalogId?: string
 }
 
 type ScoreSource = 'file' | 'server' | 'saved' | 'sample' | 'catalog'
@@ -200,22 +238,6 @@ function stripExtension(name: string): string {
 /** Lo que se compara para saber si hay algo nuevo para guardar. */
 function saveKey(s: Pick<SavedScore, 'id' | 'musicxml' | 'title' | 'composer' | 'doubtful'>): string {
   return JSON.stringify([s.id, s.title, s.composer, s.doubtful.map((d) => d.measure)]) + s.musicxml
-}
-
-/** "hoy, 14:32", "ayer, 9:05", "12 nov." o "12 nov. 2025". */
-function formatSavedDate(ms: number): string {
-  const d = new Date(ms)
-  const now = new Date()
-  const startOfDay = (x: Date) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime()
-  const days = Math.round((startOfDay(now) - startOfDay(d)) / 86_400_000)
-  const time = d.toLocaleTimeString('es-AR', { hour: 'numeric', minute: '2-digit', hourCycle: 'h23' })
-  if (days === 0) return `hoy, ${time}`
-  if (days === 1) return `ayer, ${time}`
-  return d.toLocaleDateString('es-AR', {
-    day: 'numeric',
-    month: 'short',
-    year: d.getFullYear() === now.getFullYear() ? undefined : 'numeric',
-  })
 }
 
 function doubtCountText(n: number): string {
@@ -319,6 +341,29 @@ export default function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [downloadError, setDownloadError] = useState<string | null>(null)
 
+  // ---------- Secciones (D-06) ----------
+  const route = useSyncExternalStore(subscribeRoute, getRoute)
+  const tab: TabName = isTab(route) ? route.name : 'inicio'
+  const [libraryLoaded, setLibraryLoaded] = useState(false)
+  const [practices, setPractices] = useState<PracticeRecord[]>([])
+  const [practicesLoaded, setPracticesLoaded] = useState(false)
+  const progress = useMemo(() => summarize(practices), [practices])
+  const recentsRaw = useSyncExternalStore(subscribePrefs, () => readPref(RECENTS_PREF))
+  const savedIds = useMemo(() => new Set(library.map((s) => s.id)), [library])
+  const recents = useMemo(
+    () => (libraryLoaded ? liveRecents(parseRecents(recentsRaw), savedIds) : []),
+    [recentsRaw, savedIds, libraryLoaded],
+  )
+  const [level, setLevel] = usePref<CatalogLevel>(LEVEL_PREF, LEVEL_VALUES)
+  const [catalog, setCatalog] = useState<CatalogPiece[] | null>(null)
+  const [catalogError, setCatalogError] = useState<string | null>(null)
+  const [catalogTry, setCatalogTry] = useState(0)
+  const [opening, setOpening] = useState<string | null>(null)
+  const openingAbort = useRef<AbortController | null>(null)
+  const [openSheet, setOpenSheet] = useState(false)
+  const [easyCatalog, setEasyCatalog] = useState<CatalogPiece | null>(null)
+  const [easySaved, setEasySaved] = useState<ScoreSummary | null>(null)
+
   useEffect(() => {
     let alive = true
     getHealth()
@@ -369,7 +414,7 @@ export default function App() {
    * Muestra una partitura (nueva o guardada), sin historial de deshacer. Si el MusicXML está
    * cortado o dañado no la abre: muestra el error en el inicio y devuelve `false`.
    */
-  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved, source, credit }: OpenOptions): boolean {
+  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved, source, credit, catalogId }: OpenOptions): boolean {
     const current = checkMusicXml(saved?.musicxml ?? musicxml)
     if (!current.ok) {
       setError(brokenMessage(source, current.reason))
@@ -393,6 +438,9 @@ export default function App() {
     setEditMessage(null)
     setMenuOpen(false)
     setSaveState('idle')
+    setOpenSheet(false)
+    setEasyCatalog(null)
+    setEasySaved(null)
     if (saved) {
       persistedRef.current.add(saved.id)
       lastSaveKeyRef.current = saveKey(saved)
@@ -413,6 +461,13 @@ export default function App() {
       originalId: saved?.originalId,
       easyLevel: saved?.easyLevel,
       easyTranspose: saved?.easyTranspose,
+      origin: saved
+        ? { kind: 'saved', id: saved.id }
+        : catalogId
+          ? { kind: 'catalog', id: catalogId }
+          : source === 'sample'
+            ? { kind: 'sample' }
+            : null,
     })
     return true
   }
@@ -501,7 +556,7 @@ export default function App() {
     }
   }, [])
 
-  // "Tus partituras" en el inicio.
+  // Mis partituras y las prácticas (Progreso), cada vez que se vuelve a las secciones.
   useEffect(() => {
     if (screen.name !== 'home') return
     let alive = true
@@ -512,6 +567,14 @@ export default function App() {
         console.warn('No se pudo leer lo guardado', err)
         if (alive) setLibrary([])
       })
+      .finally(() => alive && setLibraryLoaded(true))
+    listPractice()
+      .then((list) => alive && setPractices(list))
+      .catch((err: unknown) => {
+        console.warn('No se pudieron leer las prácticas', err)
+        if (alive) setPractices([])
+      })
+      .finally(() => alive && setPracticesLoaded(true))
     return () => {
       alive = false
     }
@@ -614,8 +677,14 @@ export default function App() {
     }
   }
 
-  async function removeSaved(item: ScoreSummary) {
-    if (!window.confirm(`¿Borrar «${item.title}» de este dispositivo? No se puede deshacer.`)) return
+  async function removeSaved(item: ScoreSummary, versions = 0) {
+    const extra =
+      versions === 1
+        ? ' Su versión fácil queda guardada aparte.'
+        : versions > 1
+          ? ` Sus ${versions} versiones fáciles quedan guardadas aparte.`
+          : ''
+    if (!window.confirm(`¿Borrar «${item.title}» de este dispositivo? No se puede deshacer.${extra}`)) return
     resetMessages()
     try {
       await deleteScore(item.id)
@@ -637,11 +706,9 @@ export default function App() {
     }
   }
 
-  async function handleScan(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = '' // para poder elegir el mismo archivo otra vez
-    if (!file) return
+  async function handleScan(file: File) {
     resetMessages()
+    setOpenSheet(false)
 
     if (file.size > MAX_UPLOAD_MB * 1024 * 1024) {
       setError(`El archivo pesa más de ${MAX_UPLOAD_MB} MB. Probá con uno más liviano o con menos páginas.`)
@@ -680,11 +747,9 @@ export default function App() {
     }
   }
 
-  async function handleMusicXml(e: ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
+  async function handleMusicXml(file: File) {
     resetMessages()
+    setOpenSheet(false)
 
     if (/\.mxl$/i.test(file.name)) {
       setError('Los MusicXML comprimidos (.mxl) todavía no se pueden abrir. Exportalo como .musicxml sin comprimir.')
@@ -706,6 +771,7 @@ export default function App() {
 
   async function handleSample() {
     resetMessages()
+    setOpenSheet(false)
     try {
       const res = await fetch(SAMPLE_URL)
       if (!res.ok) throw new Error()
@@ -730,7 +796,50 @@ export default function App() {
       persist: false,
       source: 'catalog',
       credit: { composer, license, license_url, source, source_url },
+      catalogId: piece.id,
     })
+  }
+
+  /** Baja una pieza del catálogo y la abre (la ficha muestra "abriendo" mientras tanto). */
+  async function openCatalogPiece(piece: CatalogPiece) {
+    if (opening) return
+    resetMessages()
+    openingAbort.current?.abort()
+    const controller = new AbortController()
+    openingAbort.current = controller
+    setOpening(piece.id)
+    try {
+      const xml = await getCatalogXml(piece.id, controller.signal)
+      if (!controller.signal.aborted) handleCatalogOpen(piece, xml)
+    } catch (e) {
+      if (!controller.signal.aborted) setError(e instanceof Error ? e.message : 'No pude abrir esa pieza. Probá de nuevo.')
+    } finally {
+      setOpening(null)
+    }
+  }
+
+  /** Vuelve a abrir una pieza de "Seguí donde dejaste" o de Progreso. */
+  async function openRef(ref: PieceRef) {
+    if (ref.kind === 'saved') return openSaved(ref.id)
+    if (ref.kind === 'sample') return handleSample()
+    resetMessages()
+    try {
+      const piece = (await loadCatalog()).find((p) => p.id === ref.id)
+      if (!piece) {
+        setError('Esa pieza ya no está en el catálogo.')
+        return
+      }
+      await openCatalogPiece(piece)
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'No pude abrir esa pieza. Probá de nuevo.')
+    }
+  }
+
+  /** "Versión fácil…" desde Mis partituras: la arma a partir de lo guardado. */
+  async function easyFromSaved(item: ScoreSummary, level: EasyLevel, transpose: boolean, signal: AbortSignal) {
+    const saved = await getScore(item.id)
+    if (!saved) throw new Error('Esa partitura ya no está guardada en este dispositivo.')
+    await makeEasy(saved, saved.musicxml, level, transpose, signal, saved.credit)
   }
 
   function handleCancel() {
@@ -751,7 +860,13 @@ export default function App() {
     setScreen({ name: 'home' })
   }
 
-  function goHome() {
+  /** "Volver" de la partitura: atrás en el historial (así anda igual que el botón atrás del celular). */
+  function handleBack() {
+    goBack({ name: 'inicio' })
+  }
+
+  /** Sale de la partitura a las secciones (lo llama el cambio de ruta). */
+  function leaveScore() {
     // Las correcciones ya están guardadas (o se terminan de guardar ahora): no hace falta preguntar.
     void flushSave().finally(() => setLibraryVersion((v) => v + 1))
     resetMessages()
@@ -772,6 +887,123 @@ export default function App() {
 
   function setScoreXml(musicxml: string) {
     setScreen((s) => (s.name === 'score' ? { ...s, musicxml } : s))
+  }
+
+  // ---------- Secciones y rutas (D-06) ----------
+
+  // La pantalla manda en la URL: abrir una partitura deja "#/partitura" en el historial (así el
+  // botón atrás del celular vuelve a la sección), y la lectura, "#/leyendo".
+  const prevScreenRef = useRef(screen.name)
+  useEffect(() => {
+    const prev = prevScreenRef.current
+    prevScreenRef.current = screen.name
+    if (prev === screen.name) return
+    if (screen.name === 'reading') navigate({ name: 'leyendo' }, { transition: false })
+    else if (screen.name === 'score') navigate({ name: 'partitura' }, { replace: prev === 'reading', transition: false })
+    else if (!isTab(getRoute())) goBack({ name: 'inicio' })
+  }, [screen.name])
+
+  // Y la URL manda en la pantalla: atrás (o "Volver") desde la partitura o la lectura vuelve a la
+  // sección. Entrar directo a "#/partitura" sin nada abierto (por ejemplo, al recargar) va al inicio.
+  const leaveRef = useRef(leaveScore)
+  useEffect(() => {
+    leaveRef.current = leaveScore
+  })
+  useEffect(() => {
+    if (isTab(route)) {
+      if (screen.name === 'reading') abortRef.current?.abort()
+      else if (screen.name === 'score') leaveRef.current()
+    } else if (screen.name === 'home') {
+      navigate({ name: 'inicio' }, { replace: true, transition: false })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- solo cuando cambia la ruta
+  }, [route])
+
+  // Cada sección recuerda hasta dónde se bajó (al volver de una partitura se sigue ahí).
+  const scrollMemory = useRef(new Map<TabName, number>())
+  useEffect(() => {
+    if (screen.name !== 'home') return
+    let frame = 0
+    const onScroll = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => scrollMemory.current.set(tab, window.scrollY))
+    }
+    window.addEventListener('scroll', onScroll, { passive: true })
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('scroll', onScroll)
+    }
+  }, [screen.name, tab])
+  useLayoutEffect(() => {
+    if (screen.name === 'home') window.scrollTo(0, scrollMemory.current.get(tab) ?? 0)
+  }, [screen.name, tab])
+
+  const goToTab = useCallback(
+    (name: TabName) => {
+      resetMessages()
+      if (name === tab) {
+        // Tocar la sección en la que ya se está: arriba de todo.
+        scrollMemory.current.set(name, 0)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+        return
+      }
+      navigate({ name })
+    },
+    [tab],
+  )
+
+  // El catálogo entero, una vez, para Descubrir y las recomendadas del inicio.
+  useEffect(() => {
+    let alive = true
+    loadCatalog().then(
+      (list) => {
+        if (!alive) return
+        setCatalog(list)
+        setCatalogError(null)
+      },
+      (e: unknown) => alive && setCatalogError(e instanceof Error ? e.message : 'No pude cargar el catálogo.'),
+    )
+    return () => {
+      alive = false
+    }
+  }, [catalogTry])
+  useEffect(() => () => openingAbort.current?.abort(), [])
+
+  // "Seguí donde dejaste": la partitura abierta pasa a ser la última (con su forma de volver a
+  // abrirla: guardada si ya se guardó, si no del catálogo o el ejemplo).
+  const recentRef: PieceRef | null =
+    screen.name !== 'score'
+      ? null
+      : persistedRef.current.has(screen.id) && saveState !== 'saving'
+        ? { kind: 'saved', id: screen.id }
+        : screen.origin
+  const recentRefKey = recentRef ? JSON.stringify(recentRef) : ''
+  useEffect(() => {
+    if (screen.name !== 'score' || !meta.loaded || !recentRef || !prefsKey) return
+    const list = parseRecents(readPref(RECENTS_PREF))
+    const next = withRecent(list, {
+      key: prefsKey,
+      ref: recentRef,
+      title: meta.title || screen.title,
+      composer: meta.composer,
+      at: Date.now(),
+    })
+    setPref(RECENTS_PREF, JSON.stringify(next))
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez por partitura, título y forma de abrirla
+  }, [screen.name === 'score' ? screen.id : null, meta.loaded, meta.title, recentRefKey, prefsKey])
+
+  /** Guarda una práctica terminada para Progreso (D-06). */
+  function handlePracticeResult(outcome: PracticeOutcome) {
+    if (screen.name !== 'score' || !prefsKey) return
+    const record: PracticeRecord = {
+      ...outcome,
+      at: Date.now(),
+      key: prefsKey,
+      title: meta.title || screen.title,
+      composer: meta.composer,
+      ref: persistedRef.current.has(screen.id) ? { kind: 'saved', id: screen.id } : screen.origin,
+    }
+    savePractice(record).catch((err: unknown) => console.warn('No se pudo guardar la práctica', err))
   }
 
   // ---------- Corrección ----------
@@ -1172,7 +1404,7 @@ export default function App() {
       >
         <header className={`topbar${!editing && !practicing && !explaining ? ' has-modes' : ''}`}>
           <div className="topbar-inner">
-            <button type="button" className="icon-btn" onClick={goHome} aria-label="Volver y abrir otra partitura">
+            <button type="button" className="icon-btn" onClick={handleBack} aria-label="Volver">
               <BackIcon />
             </button>
             <div className="topbar-title">
@@ -1217,7 +1449,7 @@ export default function App() {
             <div className="zoom zoom-inline" role="group" aria-label="Tamaño de la partitura">
               {zoomButtons}
             </div>
-            <ScoreMenu open={menuOpen} onOpenChange={setMenuOpen}>
+            <Menu open={menuOpen} onOpenChange={setMenuOpen}>
               <div className="menu-zoom" role="group" aria-label="Tamaño de la partitura">
                 <span>Tamaño</span>
                 <div className="zoom">{zoomButtons}</div>
@@ -1288,7 +1520,7 @@ export default function App() {
                 <DownloadIcon />
                 Descargar MusicXML
               </button>
-            </ScoreMenu>
+            </Menu>
           </div>
         </header>
 
@@ -1573,6 +1805,7 @@ export default function App() {
               scoreKey={prefsKey}
               touch={touch}
               onDone={stopPracticing}
+              onResult={handlePracticeResult}
               fingers={fingeringOn}
             />
           </PlayerBar>
@@ -1607,138 +1840,101 @@ export default function App() {
     )
   }
 
-  return (
-    <main className={`home${library.length > 0 ? ' has-library' : ''}`}>
-      <header className="home-brand">
-        <img src="/favicon.svg" alt="" width={32} height={32} />
-        {/* Nombre provisional (D-01): ver docs/diseno.md. */}
-        <span>Pauta</span>
-      </header>
-
-      <div className="home-stage">
-        <HeroScore />
-      </div>
-
-      <section className="home-hero">
-        <h1>
-          Sacale una foto a la partitura y{' '}
-          <span className="pencil">
-            escuchala
-            <svg className="pencil-line" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true">
-              <path pathLength={1} d="M2 8.5C22 4.5 46 3.2 70 4.6c16 .9 31 2.6 48 1.2" />
-            </svg>
-          </span>
-        </h1>
-        <p>La leemos, te la mostramos y la tocamos con sonido de piano.</p>
-      </section>
-
-      <section className="home-actions" aria-label="Abrir una partitura">
-        {error && (
-          <p className="alert alert-error" role="alert">
-            {error}
-          </p>
-        )}
-        {notice && (
-          <p className="alert" role="status">
-            {notice}
-          </p>
-        )}
-        {backend === 'down' && (
-          <p className="alert alert-warn" role="status">
-            Ahora no se pueden leer fotos ni PDF: el servidor no responde. Probá más tarde, o abrí el ejemplo.
-          </p>
-        )}
-
-        {touch && (
-          <label className="btn btn-primary btn-xl">
-            <input
-              type="file"
-              className="visually-hidden"
-              accept="image/*"
-              capture="environment"
-              onChange={handleScan}
-            />
-            <CameraIcon />
-            Sacar una foto
-          </label>
-        )}
-        <label className={touch ? 'btn btn-secondary btn-lg' : 'btn btn-primary btn-xl'}>
-          <input
-            type="file"
-            className="visually-hidden"
-            accept="application/pdf,.pdf,image/png,image/jpeg,image/webp"
-            onChange={handleScan}
-          />
-          <FileIcon />
-          {touch ? 'Elegir foto o PDF' : 'Elegir una foto o un PDF'}
-        </label>
-        <p className="home-fineprint">Hasta {MAX_UPLOAD_MB} MB y 10 páginas.</p>
-        <label className="hand-switch">
-          <input
-            type="checkbox"
-            role="switch"
-            checked={handwritten}
-            onChange={(e) => setHandwritten(e.target.checked)}
-          />
-          <span className="hand-switch-text">
-            <strong>Está escrita a mano</strong>
-            <small>
-              {handwritten
-                ? 'Tarda más (varios minutos por página) y se equivoca más: revisá los compases marcados como dudosos.'
-                : 'Prendelo si no es una partitura impresa.'}
-            </small>
-          </span>
-        </label>
-
-        <div className="home-more">
-          <label className="link-btn">
-            <input
-              type="file"
-              className="visually-hidden"
-              accept=".musicxml,.xml,application/vnd.recordare.musicxml+xml,application/xml,text/xml"
-              onChange={handleMusicXml}
-            />
-            Abrir MusicXML
-          </label>
-          <span aria-hidden="true">·</span>
-          <button type="button" className="link-btn" onClick={handleSample}>
-            Probar un ejemplo
-          </button>
-        </div>
-      </section>
-
-      <Discover onOpen={handleCatalogOpen} onOpenError={setError} onEasy={easyFromCatalog} />
-
-      {library.length > 0 && (
-        <section className="library" aria-labelledby="library-title">
-          <h2 id="library-title">Tus partituras</h2>
-          <ul>
-            {library.map((item) => (
-              <li key={item.id} className="library-item">
-                <button type="button" className="library-open" onClick={() => openSaved(item.id)}>
-                  <span className="library-title">{item.title}</span>
-                  <span className="library-meta">
-                    {[item.composer, formatSavedDate(item.updatedAt)].filter(Boolean).join(' · ')}
-                    {item.doubtfulCount > 0 && (
-                      <span className="library-doubt"> · {doubtCountText(item.doubtfulCount)}</span>
-                    )}
-                  </span>
-                </button>
-                <button
-                  type="button"
-                  className="icon-btn library-delete"
-                  onClick={() => removeSaved(item)}
-                  aria-label={`Borrar ${item.title}`}
-                >
-                  <TrashIcon />
-                </button>
-              </li>
-            ))}
-          </ul>
-          <p className="library-note">Se guardan solo en este dispositivo y navegador.</p>
-        </section>
+  const openActions: OpenActions = {
+    onScan: (file) => void handleScan(file),
+    onMusicXml: (file) => void handleMusicXml(file),
+    onSample: () => void handleSample(),
+    handwritten,
+    onHandwrittenChange: setHandwritten,
+    touch,
+    backendDown: backend === 'down',
+  }
+  const savedTitles = library.map((s) => s.title)
+  const hasHistory = library.length > 0 || recents.length > 0 || progress.sessions > 0
+  const alerts = (error || notice) && (
+    <div className="app-alerts">
+      {error && (
+        <p className="alert alert-error" role="alert">
+          {error}
+        </p>
       )}
-    </main>
+      {notice && (
+        <p className="alert" role="status">
+          {notice}
+        </p>
+      )}
+    </div>
+  )
+
+  return (
+    <AppShell tab={tab} onNavigate={goToTab} onOpen={() => setOpenSheet(true)}>
+      {alerts}
+      {tab === 'inicio' && (
+        <HomeTab
+          open={openActions}
+          recents={recents}
+          onContinue={(entry) => void openRef(entry.ref)}
+          progress={progress}
+          catalog={catalog}
+          catalogError={catalogError}
+          level={level}
+          onLevelChange={setLevel}
+          onOpenPiece={(p) => void openCatalogPiece(p)}
+          opening={opening}
+          onNavigate={goToTab}
+          hasHistory={libraryLoaded && practicesLoaded ? hasHistory : null}
+          savedTitles={savedTitles}
+        />
+      )}
+      {tab === 'descubrir' && (
+        <Discover
+          catalog={catalog}
+          error={catalogError}
+          onRetry={() => setCatalogTry((n) => n + 1)}
+          onOpen={(p) => void openCatalogPiece(p)}
+          onEasy={setEasyCatalog}
+          opening={opening}
+        />
+      )}
+      {tab === 'mis-partituras' && (
+        <LibraryTab
+          library={library}
+          loaded={libraryLoaded}
+          onOpen={(id) => void openSaved(id)}
+          onEasy={setEasySaved}
+          onDelete={(item, versions) => void removeSaved(item, versions)}
+          onNew={() => setOpenSheet(true)}
+          onDiscover={() => goToTab('descubrir')}
+        />
+      )}
+      {tab === 'progreso' && (
+        <ProgressTab
+          progress={progress}
+          loaded={practicesLoaded}
+          canOpen={(ref) => !!ref && (ref.kind !== 'saved' || savedIds.has(ref.id))}
+          onOpen={(ref) => void openRef(ref)}
+          onNavigate={goToTab}
+        />
+      )}
+      {openSheet && <OpenSheet {...openActions} onClose={() => setOpenSheet(false)} />}
+      {easyCatalog && (
+        <EasyDialog
+          title={easyCatalog.title}
+          onClose={() => setEasyCatalog(null)}
+          onRun={async (lvl, transpose, signal) => {
+            const xml = await getCatalogXml(easyCatalog.id, signal)
+            await easyFromCatalog(easyCatalog, xml, lvl, transpose, signal)
+          }}
+        />
+      )}
+      {easySaved && (
+        <EasyDialog
+          title={easySaved.title}
+          onClose={() => setEasySaved(null)}
+          onRun={(lvl, transpose, signal) => easyFromSaved(easySaved, lvl, transpose, signal)}
+        />
+      )}
+    </AppShell>
   )
 }
 
@@ -1773,56 +1969,6 @@ function PlayerBar({
     <section className={`player-bar ${className}`.trim()} aria-label={label} ref={ref}>
       {children}
     </section>
-  )
-}
-
-/** Menú "⋯" del encabezado de la partitura. Se cierra tocando afuera o con Esc. */
-function ScoreMenu({
-  open,
-  onOpenChange,
-  children,
-}: {
-  open: boolean
-  onOpenChange: (open: boolean) => void
-  children: ReactNode
-}) {
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    if (!open) return
-    const onPointer = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) onOpenChange(false)
-    }
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return
-      // Que Esc cierre solo el menú (y no saque además la nota elegida en el editor).
-      e.stopPropagation()
-      onOpenChange(false)
-    }
-    document.addEventListener('pointerdown', onPointer)
-    document.addEventListener('keydown', onKey)
-    return () => {
-      document.removeEventListener('pointerdown', onPointer)
-      document.removeEventListener('keydown', onKey)
-    }
-  }, [open, onOpenChange])
-  return (
-    <div className="menu" ref={ref}>
-      <button
-        type="button"
-        className="icon-btn"
-        aria-label="Más opciones"
-        aria-haspopup="menu"
-        aria-expanded={open}
-        onClick={() => onOpenChange(!open)}
-      >
-        <DotsIcon />
-      </button>
-      {open && (
-        <div className="menu-pop" role="menu">
-          {children}
-        </div>
-      )}
-    </div>
   )
 }
 
@@ -1877,162 +2023,5 @@ function Progress({
         </button>
       </div>
     </main>
-  )
-}
-
-function Icon({ children }: { children: ReactNode }) {
-  return (
-    <svg
-      className="icon"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      {children}
-    </svg>
-  )
-}
-
-function CameraIcon() {
-  return (
-    <Icon>
-      <path d="M4 8.5A2.5 2.5 0 0 1 6.5 6h1.6l1.2-1.8a1.5 1.5 0 0 1 1.2-.7h3a1.5 1.5 0 0 1 1.2.7L15.9 6h1.6A2.5 2.5 0 0 1 20 8.5v8a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5Z" />
-      <circle cx="12" cy="12.5" r="3.5" />
-    </Icon>
-  )
-}
-
-function FileIcon() {
-  return (
-    <Icon>
-      <path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8Z" />
-      <path d="M14 3.5V8h4.5" />
-    </Icon>
-  )
-}
-
-function BackIcon() {
-  return (
-    <Icon>
-      <path d="M15 5l-7 7 7 7" />
-    </Icon>
-  )
-}
-
-function ZoomOutIcon() {
-  return (
-    <Icon>
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M8 11h6M16 16l4 4" />
-    </Icon>
-  )
-}
-
-function PencilIcon() {
-  return (
-    <Icon>
-      <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
-      <path d="M13.5 6.5l4 4" />
-    </Icon>
-  )
-}
-
-function ExplainIcon() {
-  return (
-    <Icon>
-      <path d="M9 18h6M10 21h4" />
-      <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z" />
-    </Icon>
-  )
-}
-
-function PracticeIcon() {
-  return (
-    <Icon>
-      <path d="M9 17.5V5.5l10-2v12" />
-      <circle cx="6.5" cy="17.5" r="2.5" />
-      <circle cx="16.5" cy="15.5" r="2.5" />
-    </Icon>
-  )
-}
-
-function DotsIcon() {
-  return (
-    <Icon>
-      <circle cx="5.5" cy="12" r="1.3" fill="currentColor" />
-      <circle cx="12" cy="12" r="1.3" fill="currentColor" />
-      <circle cx="18.5" cy="12" r="1.3" fill="currentColor" />
-    </Icon>
-  )
-}
-
-function DownloadIcon() {
-  return (
-    <Icon>
-      <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
-    </Icon>
-  )
-}
-
-function CloseIcon() {
-  return (
-    <Icon>
-      <path d="M6 6l12 12M18 6 6 18" />
-    </Icon>
-  )
-}
-
-function CheckIcon() {
-  return (
-    <Icon>
-      <path d="M5 12.5l4.5 4.5L19 7.5" />
-    </Icon>
-  )
-}
-
-function KeyboardIcon() {
-  return (
-    <Icon>
-      <rect x="3" y="5.5" width="18" height="13" rx="2" />
-      <path d="M8 5.5v13M12 5.5v13M16 5.5v13" />
-      <path d="M8 5.5v7M12 5.5v7M16 5.5v7" strokeWidth="3.2" />
-    </Icon>
-  )
-}
-
-function TrashIcon() {
-  return (
-    <Icon>
-      <path d="M4.5 7h15M10 4h4M6.5 7l.8 11.5a2 2 0 0 0 2 1.8h5.4a2 2 0 0 0 2-1.8L17.5 7M10 11v5.5M14 11v5.5" />
-    </Icon>
-  )
-}
-
-function PrevIcon() {
-  return (
-    <Icon>
-      <path d="M14.5 6l-6 6 6 6" />
-    </Icon>
-  )
-}
-
-function NextIcon() {
-  return (
-    <Icon>
-      <path d="M9.5 6l6 6-6 6" />
-    </Icon>
-  )
-}
-
-function ZoomInIcon() {
-  return (
-    <Icon>
-      <circle cx="11" cy="11" r="6.5" />
-      <path d="M8 11h6M11 8v6M16 16l4 4" />
-    </Icon>
   )
 }
