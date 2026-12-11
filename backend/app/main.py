@@ -6,6 +6,9 @@ Flujo:
   GET  /api/jobs/{id}/musicxml -> resultado cuando está listo
   DELETE /api/jobs/{id}    -> cancela la lectura (en cola o leyendo)
   POST /api/analysis       -> análisis musical de un MusicXML (tonalidad, acordes, secciones, dificultad)
+  POST /api/explain        -> pide la explicación de un MusicXML (trabajo en segundo plano)
+  GET  /api/explain/{id}   -> estado, progreso y resultado de la explicación
+  DELETE /api/explain/{id} -> cancela la explicación
 """
 
 from __future__ import annotations
@@ -20,7 +23,10 @@ from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel
 
 from .analysis import TOO_LARGE as ANALYSIS_TOO_LARGE
-from .analysis import AnalysisError, MusicXmlTooLarge, analyze_musicxml
+from .analysis import AnalysisError, MusicXmlTooLarge, analyze_musicxml, check_musicxml
+from .explain import default_explainer
+from .explain_jobs import ExplainJobManager
+from .explain_jobs import QueueFullError as ExplainQueueFull
 from .jobs import JobManager, QueueFullError
 from .omr import default_engine
 from .pages import InputError, check_upload, kind_of
@@ -45,9 +51,8 @@ app.add_middleware(
 )
 
 # Lo mismo para el análisis: el MusicXML llega dentro de un JSON (2 MB de partitura, con margen para el JSON).
-app.add_middleware(
-    UploadLimitMiddleware, path="/api/analysis", max_bytes=3 * 1024 * 1024, detail=ANALYSIS_TOO_LARGE
-)
+for _path in ("/api/analysis", "/api/explain"):
+    app.add_middleware(UploadLimitMiddleware, path=_path, max_bytes=3 * 1024 * 1024, detail=ANALYSIS_TOO_LARGE)
 
 allowed_origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(
@@ -60,13 +65,16 @@ app.add_middleware(
 # Audiveris (rápido) con oemer de respaldo; si Audiveris no está instalado, solo oemer.
 app.state.jobs = JobManager(default_engine())
 logging.getLogger(__name__).info("Motor de lectura: %s", app.state.jobs.engine.name)
+# Explicación (E5-02): con EXPLAIN_USE_CLAUDE=1 y el CLI instalado, con IA; si no, la simple.
+app.state.explain = ExplainJobManager(default_explainer())
+logging.getLogger(__name__).info("Explicador: %s", app.state.explain.explainer.name)
 
 
 @app.exception_handler(RequestValidationError)
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     # Los errores de validación de FastAPI vienen en inglés: al usuario le damos uno en español.
     logging.getLogger(__name__).info("Solicitud inválida en %s: %s", request.url.path, exc.errors())
-    if request.url.path == "/api/analysis":
+    if request.url.path in ("/api/analysis", "/api/explain"):
         return JSONResponse(status_code=400, content={"detail": "Falta la partitura o la solicitud está mal armada."})
     return JSONResponse(status_code=400, content={"detail": "Falta el archivo o la solicitud está mal armada."})
 
@@ -160,3 +168,40 @@ def analyze(body: AnalysisRequest) -> dict:
     except Exception as exc:  # noqa: BLE001 - al usuario no le llega el detalle técnico
         logging.getLogger(__name__).exception("Falló el análisis de la partitura")
         raise HTTPException(status_code=500, detail="No pude analizar esta partitura. Probá de nuevo.") from exc
+
+
+EXPLAIN_NOT_FOUND = "No encuentro esa explicación (puede haber vencido)."
+
+
+@app.post("/api/explain", status_code=202)
+def create_explanation(body: AnalysisRequest) -> dict:
+    """Pide la explicación (E5-02). Revisa el MusicXML enseguida; el análisis y la IA corren en segundo plano."""
+    try:
+        check_musicxml(body.musicxml)
+    except MusicXmlTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except AnalysisError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    try:
+        job = app.state.explain.submit(body.musicxml)
+    except ExplainQueueFull as exc:
+        raise HTTPException(
+            status_code=503, detail="Hay muchas explicaciones en marcha. Probá de nuevo en unos minutos."
+        ) from exc
+    return job.public()
+
+
+@app.get("/api/explain/{job_id}")
+def explanation_status(job_id: str) -> dict:
+    job = app.state.explain.get(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=EXPLAIN_NOT_FOUND)
+    return job.public()
+
+
+@app.delete("/api/explain/{job_id}")
+def cancel_explanation(job_id: str) -> dict:
+    job = app.state.explain.cancel(job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail=EXPLAIN_NOT_FOUND)
+    return job.public()

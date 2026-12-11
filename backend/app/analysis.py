@@ -157,7 +157,13 @@ def _hand_of_parts(score: stream.Score) -> list[str]:
     return hands
 
 
-def _load(text: str) -> Piece:
+def check_musicxml(text: str) -> None:
+    """Revisión rápida (tamaño, XML legible, raíz de MusicXML) sin abrirlo con music21."""
+    _check_xml(text)
+
+
+def load_piece(text: str) -> Piece:
+    """Abre el MusicXML y arma las notas por mano y compás. Lanza `AnalysisError`."""
     _check_xml(text)
     try:
         # parseData y no parse: el texto es siempre el contenido, nunca una ruta o una URL.
@@ -879,7 +885,11 @@ def _hands(piece: Piece) -> dict:
 
 def analyze_musicxml(text: str) -> dict:
     """Analiza un MusicXML (texto). Lanza `AnalysisError` con un mensaje en español si no se puede."""
-    piece = _load(text)
+    return analyze_piece(load_piece(text))
+
+
+def analyze_piece(piece: Piece) -> dict:
+    """Lo mismo que `analyze_musicxml` con la partitura ya abierta (`load_piece`)."""
     main_key, key_changes, keyed = _keys(piece)
 
     first_ts = next((ts for ts in piece.time_sigs if ts is not None), None)

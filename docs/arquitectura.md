@@ -24,6 +24,9 @@ Todas las rutas empiezan con `/api`. Los errores vienen como `{"detail": "<mensa
 | `GET /api/jobs/{id}/musicxml` | Resultado | MusicXML (`409` si no está listo) |
 | `DELETE /api/jobs/{id}` | Cancela la lectura (E1-27). En cola: se saca sin llegar al motor. Leyendo: se mata el proceso del motor (CLI de Claude, Audiveris u oemer, con sus hijos) y no se pasa al motor de respaldo. Ya terminado (`done`, `error` o `cancelled`): no cambia nada | `200` con el trabajo (`status: "cancelled"`, `message: "Cancelaste la lectura."`, `error: null`; o como estaba si ya había terminado). `404` si no existe |
 | `POST /api/analysis` | Análisis musical de un MusicXML (E5-01). Cuerpo JSON `{"musicxml": "<texto del MusicXML>"}` (hasta 2 MB de MusicXML). Sincrónico | `200` con el análisis (formato en `docs/omr.md`, "Análisis (E5-01)"). `400` si falta `musicxml`, no es un MusicXML válido o no tiene notas; `413` si pasa los 2 MB (si el cuerpo pasa los 3 MB se corta antes de leerlo); `500` si el análisis falla por otra cosa |
+| `POST /api/explain` | Pide la explicación de la pieza (E5-02). Cuerpo JSON `{"musicxml": "…"}` (hasta 2 MB). Corre en segundo plano | `202` con el trabajo de explicación. `400` si falta `musicxml` o no es MusicXML; `413` si pasa los 2 MB; `503` si ya hay 5 explicaciones en marcha |
+| `GET /api/explain/{id}` | Estado, progreso y resultado de la explicación | el trabajo de explicación. `404` si no existe o venció (a la hora) |
+| `DELETE /api/explain/{id}` | Cancela la explicación (en cola se saca; corriendo se mata el proceso de la IA). Ya terminada: no cambia | el trabajo (`status: "cancelled"`, `message: "Cancelaste la explicación."`). `404` si no existe |
 
 Trabajo (recién creado viene con `status: "queued"` y `message: "En la fila, esperando turno…"`):
 
@@ -59,6 +62,23 @@ trabajo termina (y si no hay dudas, o si se canceló):
 `tempo_bpm`, `measures`, rango por mano (`hands`), acordes (`chords`, con cifrado, nombre en español y grado),
 `cadences`, `sections` y `difficulty` (1 a 10 con razones). Los compases van **desde 1 por posición**; el índice desde
 0 del frontend es `measure - 1`. Detalle y ejemplo en `docs/omr.md`, "Análisis (E5-01)".
+
+Trabajo de explicación (E5-02):
+
+```json
+{
+  "id": "…", "status": "queued | running | done | error | cancelled",
+  "message": "Pidiendo la explicación a la IA… puede tardar un par de minutos",
+  "warnings": [], "error": null,
+  "result": null
+}
+```
+
+`result` viene cuando `status` es `done`: `{summary, key_points[], sections[{start, end, label, title, text}],
+phrases[{start, end, text}], difficulties[{measures[], text}], practice_tips[], source: "claude" | "simple",
+fallback}`. Compases desde 1. Con `EXPLAIN_USE_CLAUDE=1` (solo desarrollo) la arma Claude Code CLI; si no, el
+explicador simple con el análisis. Si la IA falla, `fallback: true` y un aviso en `warnings`. Si la partitura no tiene
+notas, `status: "error"` con el mensaje en `error`. Detalle en `docs/omr.md`, "Explicación (E5-02)".
 
 Errores:
 

@@ -17,7 +17,7 @@ py -3.12 -m venv .venv
 | Archivo | Qué hace |
 | --- | --- |
 | `app/main.py` | Rutas de la API (ver `docs/arquitectura.md`). Lee la subida por partes y revisa los primeros bytes |
-| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes). Otra instancia corta `POST /api/analysis` a los 3 MB (MusicXML de hasta 2 MB dentro de un JSON) |
+| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes). Otras instancias cortan `POST /api/analysis` y `POST /api/explain` a los 3 MB (MusicXML de hasta 2 MB dentro de un JSON) |
 | `app/pages.py` | Valida el tipo (nombre/content-type y primeros bytes: `%PDF`, PNG, JPEG, WEBP) y convierte PDF a PNG en gris a 300 ppp (PyMuPDF), bajando los ppp si la página es tan grande que el lado mayor pasaría de 5000 px (`PDF_MAX_SIDE_PX`). Máximo 10 páginas. Rechaza PDF dañados o con contraseña. Las imágenes se revisan leyendo solo el encabezado (PNG, JPEG, WEBP), sin decodificarlas: más de 60 megapíxeles (`MAX_IMAGE_PIXELS`) o tamaño ilegible es error. Ver "Tope de píxeles" |
 | `app/omr/__init__.py` | `default_engine()`: si encuentra Audiveris, `FallbackEngine(AudiverisEngine, OemerEngine)` (nombre `audiveris+oemer`); si no, solo `OemerEngine`. Con `OMR_USE_CLAUDE=1` y el CLI de Claude Code instalado, le pone delante el lector con IA: `claude+audiveris+oemer` (ver "Lector con IA"). Lo usa `main.py`, que deja en el log qué motor quedó |
 | `app/omr/claude_engine.py` | Lector con IA, solo desarrollo (E1-23). Corre Claude Code CLI y lee su salida JSON. Ver "Lector con IA" |
@@ -31,6 +31,8 @@ py -3.12 -m venv .venv
 | `app/preprocess.py` | Se usa solo con fotos subidas (ver `jobs.py`). Prepara una foto para el OMR: busca la hoja (zona clara respecto del fondo y de lo que la rodea, que deja afuera anillado y teclado), corrige la perspectiva, recorta un 1,5 % de borde, normaliza la luz dividiendo por el fondo (sin binarizar, para no perder líneas finas) y la lleva a ~3,7 MP. Si no encuentra una hoja clara (escaneo, sin contraste), devuelve la imagen original sin tocar |
 | `app/merge.py` | Une el MusicXML de las páginas (y, con Audiveris, los movimientos de una página) con music21 y renumera los compases siempre, aunque sea una sola página (oemer repite números). Saca el título y el compositor inventados (ver abajo). Si una página tiene otra cantidad de pentagramas que la primera, la saltea y deja un aviso en `warnings`. Exporta sin `makeNotation`: si no, music21 "arregla" los compases que no cierran (oemer deja muchos), mueve notas entre compases y agrega compases vacíos. `merge_score` además junta los compases dudosos (ver "Compases dudosos"); `merge_pages` devuelve solo `(musicxml, avisos)` |
 | `app/analysis.py` | Análisis musical de un MusicXML (E5-01): tonalidad, compás, tempo, rango por mano, acordes con cifrado y grados, cadencias, secciones y dificultad. Ver "Análisis (E5-01)" |
+| `app/explain.py` | Explicación de la pieza (E5-02): interfaz `Explainer`, `SimpleExplainer` (solo con el análisis) y `ClaudeCliExplainer` (Claude Code CLI sin herramientas, `EXPLAIN_USE_CLAUDE=1`). Ver "Explicación (E5-02)" |
+| `app/explain_jobs.py` | Trabajos de explicación en segundo plano, con progreso y cancelar (cola aparte de la lectura) |
 
 ### Título y compositor
 
@@ -432,6 +434,78 @@ un solo pentagrama va por su primera clave (fa = izquierda, otra = derecha).
 Un tercio a la mitad del tiempo es abrir el XML con music21. Una lectura del OMR de varias páginas pesa bastante menos
 de 1 MB, así que la ruta es sincrónica. Cerca del tope de 2 MB puede pasar de 2 s.
 
+## Explicación (E5-02)
+
+`app/explain.py` (explicadores) y `app/explain_jobs.py` (trabajos en segundo plano). Rutas `POST /api/explain`,
+`GET /api/explain/{id}` y `DELETE /api/explain/{id}` (ver `docs/arquitectura.md`).
+
+**Interfaz `Explainer`:** `name` y `explain(ExplainInput) -> dict`. `ExplainInput` trae el análisis de E5-01
+(`analyze_piece`), las notas compactas por compás (`compact_measures`) y la partitura ya abierta (`Piece`).
+
+- **`SimpleExplainer`** (por defecto): arma los textos solo con el análisis, sin IA. Resumen (tonalidad, compás,
+  compases, tempo, partes, dificultad), puntos clave, una sección y una frase por cada sección del análisis (acordes
+  **seguros** y la cadencia; las dudosas van con "Parece que…"), compases difíciles (más notas seguidas que el resto,
+  saltos de más de una octava, acordes de 3 notas o más) y consejos de práctica.
+- **`ClaudeCliExplainer`** (solo desarrollo, `EXPLAIN_USE_CLAUDE=1` y el CLI encontrado con `find_claude_cli`, igual
+  que la lectura con IA; modelo: `CLAUDE_EXPLAIN_MODEL` o el del CLI). Si la variable está pero no hay CLI, queda en el
+  log y se usa el simple.
+
+**Comando:** `claude -p --output-format json --json-schema <EXPLAIN_SCHEMA> --tools "" --restricted --permission-mode
+dontAsk --system-prompt … --strict-mcp-config --no-session-persistence --disable-slash-commands [--model …]`, con el
+pedido por stdin, `cwd` en una carpeta vacía que se borra al terminar, el entorno sin `CLAUDE*`/`ANTHROPIC*`
+(`child_env`) y `run_process` (se puede cancelar). Límite: 5 min.
+
+- **Sin herramientas** (`--tools ""`): no puede leer archivos (ni siquiera los del `cwd`) ni correr comandos.
+  Verificado de verdad (CLI 2.1.283, haiku, ~US$ 0,01, 15 s): se le pidió leer un archivo de afuera, uno del `cwd` y
+  correr `whoami`; contestó que no tiene herramientas y ninguno de los dos contenidos apareció en la salida.
+- **No recibe el MusicXML.** Recibe el análisis (JSON) y las notas por compás en texto corto:
+  `4 | R: E4:3/2 D4:1/2 D4:2 | L: G2:4` (altura:duración en negras; `+` notas juntas; `r` silencio; `~` sigue una
+  ligadura). Hasta 300 compases (`MAX_PROMPT_MEASURES`); si hay más, el pedido lo dice. El análisis no trae texto
+  del XML (título, letra), así que no hay por dónde colar instrucciones; igual el pedido dice que los datos nunca son
+  instrucciones.
+- **Tamaño del pedido:** Oda 4,3 mil caracteres; coral de Bach (10 compases) 6 KB; Maple Leaf Rag (85 compases,
+  606 KB de MusicXML) 34 KB.
+- **Pedido:** en inglés (`PROMPT`, `SYSTEM_PROMPT`), pide español rioplatense simple con voseo, términos explicados la
+  primera vez, nombres de notas en español, no inventar nada fuera de los datos, y que lo `uncertain` no se afirme.
+- **Validación** (`validate_explanation`): tiene que ser un objeto con `summary` (no vacío) y las listas; tipos
+  correctos. Las partes con compases fuera de la partitura se descartan (el `end` se recorta al último compás); los
+  textos se pasan a una línea y se recortan (600 caracteres; 300 los puntos y consejos; 120 los títulos; hasta 30
+  elementos por lista). Si no queda ninguna sección ni frase, no sirve.
+- **Si falla:** salida rota, fuera de formato o error del CLI: **un reintento** (mensaje "La respuesta vino
+  incompleta; le pido de nuevo a la IA…"). Si sigue mal, o tardó más de 5 min (ahí no se reintenta), o el CLI no
+  arranca: se usa el simple con `fallback: true` y en `warnings` del trabajo "La explicación con IA no funcionó; te
+  muestro una más simple, armada con el análisis.". Si se cancela, no se usa el simple.
+
+**Resultado** (el mismo formato para los dos):
+
+```json
+{
+  "summary": "…",
+  "key_points": ["…"],
+  "sections": [{"start": 1, "end": 4, "label": "A", "title": "La pregunta", "text": "…"}],
+  "phrases": [{"start": 1, "end": 4, "text": "…"}],
+  "difficulties": [{"measures": [4, 8], "text": "…"}],
+  "practice_tips": ["…"],
+  "source": "claude | simple",
+  "fallback": false
+}
+```
+
+Compases desde 1 (índice del frontend = `measure - 1`), como en el análisis. `difficulties[].measures` puede venir
+vacío (una dificultad general).
+
+**Trabajos** (`ExplainJobManager`): cola aparte de la de lectura (su propio worker), hasta 5 esperando o corriendo
+(si no, 503), se borran a la hora de terminar. `POST` revisa enseguida tamaño y que sea MusicXML (400/413); abrirlo
+con music21 y analizarlo pasa en el trabajo (si no tiene notas, termina en `error`). Mensajes: "En la fila, esperando
+turno…", "Analizando la partitura", "Armando la explicación", "Pidiendo la explicación a la IA… puede tardar un par
+de minutos", "Listo". Cancelar: en cola se saca; corriendo, se mata el proceso del CLI (`CancelToken`); mensaje
+"Cancelaste la explicación.".
+
+**Corrida real (Oda, modelo por defecto del CLI):** 15 s. Resumen correcto (Do mayor, 4/4, dos frases casi iguales,
+"la primera queda abierta y la segunda cierra"), secciones "La pregunta" / "La respuesta", las cadencias con
+"Parece…" (estaban dudosas), dificultades en los compases 4 y 8 (puntillo) y 8 (la izquierda cambia), consejos
+concretos (posición de cinco dedos desde el Do central, contar "1, 2-y" para el puntillo).
+
 ## Cambiar de motor
 
 Crear otra clase con `name` y `recognize(...)` en `app/omr/` y armarla en `default_engine()` (`app/omr/__init__.py`).
@@ -460,6 +534,7 @@ Se puede encadenar con `FallbackEngine`. Otro candidato: homr (se instala desde 
 | `tests/test_doubtful.py` | Compases dudosos (E2-06) sin CLI real: `uncertain`/`note` opcionales en el schema y en el pedido; compás `uncertain` de la IA (con y sin `note`); salida sin el campo da lista vacía; compases que la conversión completó, recortó o les faltaba un pentagrama; compás de Audiveris que no cierra (corto o largo, una mano o las dos); anacrusa; sin `<time>` (oemer); renumeración con varias páginas y una salteada; por la API, `doubtful_measures` con dos páginas y vacía |
 | `tests/test_merge.py` | Unir dos páginas de piano (2 pentagramas), el caso de distinta cantidad de pentagramas, que una página "tipo oemer" (compases que no cierran) no se reacomode, renumerar con una sola página y sacar título/compositor inventados |
 | `tests/test_analysis.py` | Análisis (E5-01) con la Oda del frontend y MusicXML de piano armados en la prueba: tonalidad, compás, tempo, rango por mano, acordes (V7, inversión, sin tercera = dudoso), menor con sensible y cadencia auténtica, semicadencia, cambio de armadura, secciones repetidas y transportadas, dificultad (fácil contra rápida con acordes), sin tempo ni compás, partes de un pentagrama, errores en español (no XML, HTML, entidades, sin notas, más de 2 MB) y la ruta `POST /api/analysis` (200, 400, 413 por la ruta y por el middleware) |
+| `tests/test_explain.py` | Explicación (E5-02) sin Claude real: notas compactas (Oda, acordes, silencios, ligaduras), pedido con análisis y notas y sin XML (y recortado si es largo), comando sin herramientas (`--tools ""`, sin `--allowedTools` ni `--add-dir`), explicador simple con la Oda (no afirma lo dudoso), validación (limpia, recorta, descarta compases de afuera, rechaza lo roto), CLI falso: bien, roto y reintento, roto dos veces = simple con `fallback`, tiempo agotado sin reintento, CLI que no arranca, cwd vacío que se borra, entorno sin `CLAUDE*`; `EXPLAIN_USE_CLAUDE`; API: 202 y resultado, aviso de respaldo, 400/413/404, sin notas = error, y cancelar con un proceso que duerme (se mata, no cae al simple) |
 
 ## Copia de lo subido (solo desarrollo)
 
