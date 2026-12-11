@@ -24,6 +24,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E8-02 — Interruptor "Está escrita a mano"  (2026-12-11)
+- En el inicio, recordado entre visitas; con el interruptor prendido avisa que tarda 1–2 min por página y que hay que revisar los dudosos, y manda `handwritten=true`. Sin IA, muestra el error del servidor. Con más de 8 dudosos: "Revisá N compases marcados en amarillo, de a uno".
+- npm test 236/236, lint y build OK; probado a 360 px claro y oscuro con /api simulado.
+
 ### E8-01 — Modo manuscrita en el lector con IA  (2026-12-11)
 - `handwritten` en `POST /api/jobs`: usa solo el lector con IA con un pedido para escritura a mano (marca dudosos en vez de inventar, tope de 8 min). Sin IA prendida, 503 en español. El modo impreso no cambia. pytest 268/268.
 - Medición con autógrafos de dominio público (Wikimedia Commons, solo locales): Bach WTC1 preludio 1 (99 s, tonalidad y mano derecha bien, izquierda mal), Chopin preludio en La♭ (92 s, todo dudoso), Beethoven op. 90 (34 s, aproximado), bocetos op. 101 (8 s, dijo ilegible sin inventar). Sirve para manuscritas prolijas; ritmo y mano izquierda flojos.
