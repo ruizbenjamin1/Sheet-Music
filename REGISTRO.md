@@ -21,6 +21,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E5-04 y E5-05 — Pantalla Entender y digitación  (2026-12-11)
+- Entender: botón en el encabezado (modo aparte), hoja desde abajo en el celular y panel a la derecha en la compu. Pide la explicación con progreso y Cancelar; resumen, partes, lo importante, lo difícil y cómo practicarla; tocar una parte o un compás resalta en azul y "Escuchar esta parte" suena y frena al final. Se guarda en IndexedDB por partitura (almacén `explanations`) y avisa si la partitura cambió (hash de las notas).
+- Digitación: interruptor en el menú ⋯ (se recuerda); pide los dedos y los guarda como una versión (se puede deshacer); apagado no se dibujan. Corregir una nota borra su dedo sugerido y ofrece "Actualizar digitación". El dedo llega al teclado animado y a la práctica (`PlayNote.finger`).
+- npm test 222/222, lint y build OK; probado en Chromium a 360 y 1280 px con /api simulado.
+- Decisiones por defecto: la explicación se pide sola al entrar; tocar un compás hace sonar su frase; la digitación se pide para las dos manos; corregir una nota borra el dedo de todo su acorde.
+
 ### E5-03 — Digitación sugerida  (2026-12-11)
 - `app/fingering.py` + `POST /api/fingering` (`{musicxml, hands}`): devuelve el mismo MusicXML con `<fingering placement>` en cada nota de la mano pedida, sin re-exportar (se respetan dedos ya escritos, ligaduras y adornos sin dedo). Cabeceras `X-Fingering-Added` / `X-Fingering-Missing`.
 - pianoplayer 3.0.2 (MIT, solo el núcleo; dependencias rich/markdown-it-py/mdurl MIT y Pygments BSD), fijado en requirements.txt. Búsqueda limitada a 7 notas: la Oda en 0,03 s (antes 8,5 s), un rag de 85 compases en 0,8 s.
