@@ -13,7 +13,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
 | 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
-| 5 | Entender (IA) | 8 | 5 | Abierta |
+| 5 | Entender (IA) | 9 | 8 | Cerrada (falta la prueba de Benjamin, E5-08) |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
@@ -144,8 +144,9 @@ Decisiones tomadas por defecto (2026-12-11, Benjamin puede cambiarlas): la expli
 - [x] **E5-03** `[omr]` Digitación sugerida con pianoplayer (revisar licencia y versión al instalar): `POST /api/fingering` devuelve el MusicXML con `<fingering>` en cada nota, para una mano o las dos. Medir tiempo y probar con el ejemplo y lecturas reales.
 - [x] **E5-04** `[ui]` Pantalla "Entender": botón en la partitura, panel con el resumen y las secciones; tocar una sección o un compás muestra su explicación y lo resalta en la partitura; se puede tocar esa parte con el reproductor. En el celular, hoja que sube desde abajo. Se guarda por partitura en el dispositivo; botón "Volver a pedir".
 - [x] **E5-05** `[ui]` Digitación en la partitura (OSMD dibuja `<fingering>`) con un interruptor en el menú ⋯, y el número de dedo en las teclas del teclado animado y en la práctica. Que no se pierda al corregir notas.
-- [ ] **E5-06** `[test]` Pruebas de la etapa.
-- [ ] **E5-07** `[test]` Auditoría de la etapa.
+- [x] **E5-09** `[ui]` Correcciones chicas de la auditoría: cancelar mientras sale el pedido de explicación manda igual el DELETE; los dedos sugeridos se marcan con `<technical id="sug-N">` (no por `placement`, que también traen los dedos a mano de MuseScore); tiempos reales en docs y nota de limitar pedidos a la vez antes de publicar.
+- [x] **E5-06** `[test]` Pruebas de la etapa.
+- [x] **E5-07** `[test]` Auditoría de la etapa.
 - [ ] **E5-08** `[yo]` (no bloquea el cierre) Benjamin pide la explicación de una pieza suya y cuenta si se entiende y si la digitación le sirve.
 
 ## Etapa 6 — Descubrir (catálogo)

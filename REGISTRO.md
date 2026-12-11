@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 5 | 2026-12-11 | OK: pytest 227/227, npm test 225/225, lint, build, npm audit sin altas; manual con backend real a 360/1280 px claro y oscuro | Aprobada con sugerencias: 0 bloqueantes, 0 a corregir | E5-09 (sugerencias) | Sin PR: fusión local en `main` |
 | 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
 | 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
 | 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
@@ -20,6 +21,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E5-06, E5-07 y E5-09 — Pruebas, auditoría y correcciones de la Etapa 5  (2026-12-11)
+- Pruebas (una sola pasada con la auditoría): pytest 226/226, npm test 222/222, lint, build, npm audit sin altas; con el backend real (explicador simple) Entender y Digitación completos a 360 y 1280 px claro y oscuro; API con entradas rotas, entidades XML, DTD externo y tamaños: todo rechazado en español. Migración de IndexedDB v1 → v2 OK.
+- Auditoría: aprobada con sugerencias, 0 bloqueantes, 0 a corregir. Se hicieron 3 en E5-09 (cancelar durante el POST, marca propia de los dedos sugeridos, tiempos reales en docs). Después: pytest 227/227, npm test 225/225, lint y build OK.
+- Para más adelante: limitar pedidos a la vez de análisis y digitación antes de publicar (16,5 s y 10,4 s con 2605 compases); título cortado a 360 px y números de compás pegados a los dedos (Etapa D); revisar si OSMD dibuja un dedo sugerido cuando la nota ya tenía otro `<technical>`.
 
 ### E5-04 y E5-05 — Pantalla Entender y digitación  (2026-12-11)
 - Entender: botón en el encabezado (modo aparte), hoja desde abajo en el celular y panel a la derecha en la compu. Pide la explicación con progreso y Cancelar; resumen, partes, lo importante, lo difícil y cómo practicarla; tocar una parte o un compás resalta en azul y "Escuchar esta parte" suena y frena al final. Se guarda en IndexedDB por partitura (almacén `explanations`) y avisa si la partitura cambió (hash de las notas).
