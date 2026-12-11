@@ -17,7 +17,7 @@ py -3.12 -m venv .venv
 | Archivo | Qué hace |
 | --- | --- |
 | `app/main.py` | Rutas de la API (ver `docs/arquitectura.md`). Lee la subida por partes y revisa los primeros bytes |
-| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes). Otras instancias cortan `POST /api/analysis` y `POST /api/explain` a los 3 MB (MusicXML de hasta 2 MB dentro de un JSON) |
+| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes). Otras instancias cortan `POST /api/analysis`, `POST /api/explain` y `POST /api/fingering` a los 3 MB (MusicXML de hasta 2 MB dentro de un JSON) |
 | `app/pages.py` | Valida el tipo (nombre/content-type y primeros bytes: `%PDF`, PNG, JPEG, WEBP) y convierte PDF a PNG en gris a 300 ppp (PyMuPDF), bajando los ppp si la página es tan grande que el lado mayor pasaría de 5000 px (`PDF_MAX_SIDE_PX`). Máximo 10 páginas. Rechaza PDF dañados o con contraseña. Las imágenes se revisan leyendo solo el encabezado (PNG, JPEG, WEBP), sin decodificarlas: más de 60 megapíxeles (`MAX_IMAGE_PIXELS`) o tamaño ilegible es error. Ver "Tope de píxeles" |
 | `app/omr/__init__.py` | `default_engine()`: si encuentra Audiveris, `FallbackEngine(AudiverisEngine, OemerEngine)` (nombre `audiveris+oemer`); si no, solo `OemerEngine`. Con `OMR_USE_CLAUDE=1` y el CLI de Claude Code instalado, le pone delante el lector con IA: `claude+audiveris+oemer` (ver "Lector con IA"). Lo usa `main.py`, que deja en el log qué motor quedó |
 | `app/omr/claude_engine.py` | Lector con IA, solo desarrollo (E1-23). Corre Claude Code CLI y lee su salida JSON. Ver "Lector con IA" |
@@ -33,6 +33,7 @@ py -3.12 -m venv .venv
 | `app/analysis.py` | Análisis musical de un MusicXML (E5-01): tonalidad, compás, tempo, rango por mano, acordes con cifrado y grados, cadencias, secciones y dificultad. Ver "Análisis (E5-01)" |
 | `app/explain.py` | Explicación de la pieza (E5-02): interfaz `Explainer`, `SimpleExplainer` (solo con el análisis) y `ClaudeCliExplainer` (Claude Code CLI sin herramientas, `EXPLAIN_USE_CLAUDE=1`). Ver "Explicación (E5-02)" |
 | `app/explain_jobs.py` | Trabajos de explicación en segundo plano, con progreso y cancelar (cola aparte de la lectura) |
+| `app/fingering.py` | Digitación sugerida (E5-03) con el optimizador de pianoplayer: agrega `<fingering>` al MusicXML original sin re-exportarlo. Ver "Digitación (E5-03)" |
 
 ### Título y compositor
 
@@ -506,6 +507,60 @@ de minutos", "Listo". Cancelar: en cola se saca; corriendo, se mata el proceso d
 "Parece…" (estaban dudosas), dificultades en los compases 4 y 8 (puntillo) y 8 (la izquierda cambia), consejos
 concretos (posición de cinco dedos desde el Do central, contar "1, 2-y" para el puntillo).
 
+## Digitación (E5-03)
+
+`app/fingering.py`, función `add_fingering(texto, hands) -> (musicxml, con_dedo, sin_dedo)`, y la ruta
+`POST /api/fingering` (ver `docs/arquitectura.md`). Sincrónica.
+
+**pianoplayer 3.0.2** (licencia **MIT**, LICENSE del repo `marcomusy/pianoplayer` revisado; última versión en PyPI a
+2026-12-10). Solo el núcleo: su única dependencia obligatoria es `rich` (MIT), que trae `markdown-it-py` (MIT),
+`mdurl` (MIT) y `Pygments` (BSD-2). Los extras (`visual` = vedo/3D, `sound`, `midi`, `web`) **no** se instalan. Todo
+fijado en `requirements.txt`. Ojo: el paquete instala también un módulo de primer nivel llamado `webapi` (su API web
+de ejemplo); no lo usamos, pero no hay que crear un módulo propio con ese nombre.
+
+**Cómo funciona.**
+
+- Se usa solo el optimizador de pianoplayer (`pianoplayer.hand.Hand`, que busca la combinación de dedos que menos
+  mueve la mano mirando unas notas para adelante) y su modelo de nota (`INote`, `keypos`). Las notas se leen acá
+  recorriendo el MusicXML (`<divisions>`, `<backup>`, `<forward>`, `<chord/>`), ordenadas en el tiempo por mano, así
+  cada dedo vuelve a su `<note>` sin aparear nada. Notas a la vez en una mano = acorde (como pianoplayer: de abajo
+  hacia arriba, casi juntas). Dos voces en unísono: se calcula una vez y las dos llevan el mismo dedo.
+- **Más rápido que pianoplayer tal cual** (clase `_Hand`): pianoplayer mira de 4 a 9 notas para adelante y en las
+  últimas 10 siempre 9 (5⁹ combinaciones): la Oda tardaba 8,5 s con su propio comando. Acá se mira como mucho 7
+  (`MAX_DEPTH`) y se agregan 11 notas de relleno en un compás de más que no se procesa (`TAIL_PADDING`), así el final
+  se calcula como el resto. Con la Oda da **exactamente los mismos dedos** que el comando de pianoplayer, en 0,03 s.
+- **Mano:** misma regla que el resto (pentagrama de arriba = derecha; parte de un pentagrama, por la clave).
+- **Qué notas llevan dedo:** las de la mano pedida que se tocan: no las de adorno (`<grace>`), las guía (`<cue>`) ni
+  las que continúan una ligadura. Una nota que ya trae `<fingering>` (escrita por el usuario o por una corrida
+  anterior) se respeta: pianoplayer la usa de ancla y no se le agrega otra. Si pianoplayer no encuentra ninguna
+  posición posible para una nota (pasa en algunos acordes o repeticiones muy apretadas), queda **sin dedo**: no se
+  inventa uno y se cuenta en `X-Fingering-Missing`.
+- **Qué se escribe:** `<notations><technical><fingering placement="above|below">N</fingering></technical></notations>`
+  (`above` en la derecha, `below` en la izquierda). Si la nota ya tiene `<notations>` (ligadura, articulación), se
+  agrega adentro; si no, se crea antes de `<lyric>`/`<play>`/`<listen>` (orden del esquema).
+- **Sin tocar nada más:** se trabaja sobre el árbol del XML original (ElementTree con comentarios e instrucciones
+  de procesamiento) y el texto de antes y después de la raíz (`<?xml …?>`, `<!DOCTYPE …>`) se copia tal cual. No se
+  re-exporta con music21. Lo único que puede cambiar es la forma de escribir lo mismo (`<dot/>` sale `<dot />`,
+  comillas de atributos), no el contenido.
+- **Errores** (`AnalysisError`, en español): los de la validación de E5-01 (más de 2 MB, no es MusicXML, entidades);
+  "Elegí la mano: las dos, la derecha o la izquierda."; "No puedo poner digitación en esta partitura: el MusicXML no
+  tiene el formato esperado." (`score-timewise`); "La partitura no tiene notas." / "… para la mano derecha."; "No
+  pude calcular la digitación de esta partitura." (falla de pianoplayer, con el detalle al log).
+
+**Tiempos** (PC de desarrollo, CPU; las dos manos salvo que se diga):
+
+| MusicXML | Tamaño | Notas con dedo | Tiempo |
+| --- | --- | --- | --- |
+| Oda (frontend) | 7 KB | 39 de 39 | 0,03 s |
+| Coral de Bach bwv66.6 (corpus de music21) | 50 KB | 163 de 163 | 0,18 s |
+| Maple Leaf Rag (corpus, piano) | 606 KB | 1413 de 1489 | 0,8 s |
+| Schumann op. 41 n.º 1, II (corpus, cuarteto de cuerdas) | 495 KB | 1406 de 1523 | 3,2 s |
+| Beethoven op. 18 n.º 1, IV (corpus, cuarteto, 2 MB) | 2 MB | 4732 de 5449 | 19 s |
+
+Con piezas de piano el tiempo es de menos de un segundo; los cuartetos son el peor caso (cada instrumento cae en
+una "mano" y hay muchas notas largas que hacen mirar más lejos). No se midió con lecturas reales del OMR: no hay
+MusicXML de lecturas guardados (las de `muestras/` son fotos); por tamaño son como el Maple Leaf Rag o menos.
+
 ## Cambiar de motor
 
 Crear otra clase con `name` y `recognize(...)` en `app/omr/` y armarla en `default_engine()` (`app/omr/__init__.py`).
@@ -535,6 +590,7 @@ Se puede encadenar con `FallbackEngine`. Otro candidato: homr (se instala desde 
 | `tests/test_merge.py` | Unir dos páginas de piano (2 pentagramas), el caso de distinta cantidad de pentagramas, que una página "tipo oemer" (compases que no cierran) no se reacomode, renumerar con una sola página y sacar título/compositor inventados |
 | `tests/test_analysis.py` | Análisis (E5-01) con la Oda del frontend y MusicXML de piano armados en la prueba: tonalidad, compás, tempo, rango por mano, acordes (V7, inversión, sin tercera = dudoso), menor con sensible y cadencia auténtica, semicadencia, cambio de armadura, secciones repetidas y transportadas, dificultad (fácil contra rápida con acordes), sin tempo ni compás, partes de un pentagrama, errores en español (no XML, HTML, entidades, sin notas, más de 2 MB) y la ruta `POST /api/analysis` (200, 400, 413 por la ruta y por el middleware) |
 | `tests/test_explain.py` | Explicación (E5-02) sin Claude real: notas compactas (Oda, acordes, silencios, ligaduras), pedido con análisis y notas y sin XML (y recortado si es largo), comando sin herramientas (`--tools ""`, sin `--allowedTools` ni `--add-dir`), explicador simple con la Oda (no afirma lo dudoso), validación (limpia, recorta, descarta compases de afuera, rechaza lo roto), CLI falso: bien, roto y reintento, roto dos veces = simple con `fallback`, tiempo agotado sin reintento, CLI que no arranca, cwd vacío que se borra, entorno sin `CLAUDE*`; `EXPLAIN_USE_CLAUDE`; API: 202 y resultado, aviso de respaldo, 400/413/404, sin notas = error, y cancelar con un proceso que duerme (se mata, no cae al simple) |
+| `tests/test_fingering.py` | Digitación (E5-03): la Oda con las dos manos (39 dedos 1–5, los mismos que da el comando de pianoplayer, derecha `above` e izquierda `below`), que el resto del XML no cambie (encabezado letra por letra y el árbol igual sacando los dedos), una sola mano, acordes (dedos distintos y en orden), dedo ya escrito que se respeta, ligadura, adorno, comentarios, `<notations>` existente y antes de `<lyric>`, parte en clave de fa = izquierda, una sola nota, melodía larga, errores en español y la ruta (cabeceras, 400, 413) |
 
 ## Copia de lo subido (solo desarrollo)
 
