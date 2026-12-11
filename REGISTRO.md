@@ -21,6 +21,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E5-01 — Análisis local de la pieza  (2026-12-11)
+- `app/analysis.py` + `POST /api/analysis` (`{"musicxml": "..."}`, hasta 2 MB, sin entidades XML): tonalidad y cambios de armadura, compás, tempo, rango por mano, acordes por tiempo con cifrado, nombre en español y grado (con `uncertain`), cadencias, secciones de 4 compases (A, A', B) y dificultad 1–10 con razones.
+- 28 pruebas nuevas, pytest 182/182. Tiempo: 0,1 s la Oda, 0,5 s un rag de 85 compases, ~2 s cerca del tope.
+- Límites: modulaciones sin cambio de armadura y barras de repetición no se detectan; acordes heurísticos.
+
 ### E4-12 y E4-13 — Correcciones de las pruebas y la auditoría de la Etapa 4  (2026-12-10)
 - Audio: misma altura en las dos manos con tempo = una sola nota esperada; eventos viejos del Transport ignorados al volver a empezar (0 fallas en 24 corridas, antes 4 de 16); sesión de audio del iPhone sin carreras con el micrófono; `restart` reanuda el audio y avisa si queda frenado; respaldo sin `_nativeAudioContext` con pruebas; `tone` fijado en 15.1.22; detector sin NaN; base común `PracticeSession` y código muerto borrado.
 - Pantalla: opciones apagadas mientras carga; "Toda la pieza" y "Desde el principio" a 44 px; barra de opciones con scroll en pantallas bajas; cambiar de entrada suelta el MIDI; aviso de dudosos escondido al practicar y en singular/plural; mensajes sin HTTPS que dicen qué hacer; aviso "El sonido se frenó" con "Seguir".
