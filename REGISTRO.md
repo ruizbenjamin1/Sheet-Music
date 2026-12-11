@@ -21,6 +21,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E5-03 — Digitación sugerida  (2026-12-11)
+- `app/fingering.py` + `POST /api/fingering` (`{musicxml, hands}`): devuelve el mismo MusicXML con `<fingering placement>` en cada nota de la mano pedida, sin re-exportar (se respetan dedos ya escritos, ligaduras y adornos sin dedo). Cabeceras `X-Fingering-Added` / `X-Fingering-Missing`.
+- pianoplayer 3.0.2 (MIT, solo el núcleo; dependencias rich/markdown-it-py/mdurl MIT y Pygments BSD), fijado en requirements.txt. Búsqueda limitada a 7 notas: la Oda en 0,03 s (antes 8,5 s), un rag de 85 compases en 0,8 s.
+- 16 pruebas, pytest 226/226. Falta probar con lecturas reales.
+
 ### E5-02 — Explicación con IA  (2026-12-11)
 - `app/explain.py` + `app/explain_jobs.py` (cola propia): `POST /api/explain`, `GET /api/explain/{id}`, `DELETE /api/explain/{id}` (mata el CLI). Con `EXPLAIN_USE_CLAUDE=1`, Claude Code CLI local sin herramientas (`--tools ""`, `--restricted`, carpeta vacía; verificado que no lee archivos ni corre comandos); si no, o si falla dos veces, un explicador simple con el análisis (`fallback: true`).
 - A la IA no va el MusicXML sino el análisis y las notas por compás en texto corto (Oda 4,3 mil caracteres). Resultado: resumen, puntos clave, secciones, frases, dificultades por compás y consejos.
