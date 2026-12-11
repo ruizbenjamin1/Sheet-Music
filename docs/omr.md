@@ -601,6 +601,20 @@ Se puede encadenar con `FallbackEngine`. Otro candidato: homr (se instala desde 
 | `tests/test_explain.py` | Explicación (E5-02) sin Claude real: notas compactas (Oda, acordes, silencios, ligaduras), pedido con análisis y notas y sin XML (y recortado si es largo), comando sin herramientas (`--tools ""`, sin `--allowedTools` ni `--add-dir`), explicador simple con la Oda (no afirma lo dudoso), validación (limpia, recorta, descarta compases de afuera, rechaza lo roto), CLI falso: bien, roto y reintento, roto dos veces = simple con `fallback`, tiempo agotado sin reintento, CLI que no arranca, cwd vacío que se borra, entorno sin `CLAUDE*`; `EXPLAIN_USE_CLAUDE`; API: 202 y resultado, aviso de respaldo, 400/413/404, sin notas = error, y cancelar con un proceso que duerme (se mata, no cae al simple) |
 | `tests/test_fingering.py` | Digitación (E5-03): la Oda con las dos manos (39 dedos 1–5, los mismos que da el comando de pianoplayer, derecha `above` e izquierda `below`), que el resto del XML no cambie (encabezado letra por letra y el árbol igual sacando los dedos), una sola mano, acordes (dedos distintos y en orden), dedo ya escrito que se respeta, ligadura, adorno, comentarios, `<notations>` existente y antes de `<lyric>`, parte en clave de fa = izquierda, una sola nota, melodía larga, errores en español y la ruta (cabeceras, 400, 413) |
 
+## Catálogo (E6-01, E6-02)
+
+**Fuente elegida: PDMX** (https://zenodo.org/records/15571083, dataset CC BY 4.0: Long et al.). Reúne las partituras de MuseScore que quien las subió marcó como dominio público (`publicdomain`, https://creativecommons.org/publicdomain/mark/1.0/) o CC0 (https://creativecommons.org/publicdomain/zero/1.0/); trae MusicXML (.mxl) y la licencia de cada archivo en `PDMX.csv`. El script solo acepta esas dos, sin `license_conflict` (la licencia pública y la interna del archivo no coinciden) y sin paywall.
+
+Descartadas: **OpenScore** (CC0) solo tiene Lieder (voz y piano) y cuartetos de cuerdas, nada de piano solo; **Mutopia** (PD, CC BY, CC BY-SA mezcladas por pieza) publica LilyPond/PDF/MIDI, no MusicXML; **IMSLP** mezcla licencias por archivo y casi todo es PDF; el **corpus de music21** dice que cada obra tiene su propia licencia (algunas con restricción comercial) y casi no trae piano.
+
+Aviso: PDMX es de usuarios de MuseScore y a veces el título o el compositor vienen mal (varias piezas de una colección, extractos). Por eso la lista a mano `backend/scripts/catalog_sources.json` fija id, título y compositor de cada una; solo se eligieron obras cuyo compositor murió hace más de 100 años (o Satie, 1925).
+
+**Script:** `backend/scripts/import_catalog.py` (desde `backend/`, con el venv). Baja PDMX.csv (225 MB) y mxl.tar.gz (1,9 GB) a una carpeta temporal fuera del repo (`--cache`), comprueba la licencia de cada pieza de la lista, abre el .mxl con music21, corre `analyze_musicxml` y escribe `catalog/index.json`, `catalog/scores/<id>.mxl` (sin tocar el archivo) y `catalog/LICENSES.md` (crédito por pieza). Hoy: 40 piezas de piano solo (15 fáciles, 18 intermedias, 7 difíciles), 0,26 MB.
+
+**Índice** `catalog/index.json`: `{"version": 1, "pieces": [...]}`; cada pieza: `id`, `title`, `composer`, `years`, `license`, `license_url`, `source`, `source_url`, `file`, `key` (ej. "Do mayor"), `time_signature`, `measures`, `difficulty` (`score` 1-10 y `level`, del análisis de E5-01).
+
+**API** (`app/catalog.py`, rutas en `app/main.py`, pruebas en `tests/test_catalog.py`): `GET /api/catalog?q=&level=&composer=` y `GET /api/catalog/{id}`. La carpeta se puede cambiar con `CATALOG_DIR`. El `id` solo se busca en el índice y el archivo sale de `catalog/scores/` con el nombre sin carpetas, así que no se puede pedir una ruta. El endpoint devuelve el XML ya descomprimido, listo para `osmd.load`.
+
 ## Copia de lo subido (solo desarrollo)
 
 Si el backend se levanta con la variable `KEEP_UPLOADS_DIR=<carpeta>`, guarda una copia de cada archivo subido ahí (por ejemplo `muestras/subidas`, que no se sube a git). Sirve para medir lectores con fotos reales sacadas desde el celular. En producción no se define y no se guarda nada.

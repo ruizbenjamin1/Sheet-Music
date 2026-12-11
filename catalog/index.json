@@ -1,0 +1,725 @@
+{
+ "version": 1,
+ "pieces": [
+  {
+   "id": "scarlatti-k32",
+   "title": "Sonata en re menor, K. 32",
+   "composer": "Domenico Scarlatti",
+   "years": "1685–1757",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5918309",
+   "file": "scarlatti-k32.mxl",
+   "key": "Re menor",
+   "time_signature": "3/8",
+   "measures": 24,
+   "difficulty": {
+    "score": 2,
+    "level": "fácil"
+   }
+  },
+  {
+   "id": "schubert-danzas-alemanas-d420",
+   "title": "Doce danzas alemanas, D. 420 (extracto)",
+   "composer": "Franz Schubert",
+   "years": "1797–1828",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6311941",
+   "file": "schubert-danzas-alemanas-d420.mxl",
+   "key": "La mayor",
+   "time_signature": "3/4",
+   "measures": 18,
+   "difficulty": {
+    "score": 3,
+    "level": "fácil"
+   }
+  },
+  {
+   "id": "satie-gnossienne-1",
+   "title": "Gnossienne n.º 1",
+   "composer": "Erik Satie",
+   "years": "1866–1925",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5179301",
+   "file": "satie-gnossienne-1.mxl",
+   "key": "La menor",
+   "time_signature": "4/4",
+   "measures": 31,
+   "difficulty": {
+    "score": 3,
+    "level": "fácil"
+   }
+  },
+  {
+   "id": "tchaikovsky-marche-slave",
+   "title": "Marche slave",
+   "composer": "Piotr Ilich Chaikovski",
+   "years": "1840–1893",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5892277",
+   "file": "tchaikovsky-marche-slave.mxl",
+   "key": "La menor",
+   "time_signature": "4/4",
+   "measures": 18,
+   "difficulty": {
+    "score": 3,
+    "level": "fácil"
+   }
+  },
+  {
+   "id": "petzold-minueto-sol-menor",
+   "title": "Minueto en sol menor, BWV Anh. 115",
+   "composer": "Christian Petzold",
+   "years": "1676–1733",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5896442",
+   "file": "petzold-minueto-sol-menor.mxl",
+   "key": "Sol menor",
+   "time_signature": "3/4",
+   "measures": 33,
+   "difficulty": {
+    "score": 3,
+    "level": "fácil"
+   }
+  },
+  {
+   "id": "pachelbel-canon-en-re",
+   "title": "Canon de Pachelbel",
+   "composer": "Johann Pachelbel",
+   "years": "1653–1706",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6108063",
+   "file": "pachelbel-canon-en-re.mxl",
+   "key": "Do mayor",
+   "time_signature": "4/4",
+   "measures": 53,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "pachelbel-canon-y-giga",
+   "title": "Canon y giga en re mayor, P. 37",
+   "composer": "Johann Pachelbel",
+   "years": "1653–1706",
+   "license": "Dominio público (Public Domain Mark 1.0)",
+   "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/1376056",
+   "file": "pachelbel-canon-y-giga.mxl",
+   "key": "Re mayor",
+   "time_signature": "4/4",
+   "measures": 49,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "satie-gymnopedie-3",
+   "title": "Gymnopédie n.º 3",
+   "composer": "Erik Satie",
+   "years": "1866–1925",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6319493",
+   "file": "satie-gymnopedie-3.mxl",
+   "key": "La menor",
+   "time_signature": "3/4",
+   "measures": 60,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "bach-ich-steh-an-deiner-krippen",
+   "title": "Ich steh an deiner Krippen hier, BWV 469",
+   "composer": "Johann Sebastian Bach",
+   "years": "1685–1750",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5881538",
+   "file": "bach-ich-steh-an-deiner-krippen.mxl",
+   "key": "La menor",
+   "time_signature": "4/4",
+   "measures": 33,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "debussy-la-fille-aux-cheveux-de-lin",
+   "title": "La fille aux cheveux de lin",
+   "composer": "Claude Debussy",
+   "years": "1862–1918",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5898856",
+   "file": "debussy-la-fille-aux-cheveux-de-lin.mxl",
+   "key": "Sol mayor",
+   "time_signature": "3/4",
+   "measures": 37,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "handel-marcha-de-scipione",
+   "title": "Marcha de Scipione",
+   "composer": "Georg Friedrich Händel",
+   "years": "1685–1759",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5887309",
+   "file": "handel-marcha-de-scipione.mxl",
+   "key": "Re mayor",
+   "time_signature": "4/4",
+   "measures": 33,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "grieg-melodia-popular-op12",
+   "title": "Melodía popular, Op. 12 n.º 5",
+   "composer": "Edvard Grieg",
+   "years": "1843–1907",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5852102",
+   "file": "grieg-melodia-popular-op12.mxl",
+   "key": "Fa♯ menor",
+   "time_signature": "3/4",
+   "measures": 41,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "mozart-minueto-k94",
+   "title": "Minueto en re mayor, K. 94",
+   "composer": "Wolfgang Amadeus Mozart",
+   "years": "1756–1791",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5750826",
+   "file": "mozart-minueto-k94.mxl",
+   "key": "Re mayor",
+   "time_signature": "3/4",
+   "measures": 26,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "petzold-minueto-sol-mayor",
+   "title": "Minueto en sol mayor, BWV Anh. 114",
+   "composer": "Christian Petzold",
+   "years": "1676–1733",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5675013",
+   "file": "petzold-minueto-sol-mayor.mxl",
+   "key": "Sol mayor",
+   "time_signature": "3/4",
+   "measures": 32,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "liszt-sueno-de-amor-3",
+   "title": "Sueño de amor n.º 3 (Liebesträume, S. 541)",
+   "composer": "Franz Liszt",
+   "years": "1811–1886",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/4467446",
+   "file": "liszt-sueno-de-amor-3.mxl",
+   "key": "Fa mayor",
+   "time_signature": "6/8",
+   "measures": 36,
+   "difficulty": {
+    "score": 4,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "mozart-aria-de-papageno",
+   "title": "Aria de Papageno (La flauta mágica)",
+   "composer": "Wolfgang Amadeus Mozart",
+   "years": "1756–1791",
+   "license": "Dominio público (Public Domain Mark 1.0)",
+   "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/825076",
+   "file": "mozart-aria-de-papageno.mxl",
+   "key": "Do mayor",
+   "time_signature": "4/4",
+   "measures": 23,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "satie-caresse",
+   "title": "Caresse",
+   "composer": "Erik Satie",
+   "years": "1866–1925",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6370396",
+   "file": "satie-caresse.mxl",
+   "key": "Do mayor",
+   "time_signature": "4/4",
+   "measures": 32,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "burgmuller-la-pastorale",
+   "title": "La pastorale, Op. 100 n.º 3",
+   "composer": "Friedrich Burgmüller",
+   "years": "1806–1874",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6403205",
+   "file": "burgmuller-la-pastorale.mxl",
+   "key": "Sol mayor",
+   "time_signature": "6/8",
+   "measures": 29,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "anonimo-minueto-bwv-anh113",
+   "title": "Minueto en fa mayor, BWV Anh. 113",
+   "composer": "Anónimo (Cuaderno de Anna Magdalena Bach)",
+   "years": "s. XVIII",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5799384",
+   "file": "anonimo-minueto-bwv-anh113.mxl",
+   "key": "Fa mayor",
+   "time_signature": "3/4",
+   "measures": 32,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "mozart-minueto-kv7",
+   "title": "Minueto en re mayor, K. 7",
+   "composer": "Wolfgang Amadeus Mozart",
+   "years": "1756–1791",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5974823",
+   "file": "mozart-minueto-kv7.mxl",
+   "key": "Re mayor",
+   "time_signature": "3/4",
+   "measures": 22,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "beethoven-para-elisa",
+   "title": "Para Elisa, WoO 59",
+   "composer": "Ludwig van Beethoven",
+   "years": "1770–1827",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5859051",
+   "file": "beethoven-para-elisa.mxl",
+   "key": "La menor",
+   "time_signature": "3/4",
+   "measures": 26,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "scarlatti-k208",
+   "title": "Sonata en la mayor, K. 208",
+   "composer": "Domenico Scarlatti",
+   "years": "1685–1757",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5894834",
+   "file": "scarlatti-k208.mxl",
+   "key": "La mayor",
+   "time_signature": "4/4",
+   "measures": 25,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "beethoven-sonatina-anh5",
+   "title": "Sonatina en sol mayor, Anh. 5",
+   "composer": "Ludwig van Beethoven",
+   "years": "1770–1827",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5907036",
+   "file": "beethoven-sonatina-anh5.mxl",
+   "key": "Sol mayor",
+   "time_signature": "4/4",
+   "measures": 34,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "chopin-vals-op69-2",
+   "title": "Vals en si menor, Op. 69 n.º 2",
+   "composer": "Frédéric Chopin",
+   "years": "1810–1849",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5629871",
+   "file": "chopin-vals-op69-2.mxl",
+   "key": "Si menor",
+   "time_signature": "3/4",
+   "measures": 65,
+   "difficulty": {
+    "score": 5,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "bach-bourree-bwv996",
+   "title": "Bourrée en mi menor, BWV 996",
+   "composer": "Johann Sebastian Bach",
+   "years": "1685–1750",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/1717176",
+   "file": "bach-bourree-bwv996.mxl",
+   "key": "Mi menor",
+   "time_signature": "4/4",
+   "measures": 26,
+   "difficulty": {
+    "score": 6,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "burgmuller-l-arabesque",
+   "title": "L'arabesque, Op. 100 n.º 2",
+   "composer": "Friedrich Burgmüller",
+   "years": "1806–1874",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5891761",
+   "file": "burgmuller-l-arabesque.mxl",
+   "key": "La menor",
+   "time_signature": "2/4",
+   "measures": 33,
+   "difficulty": {
+    "score": 6,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "schubert-vals-noble-d969",
+   "title": "Vals noble n.º 9, D. 969",
+   "composer": "Franz Schubert",
+   "years": "1797–1828",
+   "license": "Dominio público (Public Domain Mark 1.0)",
+   "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/2941086",
+   "file": "schubert-vals-noble-d969.mxl",
+   "key": "La menor",
+   "time_signature": "3/4",
+   "measures": 37,
+   "difficulty": {
+    "score": 6,
+    "level": "intermedia"
+   }
+  },
+  {
+   "id": "marcello-adagio-bwv974",
+   "title": "Adagio en re menor, BWV 974",
+   "composer": "Alessandro Marcello (arr. J. S. Bach)",
+   "years": "1673–1747",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/53267",
+   "file": "marcello-adagio-bwv974.mxl",
+   "key": "Re menor",
+   "time_signature": "3/4",
+   "measures": 41,
+   "difficulty": {
+    "score": 7,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "bach-invencion-bwv773",
+   "title": "Invención n.º 2 en do menor, BWV 773",
+   "composer": "Johann Sebastian Bach",
+   "years": "1685–1750",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/164278",
+   "file": "bach-invencion-bwv773.mxl",
+   "key": "Do menor",
+   "time_signature": "4/4",
+   "measures": 27,
+   "difficulty": {
+    "score": 7,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "burgmuller-le-courant-limpide",
+   "title": "Le courant limpide, Op. 100 n.º 7",
+   "composer": "Friedrich Burgmüller",
+   "years": "1806–1874",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6344453",
+   "file": "burgmuller-le-courant-limpide.mxl",
+   "key": "Sol mayor",
+   "time_signature": "4/4",
+   "measures": 16,
+   "difficulty": {
+    "score": 7,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "handel-passacaglia",
+   "title": "Passacaglia",
+   "composer": "Georg Friedrich Händel",
+   "years": "1685–1759",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5939854",
+   "file": "handel-passacaglia.mxl",
+   "key": "La menor",
+   "time_signature": "4/4",
+   "measures": 74,
+   "difficulty": {
+    "score": 7,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "diabelli-sonatina-op168",
+   "title": "Sonatina, Op. 168: Moderato cantabile",
+   "composer": "Anton Diabelli",
+   "years": "1781–1858",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6334153",
+   "file": "diabelli-sonatina-op168.mxl",
+   "key": "Fa mayor",
+   "time_signature": "4/4",
+   "measures": 40,
+   "difficulty": {
+    "score": 7,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "mendelssohn-cancion-sin-palabras-op109",
+   "title": "Canción sin palabras, Op. 109",
+   "composer": "Felix Mendelssohn",
+   "years": "1809–1847",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5336653",
+   "file": "mendelssohn-cancion-sin-palabras-op109.mxl",
+   "key": "Do mayor",
+   "time_signature": "6/8",
+   "measures": 65,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "chopin-nocturno-op9-2",
+   "title": "Nocturno en mi bemol mayor, Op. 9 n.º 2",
+   "composer": "Frédéric Chopin",
+   "years": "1810–1849",
+   "license": "Dominio público (Public Domain Mark 1.0)",
+   "license_url": "https://creativecommons.org/publicdomain/mark/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/2208476",
+   "file": "chopin-nocturno-op9-2.mxl",
+   "key": "Mi♭ mayor",
+   "time_signature": "12/8",
+   "measures": 35,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "chopin-polonesa-sol-menor",
+   "title": "Polonesa en sol menor, B. 1",
+   "composer": "Frédéric Chopin",
+   "years": "1810–1849",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/4353096",
+   "file": "chopin-polonesa-sol-menor.mxl",
+   "key": "Sol menor",
+   "time_signature": "3/4",
+   "measures": 38,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "bach-sinfonia-bwv789",
+   "title": "Sinfonia en re mayor, BWV 789",
+   "composer": "Johann Sebastian Bach",
+   "years": "1685–1750",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/4863284",
+   "file": "bach-sinfonia-bwv789.mxl",
+   "key": "Re mayor",
+   "time_signature": "4/4",
+   "measures": 25,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "cpe-bach-solfeggietto",
+   "title": "Solfeggietto, H. 220",
+   "composer": "Carl Philipp Emanuel Bach",
+   "years": "1714–1788",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/5594990",
+   "file": "cpe-bach-solfeggietto.mxl",
+   "key": "Do menor",
+   "time_signature": "4/4",
+   "measures": 35,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "clementi-sonata-op2",
+   "title": "Sonata en do mayor, Op. 2",
+   "composer": "Muzio Clementi",
+   "years": "1752–1832",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/443356",
+   "file": "clementi-sonata-op2.mxl",
+   "key": "Do mayor",
+   "time_signature": "4/4",
+   "measures": 38,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "mozart-sonata-k545",
+   "title": "Sonata n.º 16, K. 545 (extracto)",
+   "composer": "Wolfgang Amadeus Mozart",
+   "years": "1756–1791",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/6137406",
+   "file": "mozart-sonata-k545.mxl",
+   "key": "Do mayor",
+   "time_signature": "2/4",
+   "measures": 75,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  },
+  {
+   "id": "joplin-the-entertainer",
+   "title": "The Entertainer",
+   "composer": "Scott Joplin",
+   "years": "1868–1917",
+   "license": "CC0 1.0 (dominio público)",
+   "license_url": "https://creativecommons.org/publicdomain/zero/1.0/",
+   "source": "PDMX (MuseScore)",
+   "source_url": "https://musescore.com/score/971461",
+   "file": "joplin-the-entertainer.mxl",
+   "key": "Do mayor",
+   "time_signature": null,
+   "measures": 54,
+   "difficulty": {
+    "score": 8,
+    "level": "difícil"
+   }
+  }
+ ]
+}

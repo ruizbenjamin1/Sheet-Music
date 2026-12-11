@@ -428,3 +428,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 - Textos en español rioplatense.
 - Tiene que andar en el celular (ancho de 360 px) y en la compu.
 - Mensajes de error que digan qué pasó y qué hacer.
+
+## Descubrir (E6-03)
+
+Sección del inicio (`components/Discover.tsx`, lógica en `lib/catalog.ts`) con las partituras libres del catálogo (`GET /api/catalog`, ver `docs/omr.md`). Buscador (espera de 250 ms al tipear; el pedido anterior se cancela) y filtros de nivel Todas / Fácil / Intermedia / Difícil (botones de 44 px, `aria-pressed`). Cada pieza muestra título, compositor y años, tonalidad, compás, cantidad de compases, nivel y "Licencia: … · Fuente: …" con enlaces (`target="_blank"`, `rel="noopener noreferrer"`; solo http/https). Tocar una pieza baja el MusicXML (`GET /api/catalog/{id}`) y la abre por el mismo camino que "Probar un ejemplo" (`persist: false`: entra en "Tus partituras" con la primera corrección). Con la partitura abierta, el crédito (compositor, licencia y fuente) se ve arriba de la partitura (`ScoreScreen.credit`). Si el backend no responde: aviso "No pude cargar el catálogo…" y el resto del inicio sigue andando. Pruebas: `tests/catalog.test.ts`.

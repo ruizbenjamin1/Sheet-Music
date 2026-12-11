@@ -13,10 +13,12 @@ import {
 import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
 import ExplainPanel, { type MeasureTap } from './components/ExplainPanel'
+import Discover, { CreditLinks } from './components/Discover'
 import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import PracticeBar from './components/PracticeBar'
+import type { CatalogCredit, CatalogPiece } from './lib/catalog'
 import { getHealth, readScore, requestFingering, type JobStatus } from './lib/api'
 import { countSuggestedFingerings, stripSuggestedFingerings } from './lib/fingering'
 import { downloadMusicXml } from './lib/download'
@@ -116,6 +118,8 @@ type ScoreScreen = {
   doubtful: Doubtful[]
   createdAt: number
   persist: boolean
+  /** Crédito y licencia si viene del catálogo (E6-03). */
+  credit?: CatalogCredit
 }
 
 type OpenOptions = {
@@ -128,9 +132,10 @@ type OpenOptions = {
   saved?: SavedScore
   /** De dónde viene (para el mensaje si el MusicXML está roto). */
   source: ScoreSource
+  credit?: CatalogCredit
 }
 
-type ScoreSource = 'file' | 'server' | 'saved' | 'sample'
+type ScoreSource = 'file' | 'server' | 'saved' | 'sample' | 'catalog'
 type BrokenReason = Extract<MusicXmlCheck, { ok: false }>['reason']
 
 /** Qué decir si el MusicXML que se quiere abrir está cortado, dañado o vacío (E2-11). */
@@ -145,6 +150,8 @@ function brokenMessage(source: ScoreSource, reason: BrokenReason): string {
       return 'La lectura devolvió una partitura dañada y no la pude abrir. Probá leerla de nuevo; si sigue pasando, probá con una foto o un PDF más nítido.'
     case 'saved':
       return 'Esa partitura guardada está dañada y no se puede abrir. Si tenés el PDF, la foto o el MusicXML, volvé a abrirlo.'
+    case 'catalog':
+      return 'Esa pieza del catálogo vino dañada y no la pude abrir. Probá de nuevo o elegí otra.'
     case 'sample':
       return 'No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.'
   }
@@ -345,7 +352,7 @@ export default function App() {
    * Muestra una partitura (nueva o guardada), sin historial de deshacer. Si el MusicXML está
    * cortado o dañado no la abre: muestra el error en el inicio y devuelve `false`.
    */
-  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved, source }: OpenOptions): boolean {
+  function openScore({ musicxml, filename, warnings = [], doubtful = [], persist, saved, source, credit }: OpenOptions): boolean {
     const current = checkMusicXml(saved?.musicxml ?? musicxml)
     if (!current.ok) {
       setError(brokenMessage(source, current.reason))
@@ -385,6 +392,7 @@ export default function App() {
       doubtful: cleanDoubtful(saved?.doubtful ?? doubtful, current.measures),
       createdAt: saved?.createdAt ?? Date.now(),
       persist,
+      credit,
     })
     return true
   }
@@ -595,6 +603,22 @@ export default function App() {
     } catch {
       setError('No pude abrir el ejemplo. Revisá tu conexión y probá de nuevo.')
     }
+  }
+
+  function handleCatalogOpen(piece: CatalogPiece, text: string) {
+    resetMessages()
+    if (!isMusicXml(text)) {
+      setError('Esa pieza del catálogo vino dañada y no la pude abrir. Probá de nuevo o elegí otra.')
+      return
+    }
+    const { composer, license, license_url, source, source_url } = piece
+    openScore({
+      musicxml: text,
+      filename: piece.title,
+      persist: false,
+      source: 'catalog',
+      credit: { composer, license, license_url, source, source_url },
+    })
   }
 
   function handleCancel() {
@@ -1146,6 +1170,12 @@ export default function App() {
         </header>
 
         <main className="score-main">
+          {screen.credit && (
+            <p className="score-credit">
+              {screen.credit.composer && `${screen.credit.composer} · `}
+              <CreditLinks piece={screen.credit} />
+            </p>
+          )}
           {saveState === 'error' && (
             <p className="alert alert-error" role="alert">
               No pude guardar los cambios en este dispositivo (puede que esté lleno o en modo privado). Descargá el
@@ -1486,6 +1516,8 @@ export default function App() {
           </button>
         </div>
       </section>
+
+      <Discover onOpen={handleCatalogOpen} onOpenError={setError} />
 
       {library.length > 0 && (
         <section className="library" aria-labelledby="library-title">

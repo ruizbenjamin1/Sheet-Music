@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 6 | 2026-12-11 | OK: pytest 232/232, npm test 230/230, lint, build, npm audit sin altas; las 40 piezas abiertas y tocadas en Chromium | Aprobada después de corregir el catálogo (piezas que no eran de piano) | E6-06 | Sin PR: fusión local en `main` |
 | 5 | 2026-12-11 | OK: pytest 227/227, npm test 225/225, lint, build, npm audit sin altas; manual con backend real a 360/1280 px claro y oscuro | Aprobada con sugerencias: 0 bloqueantes, 0 a corregir | E5-09 (sugerencias) | Sin PR: fusión local en `main` |
 | 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
 | 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
@@ -21,6 +22,22 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E6-04 y E6-06 — Pruebas, auditoría y corrección del catálogo  (2026-12-11)
+- Primera pasada: pruebas automáticas OK y las 40 piezas abren y suenan, pero 15 no eran de piano (una tablatura de guitarra y 14 de un solo instrumento) y había títulos y tonalidades que no coincidían con el archivo → E6-06.
+- E6-06: el importador solo acepta una parte de teclado con 2 pentagramas, sin TAB; 25 piezas reemplazadas; tonalidad desde la armadura; título y compositor del catálogo escritos en el MusicXML; tope de 5 MB al descomprimir y sin entidades; enlaces de licencia y fuente a 44 px.
+- Segunda pasada: pytest 232/232, npm test 230/230; las 40 abren, suenan, muestran el título del catálogo y la tonalidad coincide. Aprobada.
+- Pendiente: quedaron pocas fáciles (5 fáciles, 22 intermedias, 13 difíciles); el crédito no se guarda en "Tus partituras".
+
+### E6-03 — Pantalla Descubrir  (2026-12-11)
+- Sección "Descubrir" en el inicio: buscador (espera 250 ms, cancela el pedido anterior), filtros Todas / Fácil / Intermedia / Difícil, cada pieza con compositor, tonalidad, compases, nivel, licencia y fuente con enlaces. Abre como el ejemplo (se guarda con la primera corrección) y muestra el crédito arriba de la partitura. Sin backend, aviso en español.
+- npm test 230/230, lint y build OK; probado en Chromium a 360 y 1280 px con /api simulado.
+- Pendiente: el crédito no se guarda en "Tus partituras".
+
+### E6-01 y E6-02 — Catálogo libre y búsqueda  (2026-12-11)
+- Fuente: PDMX (Zenodo, dataset CC BY 4.0), solo archivos marcados CC0 o dominio público, sin conflicto de licencia ni paywall. Descartadas: OpenScore (no tiene piano solo), Mutopia (sin MusicXML), IMSLP (casi todo PDF, licencias mezcladas), corpus de music21 (licencias por obra).
+- `catalog/`: 40 piezas de piano solo de compositores muertos hace más de 100 años (15 fáciles, 18 intermedias, 7 difíciles), 0,26 MB, con `index.json` (título, compositor, licencia y fuente, tonalidad, compases, dificultad) y `LICENSES.md`. Importador reproducible `backend/scripts/import_catalog.py` (descarga ~2 GB fuera del repo).
+- `GET /api/catalog?q=&level=&composer=` (sin importar tildes) y `GET /api/catalog/{id}` (MusicXML, id validado contra el índice). pytest 232/232.
 
 ### E5-06, E5-07 y E5-09 — Pruebas, auditoría y correcciones de la Etapa 5  (2026-12-11)
 - Pruebas (una sola pasada con la auditoría): pytest 226/226, npm test 222/222, lint, build, npm audit sin altas; con el backend real (explicador simple) Entender y Digitación completos a 360 y 1280 px claro y oscuro; API con entradas rotas, entidades XML, DTD externo y tamaños: todo rechazado en español. Migración de IndexedDB v1 → v2 OK.
