@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| D | 2026-12-11 | OK: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; regresión completa en Chromium | Aprobada con correcciones menores de contraste y foco | D-05 | Sin PR: fusión local en `main` |
 | 8 | 2026-12-11 | OK: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; lectura manuscrita real de punta a punta | Aprobada con una corrección (interruptor recordado) | E8-05 | Sin PR: fusión local en `main` |
 | 7 | 2026-12-11 | OK: pytest 265/265, npm test 234/234, lint, build, npm audit sin altas; 246 simplificaciones verificadas y 5 versiones en Chromium | Aprobada con una corrección (armadura con tonalidad fácil) | E7-05 | Sin PR: fusión local en `main` |
 | 6 | 2026-12-11 | OK: pytest 232/232, npm test 230/230, lint, build, npm audit sin altas; las 40 piezas abiertas y tocadas en Chromium | Aprobada después de corregir el catálogo (piezas que no eran de piano) | E6-06 | Sin PR: fusión local en `main` |
@@ -24,6 +25,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### D-03 y D-05 — Pruebas, auditoría y corrección del diseño  (2026-12-11)
+- Regresión completa en Chromium con el backend real (abrir, reproducir, teclado, manos, corregir, practicar, Entender, digitación, Descubrir, versión fácil, manuscrita, Tus partituras): todo anda, 0 errores de consola. Sin scroll horizontal a 320, 360 y 1280 en claro y oscuro; reducir movimiento deja todo quieto; texto activo AA.
+- D-05: texto de ejemplo de los buscadores a AA, borde en los interruptores apagados (3:1), foco visible en el menú ⋯, aviso "Tocá un compás…" arriba de la partitura en el celular, enlaces de crédito más altos y estilos sin uso borrados.
+- Final: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; JS inicial 128,8 KB gzip. Aprobada.
+- Sin probar: un iPhone real.
 
 ### D-02 — Pasada por todas las pantallas  (2026-12-11)
 - Inicio: pieza protagonista propia en SVG + CSS (una partitura en el atril que "suena": una línea bermellón la recorre y aprieta las teclas de un teclado chico); quieta con reducir movimiento, equipos lentos, ahorro de datos o fuera de pantalla. En la compu, dos columnas. Switch real para "Está escrita a mano".

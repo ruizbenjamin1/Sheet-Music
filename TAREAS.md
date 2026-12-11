@@ -18,7 +18,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
 | 8 | Manuscritas | 5 | 4 | Cerrada (falta la prueba de Benjamin, E8-04) |
 | 9 | Escalar | — | — | Pendiente (espera decisiones de hosting y presupuesto) |
-| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 5 | 2 | Abierta |
+| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 5 | 4 | Cerrada (falta que Benjamin la mire, D-04) |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -195,6 +195,6 @@ Pedido de Benjamin (2026-12-11): trabajar como un diseñador profesional, con li
 
 - [x] **D-01** `[ui]` Identidad: dirección de diseño escrita (docs/diseno.md), nombre provisional, logo en SVG, paleta clara y oscura con contraste AA, tipografías propias servidas desde la app, tokens CSS, íconos y manifiesto de la PWA.
 - [x] **D-02** `[ui]` Pasada por todas las pantallas con la nueva identidad: inicio con una pieza visual protagonista (puede ser 3D o animada), partitura y reproductor, práctica, entender, Descubrir, versión fácil y manuscritas; transiciones y microanimaciones; arreglar lo anotado (título cortado a 360 px, números de compás pegados a los dedos).
-- [ ] **D-05** `[ui]` Corrección de la auditoría: color del texto de ejemplo en los buscadores (no llegaba a AA en oscuro), contraste de los interruptores apagados, foco visible en el menú ⋯, aviso de la partitura cortado en el celular, enlaces de crédito más fáciles de tocar y estilos que ya no se usan.
-- [ ] **D-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada): todo lo anterior sigue andando, contraste, 44 px, 360 px, claro y oscuro, reducir movimiento, peso del build y tiempo de carga, licencias.
+- [x] **D-05** `[ui]` Corrección de la auditoría: color del texto de ejemplo en los buscadores (no llegaba a AA en oscuro), contraste de los interruptores apagados, foco visible en el menú ⋯, aviso de la partitura cortado en el celular, enlaces de crédito más fáciles de tocar y estilos que ya no se usan.
+- [x] **D-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada): todo lo anterior sigue andando, contraste, 44 px, 360 px, claro y oscuro, reducir movimiento, peso del build y tiempo de carga, licencias.
 - [ ] **D-04** `[yo]` (no bloquea el cierre) Benjamin mira el diseño y dice qué cambiar, incluido el nombre.
