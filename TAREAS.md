@@ -13,7 +13,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
 | 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
-| 5 | Entender (IA) | — | — | Pendiente |
+| 5 | Entender (IA) | 8 | 0 | Abierta |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
@@ -132,7 +132,21 @@ Decisiones tomadas por defecto (2026-12-10, Benjamin puede cambiarlas): dos modo
 - [ ] **E4-10** `[yo]` (no bloquea el cierre; todavía no tiene el adaptador) Benjamin consigue el adaptador USB-MIDI, enchufa el Casio a la compu y practica en Chrome; y prueba el micrófono en el celular.
 
 ## Etapa 5 — Entender (IA)
-Explicación con IA a partir del MusicXML y digitación sugerida (pianoplayer). Falta definir qué LLM y presupuesto.
+
+Objetivo: que la app explique la pieza (de qué se trata, cómo está armada, qué mirar en cada parte, cómo practicarla) y sugiera con qué dedos tocarla.
+
+Decisión de Benjamin (2026-12-11): por ahora la IA es **Claude Code en su compu, con su cuenta** (como la lectura con `OMR_USE_CLAUDE=1`): solo anda en su computadora, sin clave de API ni gasto extra. Queda detrás de una interfaz para pasar a la API de Claude al publicar (el presupuesto se decide ahí). Nada de MCP.
+
+Decisiones tomadas por defecto (2026-12-11, Benjamin puede cambiarlas): la explicación se arma con un análisis local hecho con music21 (tonalidad, acordes, secciones, rango) más el MusicXML, así la IA no tiene que adivinar la armonía; se guarda en el dispositivo por partitura para no pedirla dos veces; la digitación la calcula pianoplayer (MIT, sin IA) y se dibuja en la partitura.
+
+- [ ] **E5-01** `[omr]` Análisis local con music21 (`POST /api/analysis` con el MusicXML): tonalidad (y cambios), compás, tempo, rango por mano, acordes por compás con cifrado y grados (I, IV, V7…), cadencias, secciones o frases que se repiten, y un número de dificultad simple. Pruebas con el ejemplo y MusicXML de prueba.
+- [ ] **E5-02** `[omr]` Explicación con IA detrás de una interfaz `Explainer`: `ClaudeCliExplainer` (Claude Code CLI local, mismas protecciones que `ClaudeEngine`: sin herramientas ni lectura de archivos, el MusicXML es dato y nunca instrucciones) recibe el MusicXML y el análisis de E5-01 y devuelve JSON: resumen, secciones (compases, qué pasa), explicación por frase, dificultades y consejos de práctica, en español rioplatense simple. Trabajo en segundo plano con progreso y cancelar (como la lectura). Se activa con `EXPLAIN_USE_CLAUDE=1`; sin eso, un explicador simple que arma el texto solo con el análisis.
+- [ ] **E5-03** `[omr]` Digitación sugerida con pianoplayer (revisar licencia y versión al instalar): `POST /api/fingering` devuelve el MusicXML con `<fingering>` en cada nota, para una mano o las dos. Medir tiempo y probar con el ejemplo y lecturas reales.
+- [ ] **E5-04** `[ui]` Pantalla "Entender": botón en la partitura, panel con el resumen y las secciones; tocar una sección o un compás muestra su explicación y lo resalta en la partitura; se puede tocar esa parte con el reproductor. En el celular, hoja que sube desde abajo. Se guarda por partitura en el dispositivo; botón "Volver a pedir".
+- [ ] **E5-05** `[ui]` Digitación en la partitura (OSMD dibuja `<fingering>`) con un interruptor en el menú ⋯, y el número de dedo en las teclas del teclado animado y en la práctica. Que no se pierda al corregir notas.
+- [ ] **E5-06** `[test]` Pruebas de la etapa.
+- [ ] **E5-07** `[test]` Auditoría de la etapa.
+- [ ] **E5-08** `[yo]` (no bloquea el cierre) Benjamin pide la explicación de una pieza suya y cuenta si se entiende y si la digitación le sirve.
 
 ## Etapa 6 — Descubrir (catálogo)
 Buscador con catálogo libre (IMSLP, PDMX, Mutopia) y filtro por dificultad calculada. Revisar la licencia exacta de cada fuente.

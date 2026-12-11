@@ -24,7 +24,9 @@ Plan completo: [App de partituras para piano — Plan del proyecto](https://clau
 | PDF → imagen | PyMuPDF | |
 | Unir páginas / análisis | music21 | |
 
-Sin definir todavía (no inventar, preguntar cuando haga falta): hosting del backend, qué LLM usar y su presupuesto, nombre de la app.
+Sin definir todavía (no inventar, preguntar cuando haga falta): hosting del backend, presupuesto del LLM al publicar, nombre de la app.
+
+LLM (decidido 2026-12-11): en desarrollo, Claude Code CLI local con la cuenta de Benjamin (como la lectura), detrás de una interfaz para pasar a la API de Claude al publicar. Sin MCP.
 
 Idea para el hosting (2026-11-20, sin decidir): la lectura corre en el servidor, no en la compu del usuario. Benjamin prefiere una solución general en la nube; la opción más barata para empezar es GPU por segundo de uso (Modal, RunPod, Replicate), y se decide al llegar a publicar.
 
