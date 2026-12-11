@@ -52,7 +52,7 @@ Para el teclado animado. `src/lib/activeKeys.ts` es un store chico y global (com
 
 ```ts
 type Hand = 'right' | 'left'
-type ActiveKey = { midi: number; hand: Hand }   // la misma altura puede estar dos veces, una por mano
+type ActiveKey = { midi: number; hand: Hand; finger?: number }   // la misma altura puede estar dos veces, una por mano; finger: dedo 1–5 si la nota lo tiene (E5-05)
 type SoundingKey = ActiveKey & { attack: number } // número del último ataque de esa tecla (E3-02)
 
 useActiveKeys(): readonly SoundingKey[]          // hook de React (useSyncExternalStore)
@@ -104,7 +104,7 @@ Hook `useEditAudio(osmd)` (`src/lib/useEditAudio.ts`), usado por `App` con la in
 - **Cambiar la altura** (grado, ½ tono, ♯ ♭ ♮) o **+ Acorde**: suena solo la nota nueva, apenas se leen las notas nuevas (antes de que OSMD termine de redibujar). Figura, puntillo, silencio, borrar, deshacer y rehacer no suenan. Ir a un compás dudoso (‹ › / Revisar) tampoco.
 - **Primer toque**: `handleSelect` / `handleEdit` llaman `prime()` dentro del gesto: `unlockAppleAudio()` + `ensureRunning()` (sin `await` antes) y después baja los samples. Si el piano todavía no cargó, esa nota no suena (no queda sonando tarde) y la barra muestra "Cargando el sonido del piano…"; la siguiente ya suena. Si Tone.js todavía no bajó, ese toque solo lo pide. Si fallan los samples: "No pude cargar el sonido del piano. Revisá tu conexión." en chico, sin cortar la corrección; el próximo toque reintenta.
 - **Interruptor** "sonido / sin sonido" (parlante) a la derecha de "Tocar desde…": encendido por defecto, se guarda en `localStorage` (`partituras.sonidoAlCorregir` = `1` / `0`). Apaga solo el sonido al elegir y cambiar notas.
-- **"Tocar desde el compás N"** (fila arriba de las alturas): toca desde el primer paso del compás de la nota elegida (si está en un compás dudoso, es ese) o, sin nota elegida, desde el compás 1, hasta el final o hasta **Detener** (el mismo botón). El cursor de OSMD se muestra y sigue lo que suena (mismo `schedulePlayback`), a velocidad normal (100 %). Al terminar o detener, el cursor se vuelve a esconder.
+- **"Tocar desde el compás N"** (fila arriba de las alturas): toca desde el primer paso del compás de la nota elegida (si está en un compás dudoso, es ese) o, sin nota elegida, desde el compás 1, hasta el final o hasta **Detener** (el mismo botón). El cursor de OSMD se muestra y sigue lo que suena (mismo `schedulePlayback`), a velocidad normal (100 %). Al terminar o detener, el cursor se vuelve a esconder. `playFrom(compás, { to, speed, hands })` acepta además hasta qué compás, la velocidad y las manos: lo usa "Escuchar esta parte" de Entender (E5-04; `toStep` de `schedulePlayback`, ver `docs/frontend.md`, "Entender (E5-04)").
 - **Sin fugas**: elegir otra nota, editar (la partitura se redibuja: `osmd` pasa a `null`), ir a un dudoso, "Listo", volver al inicio o abrir otra partitura frenan lo que suena (`transport.stop()` + `cancel()`, `Draw.cancel()`, `releaseAll()`). Una carga en curso que termina tarde no arranca nada (contador de corridas). Si el `AudioContext` deja de estar en `running` mientras toca, se frena.
 - En desarrollo se loguea `[editor] suena [midi…]`, `[editor] sin sonar (el piano no cargó todavía)` y `[editor] paso N compás M …`.
 

@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 5 | 2026-12-11 | OK: pytest 227/227, npm test 225/225, lint, build, npm audit sin altas; manual con backend real a 360/1280 px claro y oscuro | Aprobada con sugerencias: 0 bloqueantes, 0 a corregir | E5-09 (sugerencias) | Sin PR: fusión local en `main` |
 | 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
 | 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
 | 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
@@ -20,6 +21,32 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E5-06, E5-07 y E5-09 — Pruebas, auditoría y correcciones de la Etapa 5  (2026-12-11)
+- Pruebas (una sola pasada con la auditoría): pytest 226/226, npm test 222/222, lint, build, npm audit sin altas; con el backend real (explicador simple) Entender y Digitación completos a 360 y 1280 px claro y oscuro; API con entradas rotas, entidades XML, DTD externo y tamaños: todo rechazado en español. Migración de IndexedDB v1 → v2 OK.
+- Auditoría: aprobada con sugerencias, 0 bloqueantes, 0 a corregir. Se hicieron 3 en E5-09 (cancelar durante el POST, marca propia de los dedos sugeridos, tiempos reales en docs). Después: pytest 227/227, npm test 225/225, lint y build OK.
+- Para más adelante: limitar pedidos a la vez de análisis y digitación antes de publicar (16,5 s y 10,4 s con 2605 compases); título cortado a 360 px y números de compás pegados a los dedos (Etapa D); revisar si OSMD dibuja un dedo sugerido cuando la nota ya tenía otro `<technical>`.
+
+### E5-04 y E5-05 — Pantalla Entender y digitación  (2026-12-11)
+- Entender: botón en el encabezado (modo aparte), hoja desde abajo en el celular y panel a la derecha en la compu. Pide la explicación con progreso y Cancelar; resumen, partes, lo importante, lo difícil y cómo practicarla; tocar una parte o un compás resalta en azul y "Escuchar esta parte" suena y frena al final. Se guarda en IndexedDB por partitura (almacén `explanations`) y avisa si la partitura cambió (hash de las notas).
+- Digitación: interruptor en el menú ⋯ (se recuerda); pide los dedos y los guarda como una versión (se puede deshacer); apagado no se dibujan. Corregir una nota borra su dedo sugerido y ofrece "Actualizar digitación". El dedo llega al teclado animado y a la práctica (`PlayNote.finger`).
+- npm test 222/222, lint y build OK; probado en Chromium a 360 y 1280 px con /api simulado.
+- Decisiones por defecto: la explicación se pide sola al entrar; tocar un compás hace sonar su frase; la digitación se pide para las dos manos; corregir una nota borra el dedo de todo su acorde.
+
+### E5-03 — Digitación sugerida  (2026-12-11)
+- `app/fingering.py` + `POST /api/fingering` (`{musicxml, hands}`): devuelve el mismo MusicXML con `<fingering placement>` en cada nota de la mano pedida, sin re-exportar (se respetan dedos ya escritos, ligaduras y adornos sin dedo). Cabeceras `X-Fingering-Added` / `X-Fingering-Missing`.
+- pianoplayer 3.0.2 (MIT, solo el núcleo; dependencias rich/markdown-it-py/mdurl MIT y Pygments BSD), fijado en requirements.txt. Búsqueda limitada a 7 notas: la Oda en 0,03 s (antes 8,5 s), un rag de 85 compases en 0,8 s.
+- 16 pruebas, pytest 226/226. Falta probar con lecturas reales.
+
+### E5-02 — Explicación con IA  (2026-12-11)
+- `app/explain.py` + `app/explain_jobs.py` (cola propia): `POST /api/explain`, `GET /api/explain/{id}`, `DELETE /api/explain/{id}` (mata el CLI). Con `EXPLAIN_USE_CLAUDE=1`, Claude Code CLI local sin herramientas (`--tools ""`, `--restricted`, carpeta vacía; verificado que no lee archivos ni corre comandos); si no, o si falla dos veces, un explicador simple con el análisis (`fallback: true`).
+- A la IA no va el MusicXML sino el análisis y las notas por compás en texto corto (Oda 4,3 mil caracteres). Resultado: resumen, puntos clave, secciones, frases, dificultades por compás y consejos.
+- 28 pruebas con CLI falso, pytest 210/210. Corrida real con la Oda: 15 s, explicación clara y prudente con lo dudoso.
+
+### E5-01 — Análisis local de la pieza  (2026-12-11)
+- `app/analysis.py` + `POST /api/analysis` (`{"musicxml": "..."}`, hasta 2 MB, sin entidades XML): tonalidad y cambios de armadura, compás, tempo, rango por mano, acordes por tiempo con cifrado, nombre en español y grado (con `uncertain`), cadencias, secciones de 4 compases (A, A', B) y dificultad 1–10 con razones.
+- 28 pruebas nuevas, pytest 182/182. Tiempo: 0,1 s la Oda, 0,5 s un rag de 85 compases, ~2 s cerca del tope.
+- Límites: modulaciones sin cambio de armadura y barras de repetición no se detectan; acordes heurísticos.
 
 ### E4-12 y E4-13 — Correcciones de las pruebas y la auditoría de la Etapa 4  (2026-12-10)
 - Audio: misma altura en las dos manos con tempo = una sola nota esperada; eventos viejos del Transport ignorados al volver a empezar (0 fallas en 24 corridas, antes 4 de 16); sesión de audio del iPhone sin carreras con el micrófono; `restart` reanuda el audio y avisa si queda frenado; respaldo sin `_nativeAudioContext` con pruebas; `tone` fijado en 15.1.22; detector sin NaN; base común `PracticeSession` y código muerto borrado.

@@ -56,8 +56,8 @@ export type ResolvedWaitOptions = {
   chordMode: ChordMode
 }
 
-/** Una nota que hay que tocar en el paso actual (para pintarla en el teclado animado). */
-export type ExpectedNote = { midi: number; hand: Hand }
+/** Una nota que hay que tocar en el paso actual (para pintarla en el teclado animado), con su dedo si lo tiene (E5-05). */
+export type ExpectedNote = { midi: number; hand: Hand; finger?: number }
 
 /** Aciertos y notas equivocadas de un compás (desde 0). `correct` cuenta notas, no pasos. */
 export type MeasureCount = { measure: number; correct: number; wrong: number }
@@ -140,7 +140,9 @@ export function resolveOptions(o: WaitOptions): ResolvedWaitOptions {
  */
 export function expectedNotes(score: PlayScore, step: number, hands: readonly Hand[]): ExpectedNote[] {
   const notes = (score.steps[step]?.notes ?? []).filter((n) => hands.includes(n.hand))
-  const list: ExpectedNote[] = notes.map((n) => ({ midi: n.midi, hand: n.hand }))
+  const list: ExpectedNote[] = notes.map((n) =>
+    n.finger !== undefined ? { midi: n.midi, hand: n.hand, finger: n.finger } : { midi: n.midi, hand: n.hand },
+  )
   return list.sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
 }
 

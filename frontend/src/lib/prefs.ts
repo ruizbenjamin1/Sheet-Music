@@ -28,6 +28,9 @@ export const LATENCY_PREF = 'partituras.latencia'
 /** Mejor resultado de cada partitura por modo y mano (JSON; ver `lib/practiceResult.ts`) (E4-05). */
 export const BEST_RESULTS_PREF = 'partituras.mejores'
 
+/** Digitación en la partitura, el teclado y la práctica: '1' sí, '0' no (E5-05). */
+export const FINGERING_PREF = 'partituras.digitacion'
+
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
 

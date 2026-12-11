@@ -1,8 +1,11 @@
 // Partituras guardadas en el dispositivo (IndexedDB, sin cuentas). E2-05.
 //
-// Una base `partituras` con un solo almacén `scores` (clave `id`). Cada registro guarda el
+// Una base `partituras` con el almacén `scores` (clave `id`). Cada registro guarda el
 // MusicXML que devolvió la lectura (`originalXml`), el corregido actual (`musicxml`) y los
-// compases dudosos que todavía no se revisaron. Sin librerías: IndexedDB a mano con promesas.
+// compases dudosos que todavía no se revisaron. Desde la versión 2 (E5-04) también el almacén
+// `explanations` (clave `key`): la explicación de cada partitura. Sin librerías: IndexedDB a mano
+// con promesas.
+import type { SavedExplanation } from './explain.ts'
 
 /** Un compás que la lectura marcó como dudoso (ver `doubtful_measures` en docs/arquitectura.md). */
 export type Doubtful = {
@@ -37,8 +40,10 @@ export type ScoreSummary = Pick<SavedScore, 'id' | 'title' | 'composer' | 'creat
 }
 
 const DB_NAME = 'partituras'
-const DB_VERSION = 1
+const DB_VERSION = 2
 const STORE = 'scores'
+/** Explicaciones de la pieza (E5-04), una por partitura (clave = `scoreKey` del MusicXML original). */
+const EXPLAIN_STORE = 'explanations'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 /** Conexiones que se cerraron solas (Safari las pierde, por ejemplo al volver de segundo plano). */
@@ -56,6 +61,7 @@ function openDb(): Promise<IDBDatabase> {
     req.onupgradeneeded = () => {
       const db = req.result
       if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE, { keyPath: 'id' })
+      if (!db.objectStoreNames.contains(EXPLAIN_STORE)) db.createObjectStore(EXPLAIN_STORE, { keyPath: 'key' })
     }
     req.onsuccess = () => {
       const db = req.result
@@ -88,24 +94,33 @@ function openDb(): Promise<IDBDatabase> {
  * Corre una operación en el almacén. Si la conexión se había cerrado sola, la reabre y
  * prueba una vez más (las operaciones son guardar, leer o borrar: repetirlas no hace daño).
  */
-async function withStore<T>(mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+async function withStore<T>(
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName = STORE,
+): Promise<T> {
   const db = await openDb()
   try {
-    return await runInStore(db, mode, run)
+    return await runInStore(db, mode, run, storeName)
   } catch (err) {
     const lost = closedDbs.has(db) || (err as { name?: unknown } | null)?.name === 'InvalidStateError'
     if (!lost) throw err
     closedDbs.add(db)
     if (dbPromise && (await dbPromise.catch(() => null)) === db) dbPromise = null
-    return runInStore(await openDb(), mode, run)
+    return runInStore(await openDb(), mode, run, storeName)
   }
 }
 
-function runInStore<T>(db: IDBDatabase, mode: IDBTransactionMode, run: (store: IDBObjectStore) => IDBRequest<T>): Promise<T> {
+function runInStore<T>(
+  db: IDBDatabase,
+  mode: IDBTransactionMode,
+  run: (store: IDBObjectStore) => IDBRequest<T>,
+  storeName: string,
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     // Con la conexión cerrada, `transaction` tira InvalidStateError (lo agarra `withStore`).
-    const tx = db.transaction(STORE, mode)
-    const req = run(tx.objectStore(STORE))
+    const tx = db.transaction(storeName, mode)
+    const req = run(tx.objectStore(storeName))
     let result: T
     req.onsuccess = () => {
       result = req.result
@@ -151,6 +166,17 @@ export async function listScores(): Promise<ScoreSummary[]> {
 
 export async function deleteScore(id: string): Promise<void> {
   await withStore('readwrite', (store) => store.delete(id))
+}
+
+/** Guarda (o reemplaza) la explicación de una partitura (E5-04). */
+export async function saveExplanation(saved: SavedExplanation): Promise<void> {
+  await withStore('readwrite', (store) => store.put(saved), EXPLAIN_STORE)
+}
+
+/** La explicación guardada de una partitura (por `scoreKey` del original), o `null`. */
+export async function getExplanation(key: string): Promise<SavedExplanation | null> {
+  const found = await withStore('readonly', (store) => store.get(key) as IDBRequest<SavedExplanation | undefined>, EXPLAIN_STORE)
+  return found ?? null
 }
 
 /** Para las pruebas: cierra la conexión abierta (así se puede borrar la base). */

@@ -1,9 +1,11 @@
 // Cliente del backend de lectura (OMR). En desarrollo, Vite redirige /api al
 // servidor de Python (ver vite.config.ts). En producción se puede apuntar a
 // otro dominio con la variable VITE_API_URL.
-import { cleanDoubtful, type Doubtful } from './library'
+// Con extensión para que las pruebas (`node --test`) puedan importar este archivo.
+import { cleanDoubtful, type Doubtful } from './library.ts'
 
-const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+// `?.`: en las pruebas (node --test) no hay `import.meta.env`.
+const API = (import.meta.env?.VITE_API_URL ?? '').replace(/\/$/, '')
 
 export type JobStatus = {
   id: string
@@ -133,5 +135,118 @@ export async function readScore(
     musicxml: await getMusicXml(job.id, signal),
     warnings: job.warnings,
     doubtful: cleanDoubtful(job.doubtful_measures),
+  }
+}
+
+// ---------- Explicación de la pieza (E5-02 en el backend, E5-04 en la app) ----------
+
+/** Trabajo de explicación (`GET /api/explain/{id}`). `result` llega crudo: limpiarlo con `cleanExplanation`. */
+export type ExplainJob = {
+  id: string
+  status: 'queued' | 'running' | 'done' | 'error' | 'cancelled'
+  message: string
+  warnings: string[]
+  error: string | null
+  result: unknown
+}
+
+/**
+ * Le pide al backend que corte la explicación (DELETE /api/explain/{id}). Como `cancelJob`: no
+ * espera la respuesta ni falla si no anda.
+ */
+export function cancelExplain(id: string): void {
+  fetch(`${API}/api/explain/${id}`, { method: 'DELETE', keepalive: true }).catch(() => {
+    /* sin conexión: el trabajo vence solo */
+  })
+}
+
+const EXPLAIN_NO_CONNECTION =
+  'No me pude conectar con el servidor para pedir la explicación. Revisá que el backend esté andando y probá de nuevo.'
+
+/** Como `request`, con el mensaje de conexión de la explicación. */
+async function explainRequest(path: string, init?: RequestInit): Promise<Response> {
+  try {
+    return await request(path, init)
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_CONNECTION) throw new Error(EXPLAIN_NO_CONNECTION)
+    throw e
+  }
+}
+
+/**
+ * Pide la explicación de la pieza y espera a que termine, como `readScore`: sondea cada 1,5 s y
+ * avisa el progreso. Si se cancela `signal`, corta la espera, le pide al backend que corte
+ * (`cancelExplain`) y rechaza con un DOMException 'AbortError'. Devuelve el trabajo terminado.
+ */
+export async function explainScore(
+  musicxml: string,
+  onProgress: (job: ExplainJob) => void,
+  signal?: AbortSignal,
+): Promise<ExplainJob> {
+  if (signal?.aborted) throw abortError()
+  // El POST va sin la señal: si se cancela mientras sale, el backend igual puede crear el trabajo,
+  // y sin su id no se podría cortar. Se espera la respuesta y, si ya se canceló, se corta (E5-09).
+  const res = await explainRequest('/api/explain', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ musicxml }),
+  })
+  let job = (await res.json()) as ExplainJob
+  if (signal?.aborted) {
+    if (job?.id) cancelExplain(job.id)
+    throw abortError()
+  }
+  try {
+    onProgress(job)
+    while (job.status === 'queued' || job.status === 'running') {
+      await wait(1500, signal)
+      job = (await (await explainRequest(`/api/explain/${job.id}`, { signal })).json()) as ExplainJob
+      onProgress(job)
+    }
+  } catch (e) {
+    if (signal?.aborted) cancelExplain(job.id)
+    throw e
+  }
+  if (job.status === 'cancelled') throw new Error(job.message || 'Se canceló la explicación.')
+  if (job.status === 'error') throw new Error(job.error || 'No pude armar la explicación. Probá de nuevo.')
+  return job
+}
+
+// ---------- Digitación sugerida (E5-03 en el backend, E5-05 en la app) ----------
+
+export type FingeringHands = 'both' | 'right' | 'left'
+
+/** Un número de cabecera (`X-Fingering-Added`, `X-Fingering-Missing`); 0 si no está o no es número. */
+function headerCount(res: Response, name: string): number {
+  const n = Number(res.headers.get(name))
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+
+/**
+ * Pide la digitación sugerida (`POST /api/fingering`, sincrónico). Devuelve el MusicXML con los
+ * dedos sugeridos agregados (`<technical id="sug-N"><fingering …>`) y cuántas notas quedaron con dedo y sin dedo.
+ */
+export async function requestFingering(
+  musicxml: string,
+  hands: FingeringHands = 'both',
+  signal?: AbortSignal,
+): Promise<{ musicxml: string; added: number; missing: number }> {
+  let res: Response
+  try {
+    res = await request('/api/fingering', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ musicxml, hands }),
+      signal,
+    })
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_CONNECTION)
+      throw new Error('No me pude conectar con el servidor para pedir la digitación. Revisá que el backend esté andando y probá de nuevo.')
+    throw e
+  }
+  return {
+    musicxml: await res.text(),
+    added: headerCount(res, 'X-Fingering-Added'),
+    missing: headerCount(res, 'X-Fingering-Missing'),
   }
 }

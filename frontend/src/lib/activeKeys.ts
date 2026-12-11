@@ -17,8 +17,11 @@ import { useSyncExternalStore } from 'react'
 /** Mano que toca una nota: derecha = pentagrama de arriba, izquierda = el de abajo. */
 export type Hand = 'right' | 'left'
 
-/** Una tecla que está sonando. La misma altura puede estar dos veces, una por mano. */
-export type ActiveKey = { midi: number; hand: Hand }
+/**
+ * Una tecla que está sonando. La misma altura puede estar dos veces, una por mano. `finger`: el
+ * dedo de la nota (1–5), si la partitura lo tiene (E5-05).
+ */
+export type ActiveKey = { midi: number; hand: Hand; finger?: number }
 
 /**
  * Una tecla que suena, como la publica el store. `attack` cambia cada vez que esa tecla (altura y
@@ -56,8 +59,8 @@ export function handForStaff(staffIndex: number, staffCount: number, clef: Staff
   return clef === 'F' ? 'left' : 'right'
 }
 
-/** Una nota con altura, mano y largo (lo mínimo para juntar repetidas). */
-type HandNote = { midi: number; hand: Hand; length: number }
+/** Una nota con altura, mano y largo (lo mínimo para juntar repetidas), y su dedo si lo tiene. */
+type HandNote = { midi: number; hand: Hand; length: number; finger?: number }
 
 /**
  * Agrega una nota a las de un paso. Si la misma altura ya está en la misma mano (dos voces),
@@ -65,8 +68,11 @@ type HandNote = { midi: number; hand: Hand; length: number }
  */
 export function addNote<T extends HandNote>(notes: T[], note: T) {
   const same = notes.find((n) => n.midi === note.midi && n.hand === note.hand)
-  if (same) same.length = Math.max(same.length, note.length)
-  else notes.push(note)
+  if (same) {
+    same.length = Math.max(same.length, note.length)
+    // Si una de las dos voces tiene dedo, queda ese.
+    if (same.finger === undefined && note.finger !== undefined) same.finger = note.finger
+  } else notes.push(note)
 }
 
 // ---------- Store ----------
@@ -78,6 +84,8 @@ const keyOf = (midi: number, hand: Hand) => `${midi}:${hand}`
 const counts = new Map<string, number>()
 // Número del último ataque de cada tecla (sube con cada `pressKeys`, nunca se repite).
 const attacks = new Map<string, number>()
+// Dedo del último ataque de cada tecla (si la nota lo tiene; E5-05).
+const fingers = new Map<string, number>()
 let attackSeq = 0
 let snapshot: readonly SoundingKey[] = []
 // Sube con cada `clearActiveKeys()`: los encendidos y apagados ya programados quedan sin efecto.
@@ -89,7 +97,10 @@ function publish() {
   for (const [key, n] of counts) {
     if (n <= 0) continue
     const [midi, hand] = key.split(':')
-    keys.push({ midi: Number(midi), hand: hand as Hand, attack: attacks.get(key) ?? 0 })
+    const finger = fingers.get(key)
+    const sounding: SoundingKey = { midi: Number(midi), hand: hand as Hand, attack: attacks.get(key) ?? 0 }
+    if (finger !== undefined) sounding.finger = finger
+    keys.push(sounding)
   }
   keys.sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
   snapshot = keys
@@ -129,6 +140,8 @@ export function pressKeys(keys: readonly ActiveKey[], gen: number) {
     const id = keyOf(k.midi, k.hand)
     counts.set(id, (counts.get(id) ?? 0) + 1)
     attacks.set(id, ++attackSeq)
+    if (k.finger !== undefined) fingers.set(id, k.finger)
+    else fingers.delete(id)
   }
   publish()
 }
@@ -143,6 +156,7 @@ export function releaseKeys(keys: readonly ActiveKey[], gen: number) {
     else {
       counts.delete(id)
       attacks.delete(id)
+      fingers.delete(id)
     }
   }
   publish()
@@ -154,5 +168,6 @@ export function clearActiveKeys() {
   const had = counts.size > 0
   counts.clear()
   attacks.clear()
+  fingers.clear()
   if (had || snapshot.length > 0) publish()
 }

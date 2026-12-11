@@ -12,3 +12,9 @@ music21==10.5.2
 onnxruntime==1.27.0  # MIT
 onnxruntime-gpu==1.27.0  # MIT
 opencv-python-headless==4.14.0.94  # Apache 2.0
+# Digitación sugerida (E5-03). Solo el núcleo de pianoplayer: sin extras (vedo/3D, sonido, MIDI, web).
+pianoplayer==3.0.2  # MIT
+rich==15.0.0  # MIT (dependencia de pianoplayer)
+markdown-it-py==4.3.0  # MIT (dependencia de rich)
+mdurl==0.1.2  # MIT (dependencia de markdown-it-py)
+Pygments==2.21.0  # BSD-2-Clause (dependencia de rich)

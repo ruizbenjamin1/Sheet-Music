@@ -88,6 +88,8 @@ export type TempoNote = {
   readonly measure: number
   readonly midi: number
   readonly hand: Hand
+  /** Dedo (1–5) si la partitura lo tiene (E5-05). */
+  readonly finger?: number
   readonly at: number
   readonly grade: Grade | null
   readonly offset: number | null
@@ -251,6 +253,7 @@ function notesOfRound(state: Omit<TempoState, 'notes'> | TempoState, round: numb
     for (const n of wantedOf(score, i, hands, options.chordMode)) {
       out.push({
         ...(n.alts ? { alts: n.alts } : {}),
+        ...(n.finger !== undefined ? { finger: n.finger } : {}),
         id: (round - 1) * perRound + k++,
         round,
         step: i,
@@ -364,7 +367,9 @@ function expectedOf(state: TempoState, now: number): ExpectedNote[] {
   const f = first
   return state.notes
     .filter((n) => n.grade === null && n.round === f.round && n.step === f.step)
-    .flatMap((n) => pitchesOf(n).map((p) => ({ midi: p.midi, hand: p.hand })))
+    .flatMap((n) =>
+      pitchesOf(n).map((p) => (p.finger !== undefined ? { midi: p.midi, hand: p.hand, finger: p.finger } : { midi: p.midi, hand: p.hand })),
+    )
     .sort((a, b) => a.midi - b.midi || (a.hand === b.hand ? 0 : a.hand === 'left' ? -1 : 1))
 }
 
