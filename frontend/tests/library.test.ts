@@ -7,6 +7,8 @@ import {
   cleanDoubtful,
   closeLibrary,
   deleteScore,
+  listEasyVersions,
+  saveEasyVersion,
   getScore,
   listScores,
   musicXmlFilename,
@@ -216,4 +218,36 @@ test('explicaciones (E5-04): se guardan por clave y se reemplazan', async () => 
   assert.deepEqual(found?.warnings, ['x'])
   // No se mezcla con las partituras.
   assert.deepEqual(await listScores(), [])
+})
+
+test('versión fácil: guarda la original si faltaba y se enlaza por originalId', async () => {
+  const credit = { composer: 'Bach', license: 'CC0', license_url: '', source: 'Pieza', source_url: '' }
+  const original = score('orig', 5000, { title: 'Minueto', credit })
+  const v1 = await saveEasyVersion(original, XML, 1, false)
+  const v3 = await saveEasyVersion(original, XML, 3, true)
+  assert.equal(v1.originalId, 'orig')
+  assert.equal(v1.title, 'Minueto (versión fácil 1)')
+  assert.deepEqual(v1.credit, credit)
+  assert.equal((await getScore('orig'))?.credit?.license, 'CC0')
+  assert.deepEqual(await listEasyVersions('orig'), [
+    { id: v1.id, level: 1, transpose: false },
+    { id: v3.id, level: 3, transpose: true },
+  ])
+  assert.deepEqual(await listEasyVersions('otra'), [])
+})
+
+test('versión fácil de una versión fácil: enlaza a la original de más arriba y no la pisa', async () => {
+  const original = score('orig', 5000, { title: 'Minueto' })
+  const v1 = await saveEasyVersion(original, XML, 1, false)
+  const v2 = await saveEasyVersion(v1, XML, 2, false)
+  assert.equal(v2.originalId, 'orig')
+  assert.equal(v2.title, 'Minueto (versión fácil 2)')
+  assert.equal((await listEasyVersions(v1.id)).length, 0)
+  assert.equal((await listEasyVersions('orig')).length, 2)
+})
+
+test('versión fácil: si la original ya estaba guardada con correcciones, no se pisa', async () => {
+  await saveScore(score('orig', 5000, { title: 'Corregida' }))
+  await saveEasyVersion(score('orig', 9000, { title: 'Otra' }), XML, 2, false)
+  assert.equal((await getScore('orig'))?.title, 'Corregida')
 })

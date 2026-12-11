@@ -14,19 +14,22 @@ import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
 import ExplainPanel, { type MeasureTap } from './components/ExplainPanel'
 import Discover, { CreditLinks } from './components/Discover'
+import EasyDialog, { type EasyLevel } from './components/EasyDialog'
 import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import PracticeBar from './components/PracticeBar'
 import type { CatalogCredit, CatalogPiece } from './lib/catalog'
-import { getHealth, readScore, requestFingering, type JobStatus } from './lib/api'
+import { getHealth, readScore, requestFingering, requestSimplify, type JobStatus } from './lib/api'
 import { countSuggestedFingerings, stripSuggestedFingerings } from './lib/fingering'
 import { downloadMusicXml } from './lib/download'
 import {
   cleanDoubtful,
   deleteScore,
   getScore,
+  listEasyVersions,
   listScores,
+  saveEasyVersion,
   newScoreId,
   saveScore,
   type Doubtful,
@@ -120,6 +123,10 @@ type ScoreScreen = {
   persist: boolean
   /** Crédito y licencia si viene del catálogo (E6-03). */
   credit?: CatalogCredit
+  /** Versión fácil (E7-02): de qué partitura sale, nivel y si cambió de tonalidad. */
+  originalId?: string
+  easyLevel?: number
+  easyTranspose?: boolean
 }
 
 type OpenOptions = {
@@ -392,7 +399,10 @@ export default function App() {
       doubtful: cleanDoubtful(saved?.doubtful ?? doubtful, current.measures),
       createdAt: saved?.createdAt ?? Date.now(),
       persist,
-      credit,
+      credit: saved?.credit ?? credit,
+      originalId: saved?.originalId,
+      easyLevel: saved?.easyLevel,
+      easyTranspose: saved?.easyTranspose,
     })
     return true
   }
@@ -429,23 +439,32 @@ export default function App() {
     )
   }
 
+  /** El registro guardable de la partitura abierta. */
+  function recordOf(s: ScoreScreen): SavedScore {
+    return {
+      id: s.id,
+      title: meta.title || s.title,
+      composer: meta.composer,
+      filename: s.filename,
+      createdAt: s.createdAt,
+      updatedAt: Date.now(),
+      originalXml: s.original,
+      musicxml: s.musicxml,
+      doubtful: s.doubtful,
+      warnings: s.warnings,
+      credit: s.credit,
+      originalId: s.originalId,
+      easyLevel: s.easyLevel,
+      easyTranspose: s.easyTranspose,
+    }
+  }
+
   // Se guarda sola: al abrir una partitura leída y después de cada cambio (con una pequeña espera).
   useEffect(() => {
     if (screen.name !== 'score' || !meta.loaded) return
     const changed = screen.musicxml !== screen.original
     if (!screen.persist && !changed && !persistedRef.current.has(screen.id)) return
-    const record: SavedScore = {
-      id: screen.id,
-      title: meta.title || screen.title,
-      composer: meta.composer,
-      filename: screen.filename,
-      createdAt: screen.createdAt,
-      updatedAt: Date.now(),
-      originalXml: screen.original,
-      musicxml: screen.musicxml,
-      doubtful: screen.doubtful,
-      warnings: screen.warnings,
-    }
+    const record = recordOf(screen)
     const key = saveKey(record)
     if (key === lastSaveKeyRef.current) return
     lastSaveKeyRef.current = key
@@ -487,6 +506,88 @@ export default function App() {
       alive = false
     }
   }, [screen.name, libraryVersion])
+
+  // ---------- Versión fácil (E7-02) ----------
+
+  const [easyOpen, setEasyOpen] = useState(false)
+  const [versions, setVersions] = useState<{ id: string; level: number; transpose: boolean }[]>([])
+  const [versionsTick, setVersionsTick] = useState(0)
+  const scoreId = screen.name === 'score' ? screen.id : null
+  const isEasyVersion = screen.name === 'score' && !!screen.originalId
+  useEffect(() => {
+    if (!scoreId || isEasyVersion) {
+      setVersions([])
+      return
+    }
+    let alive = true
+    listEasyVersions(scoreId)
+      .then((list) => alive && setVersions(list))
+      .catch(() => alive && setVersions([]))
+    return () => {
+      alive = false
+    }
+  }, [scoreId, isEasyVersion, versionsTick])
+
+  /** Arma la versión fácil de `base`, la guarda (y la original, si hacía falta) y la abre. */
+  async function makeEasy(base: SavedScore, xml: string, level: EasyLevel, transpose: boolean, signal: AbortSignal, credit?: CatalogCredit) {
+    const simplified = await requestSimplify(xml, level, transpose, signal)
+    if (signal.aborted) return
+    const check = checkMusicXml(simplified)
+    if (!check.ok) throw new Error('La versión fácil volvió dañada y no la pude abrir. Probá con otro nivel.')
+    let version: SavedScore
+    try {
+      version = await saveEasyVersion(base, check.xml, level, transpose)
+    } catch {
+      throw new Error('No pude guardar la versión fácil en este dispositivo (puede que esté lleno o en modo privado). Probá de nuevo.')
+    }
+    persistedRef.current.add(base.originalId ?? base.id)
+    setEasyOpen(false)
+    setVersionsTick((v) => v + 1)
+    openScore({ musicxml: version.musicxml, filename: version.filename, persist: true, saved: version, source: 'saved', credit })
+  }
+
+  async function easyFromScore(level: EasyLevel, transpose: boolean, signal: AbortSignal) {
+    if (screen.name !== 'score') return
+    // Lo pendiente de guardar va primero, así la original queda como se ve ahora.
+    await flushSave()
+    await makeEasy(recordOf(screen), screen.musicxml, level, transpose, signal)
+  }
+
+  async function easyFromCatalog(piece: CatalogPiece, xml: string, level: EasyLevel, transpose: boolean, signal: AbortSignal) {
+    if (!isMusicXml(xml)) throw new Error('Esa pieza del catálogo vino dañada y no la pude abrir. Probá de nuevo o elegí otra.')
+    const { composer, license, license_url, source, source_url } = piece
+    const now = Date.now()
+    const base: SavedScore = {
+      id: newScoreId(),
+      title: piece.title,
+      composer,
+      filename: piece.title,
+      createdAt: now,
+      updatedAt: now,
+      originalXml: xml,
+      musicxml: xml,
+      doubtful: [],
+      warnings: [],
+      credit: { composer, license, license_url, source, source_url },
+    }
+    await makeEasy(base, xml, level, transpose, signal, base.credit)
+  }
+
+  async function openLinked(id: string) {
+    setDownloadError(null)
+    try {
+      await flushSave()
+      const saved = await getScore(id)
+      if (!saved) {
+        setDownloadError('Esa partitura ya no está guardada en este dispositivo.')
+        setVersionsTick((v) => v + 1)
+        return
+      }
+      openScore({ musicxml: saved.musicxml, filename: saved.filename, persist: true, saved, source: 'saved' })
+    } catch {
+      setDownloadError('No pude abrir esa partitura guardada. Probá de nuevo.')
+    }
+  }
 
   async function openSaved(id: string) {
     resetMessages()
@@ -1161,6 +1262,17 @@ export default function App() {
                   </button>
                 </div>
               </div>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitem"
+                onClick={() => {
+                  setMenuOpen(false)
+                  setEasyOpen(true)
+                }}
+              >
+                Versión fácil…
+              </button>
               <button type="button" className="menu-item" role="menuitem" onClick={handleDownload}>
                 <DownloadIcon />
                 Descargar MusicXML
@@ -1175,6 +1287,29 @@ export default function App() {
               {screen.credit.composer && `${screen.credit.composer} · `}
               <CreditLinks piece={screen.credit} />
             </p>
+          )}
+          {screen.originalId && (
+            <p className="score-versions">
+              <span>Versión fácil {screen.easyLevel}</span>
+              <span aria-hidden="true">·</span>
+              <button type="button" className="link-btn" onClick={() => openLinked(screen.originalId as string)}>
+                Ver la original
+              </button>
+            </p>
+          )}
+          {!screen.originalId && versions.length > 0 && (
+            <p className="score-versions">
+              <span>Versiones fáciles:</span>
+              {versions.map((v) => (
+                <button key={v.id} type="button" className="link-btn" onClick={() => openLinked(v.id)}>
+                  {v.level}
+                  {v.transpose ? ' (otra tonalidad)' : ''}
+                </button>
+              ))}
+            </p>
+          )}
+          {easyOpen && (
+            <EasyDialog title={meta.title || screen.title} onRun={easyFromScore} onClose={() => setEasyOpen(false)} />
           )}
           {saveState === 'error' && (
             <p className="alert alert-error" role="alert">
@@ -1517,7 +1652,7 @@ export default function App() {
         </div>
       </section>
 
-      <Discover onOpen={handleCatalogOpen} onOpenError={setError} />
+      <Discover onOpen={handleCatalogOpen} onOpenError={setError} onEasy={easyFromCatalog} />
 
       {library.length > 0 && (
         <section className="library" aria-labelledby="library-title">

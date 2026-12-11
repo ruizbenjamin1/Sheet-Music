@@ -2,7 +2,7 @@
 // con un `fetch` de mentira).
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { explainScore } from '../src/lib/api.ts'
+import { explainScore, requestSimplify } from '../src/lib/api.ts'
 
 type Call = { url: string; method: string }
 
@@ -50,4 +50,16 @@ test('ya cancelado antes de empezar: no manda nada', async (t) => {
   controller.abort()
   await assert.rejects(explainScore('<score-partwise/>', () => {}, controller.signal))
   assert.equal(calls.length, 0)
+})
+
+test('requestSimplify: manda el pedido y devuelve el MusicXML; el error del servidor sale en español', async (t) => {
+  let sent = ''
+  t.mock.method(globalThis, 'fetch', async (_url: string, init?: RequestInit) => {
+    sent = String(init?.body)
+    return new Response(JSON.stringify({ musicxml: '<score-partwise/>' }), { status: 200 })
+  })
+  assert.equal(await requestSimplify('<x/>', 2, true), '<score-partwise/>')
+  assert.deepEqual(JSON.parse(sent), { musicxml: '<x/>', level: 2, transpose: true })
+  t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ detail: 'La partitura pesa mucho.' }), { status: 413 }))
+  await assert.rejects(requestSimplify('<x/>', 1, false), /pesa mucho/)
 })

@@ -250,3 +250,31 @@ export async function requestFingering(
     missing: headerCount(res, 'X-Fingering-Missing'),
   }
 }
+
+// ---------- Versión fácil (E7-01 en el backend, E7-02 en la app) ----------
+
+/** Pide una versión más fácil (`POST /api/simplify`, sincrónico): nivel 1 a 3, y si pasa a una tonalidad fácil. */
+export async function requestSimplify(
+  musicxml: string,
+  level: 1 | 2 | 3,
+  transpose: boolean,
+  signal?: AbortSignal,
+): Promise<string> {
+  let res: Response
+  try {
+    res = await request('/api/simplify', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ musicxml, level, transpose }),
+      signal,
+    })
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_CONNECTION)
+      throw new Error('No me pude conectar con el servidor para armar la versión fácil. Revisá que el backend esté andando y probá de nuevo.')
+    throw e
+  }
+  const body = (await res.json().catch(() => null)) as { musicxml?: unknown } | null
+  if (typeof body?.musicxml !== 'string' || !body.musicxml)
+    throw new Error('El servidor devolvió una versión fácil vacía. Probá de nuevo con otro nivel.')
+  return body.musicxml
+}

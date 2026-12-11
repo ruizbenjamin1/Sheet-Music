@@ -32,7 +32,16 @@ export type SavedScore = {
   doubtful: Doubtful[]
   /** Avisos de la lectura. */
   warnings: string[]
+  /** Crédito y licencia si viene del catálogo (E6-03; se guarda desde E7-02). */
+  credit?: SavedCredit
+  /** Versión fácil (E7-02): id de la partitura original, nivel (1 a 3) y si se pasó a una tonalidad fácil. */
+  originalId?: string
+  easyLevel?: number
+  easyTranspose?: boolean
 }
+
+/** Crédito de una pieza del catálogo. */
+export type SavedCredit = { composer: string; license: string; license_url: string; source: string; source_url: string }
 
 /** Lo que muestra la lista "Tus partituras" (sin los MusicXML). */
 export type ScoreSummary = Pick<SavedScore, 'id' | 'title' | 'composer' | 'createdAt' | 'updatedAt'> & {
@@ -177,6 +186,58 @@ export async function saveExplanation(saved: SavedExplanation): Promise<void> {
 export async function getExplanation(key: string): Promise<SavedExplanation | null> {
   const found = await withStore('readonly', (store) => store.get(key) as IDBRequest<SavedExplanation | undefined>, EXPLAIN_STORE)
   return found ?? null
+}
+
+/** Las versiones fáciles guardadas de una partitura (por nivel; sin tocar el resto de la base). */
+export async function listEasyVersions(originalId: string): Promise<{ id: string; level: number; transpose: boolean }[]> {
+  const all = await withStore('readonly', (store) => store.getAll() as IDBRequest<SavedScore[]>)
+  return all
+    .filter((s) => s.originalId === originalId && typeof s.easyLevel === 'number')
+    .sort((a, b) => (a.easyLevel ?? 0) - (b.easyLevel ?? 0) || a.createdAt - b.createdAt)
+    .map((s) => ({ id: s.id, level: s.easyLevel as number, transpose: s.easyTranspose === true }))
+}
+
+/** Arma el registro de una versión fácil enlazada a `original` (si `original` ya es una versión, enlaza a la de más arriba). */
+export function makeEasyVersion(
+  original: SavedScore,
+  musicxml: string,
+  level: number,
+  transpose: boolean,
+  now = Date.now(),
+): SavedScore {
+  return {
+    id: newScoreId(),
+    title: `${original.title.replace(/\s*\(versión fácil \d\)\s*$/, '')} (versión fácil ${level})`,
+    composer: original.composer,
+    filename: original.filename,
+    createdAt: now,
+    updatedAt: now,
+    originalXml: musicxml,
+    musicxml,
+    doubtful: [],
+    warnings: [],
+    credit: original.credit,
+    originalId: original.originalId ?? original.id,
+    easyLevel: level,
+    easyTranspose: transpose,
+  }
+}
+
+/**
+ * Guarda una versión fácil. Si la original todavía no está guardada (ejemplo, catálogo, sin
+ * corregir) la guarda primero, para poder enlazarla. Devuelve la versión guardada.
+ */
+export async function saveEasyVersion(
+  original: SavedScore,
+  musicxml: string,
+  level: number,
+  transpose: boolean,
+): Promise<SavedScore> {
+  const rootId = original.originalId ?? original.id
+  if (!(await getScore(rootId)) && !original.originalId) await saveScore(original)
+  const version = makeEasyVersion(original, musicxml, level, transpose)
+  await saveScore(version)
+  return version
 }
 
 /** Para las pruebas: cierra la conexión abierta (así se puede borrar la base). */

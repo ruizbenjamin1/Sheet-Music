@@ -8,6 +8,7 @@ import {
   type CatalogLevel,
   type CatalogPiece,
 } from '../lib/catalog'
+import EasyDialog, { type EasyLevel } from './EasyDialog'
 
 const DEBOUNCE_MS = 250
 
@@ -16,6 +17,8 @@ type Props = {
   onOpen: (piece: CatalogPiece, musicxml: string) => void
   /** Se llama si falla abrir una pieza. */
   onOpenError: (message: string) => void
+  /** Arma y abre la versión fácil de una pieza ya descargada (E7-02). Tira un Error en español si falla. */
+  onEasy: (piece: CatalogPiece, musicxml: string, level: EasyLevel, transpose: boolean, signal: AbortSignal) => Promise<void>
 }
 
 export function CreditLinks({ piece }: { piece: Pick<CatalogPiece, 'license' | 'license_url' | 'source' | 'source_url'> }) {
@@ -37,12 +40,13 @@ export function CreditLinks({ piece }: { piece: Pick<CatalogPiece, 'license' | '
 }
 
 /** "Descubrir": partituras libres del catálogo, con buscador y filtro por nivel. */
-export default function Discover({ onOpen, onOpenError }: Props) {
+export default function Discover({ onOpen, onOpenError, onEasy }: Props) {
   const [text, setText] = useState('')
   const [level, setLevel] = useState<CatalogLevel | null>(null)
   const [pieces, setPieces] = useState<CatalogPiece[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [opening, setOpening] = useState<string | null>(null)
+  const [easyFor, setEasyFor] = useState<CatalogPiece | null>(null)
   const openAbort = useRef<AbortController | null>(null)
 
   // Buscar con espera corta al tipear; el pedido anterior se cancela.
@@ -142,12 +146,27 @@ export default function Discover({ onOpen, onOpenError }: Props) {
                   {opening === p.id && ' · abriendo…'}
                 </span>
               </button>
+              {(p.difficulty.level === 'intermedia' || p.difficulty.level === 'difícil') && (
+                <button type="button" className="btn btn-quiet discover-easy" onClick={() => setEasyFor(p)}>
+                  Versión fácil
+                </button>
+              )}
               <p className="discover-credit">
                 <CreditLinks piece={p} />
               </p>
             </li>
           ))}
         </ul>
+      )}
+      {easyFor && (
+        <EasyDialog
+          title={easyFor.title}
+          onClose={() => setEasyFor(null)}
+          onRun={async (level, transpose, signal) => {
+            const xml = await getCatalogXml(easyFor.id, signal)
+            await onEasy(easyFor, xml, level, transpose, signal)
+          }}
+        />
       )}
     </section>
   )
