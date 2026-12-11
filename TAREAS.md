@@ -16,7 +16,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 5 | Entender (IA) | 9 | 8 | Cerrada (falta la prueba de Benjamin, E5-08) |
 | 6 | Descubrir (catálogo) | 6 | 5 | Cerrada (falta la prueba de Benjamin, E6-05) |
 | 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
-| 8 | Manuscritas | 4 | 0 | Abierta |
+| 8 | Manuscritas | 4 | 1 | Abierta |
 | 9 | Escalar | — | — | Pendiente |
 | D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | — | — | Pendiente |
 
@@ -178,7 +178,7 @@ Decisiones tomadas por defecto (2026-12-11, Benjamin puede cambiarlas): tres niv
 
 Objetivo: leer partituras escritas a mano con un LLM con visión (en desarrollo, el lector con IA por Claude Code CLI, `OMR_USE_CLAUDE=1`; al publicar, la API de Claude detrás de la misma interfaz). Audiveris y oemer no leen manuscritas, así que en ese modo no se usan. Imágenes de prueba manuscritas: solo locales, fuera del repo (por ejemplo CVC-MUSCIMA, licencia no comercial, en la carpeta temporal) y las de Benjamin en `muestras/`. Benjamin pidió ahorrar tokens: pocas tareas y una sola pasada de revisión.
 
-- [ ] **E8-01** `[omr]` Modo manuscrita: opción `handwritten` al subir; usa solo el lector con IA con un pedido pensado para escritura a mano (trazos irregulares, plicas y cabezas dudosas, marcar compases dudosos en vez de inventar); sin IA disponible, error claro en español. Medir con 3–5 páginas manuscritas libres de usar localmente (aciertos aproximados y tiempo), con pytest del camino nuevo.
+- [x] **E8-01** `[omr]` Modo manuscrita: opción `handwritten` al subir; usa solo el lector con IA con un pedido pensado para escritura a mano (trazos irregulares, plicas y cabezas dudosas, marcar compases dudosos en vez de inventar); sin IA disponible, error claro en español. Medir con 3–5 páginas manuscritas libres de usar localmente (aciertos aproximados y tiempo), con pytest del camino nuevo.
 - [ ] **E8-02** `[ui]` Interruptor "Está escrita a mano" al subir una foto o PDF, con aviso de que tarda más (~1–2 min por página) y de que conviene revisar los compases marcados como dudosos.
 - [ ] **E8-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada).
 - [ ] **E8-04** `[yo]` (no bloquea el cierre) Benjamin prueba con una o dos fotos de partituras escritas a mano.

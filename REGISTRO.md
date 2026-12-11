@@ -24,6 +24,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E8-01 — Modo manuscrita en el lector con IA  (2026-12-11)
+- `handwritten` en `POST /api/jobs`: usa solo el lector con IA con un pedido para escritura a mano (marca dudosos en vez de inventar, tope de 8 min). Sin IA prendida, 503 en español. El modo impreso no cambia. pytest 268/268.
+- Medición con autógrafos de dominio público (Wikimedia Commons, solo locales): Bach WTC1 preludio 1 (99 s, tonalidad y mano derecha bien, izquierda mal), Chopin preludio en La♭ (92 s, todo dudoso), Beethoven op. 90 (34 s, aproximado), bocetos op. 101 (8 s, dijo ilegible sin inventar). Sirve para manuscritas prolijas; ritmo y mano izquierda flojos.
+
 ### E7-03 y E7-05 — Pruebas, auditoría y corrección  (2026-12-11)
 - Calidad musical: las 40 piezas del catálogo y la Oda simplificadas en los 3 niveles, con y sin tonalidad fácil (246 corridas): mismo número de compases, sin errores. En Chromium, 5 versiones (la más larga, 75 compases) se dibujan y suenan; practicar, entender y digitación andan sobre una versión fácil. ~1–2 s por versión.
 - Hallazgo: el Canon de Pachelbel declara mal su armadura y con tonalidad fácil salía con 2 bemoles → E7-05: la armadura sale de la tonalidad detectada; `level` solo acepta 1, 2 o 3.
