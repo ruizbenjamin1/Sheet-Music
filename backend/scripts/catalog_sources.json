@@ -1,362 +1,283 @@
 [
  {
-  "id": "rigadoon-z653",
-  "title": "Rigaudon en Do mayor, Z. 653",
-  "composer": "Henry Purcell",
-  "years": "1659–1695",
-  "mxl": "./mxl/12/33/QmUnBetq6s5xFGbaLHRrv4Xs2aXGMqA57Fpq2nwtbFV7BR.mxl",
-  "pdmx_title": "Rigadoon in C major Z.653",
-  "bars": 32
- },
- {
-  "id": "bach-3-minuets-bwv841-843",
-  "title": "Tres minuetos, BWV 841–843",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/7/40/QmPr921j7FkNXsb43LwvEy5vmMWWEmRH9jHnnoyNH6ZwsA.mxl",
-  "pdmx_title": "3 Minuets BWV 841-843",
-  "bars": 24
- },
- {
-  "id": "purcell-rondeau-abdelazer",
-  "title": "Rondeau de Abdelazer",
-  "composer": "Henry Purcell",
-  "years": "1659–1695",
-  "mxl": "./mxl/10/56/QmSzC9x4buRBu7Gr9UPWv2XNefisBRiordJYBWZt3WYSku.mxl",
-  "pdmx_title": "Rondeau from Abdelazer",
-  "bars": 24
- },
- {
-  "id": "mendelssohn-marcha-nupcial",
-  "title": "Marcha nupcial",
-  "composer": "Felix Mendelssohn",
-  "years": "1809–1847",
-  "mxl": "./mxl/5/34/QmfNX9G34F6Tfo6sMNrypWaWocnGiGjAYhNYHnnvirPg1V.mxl",
-  "pdmx_title": "Wedding March",
-  "bars": 34
- },
- {
-  "id": "grieg-en-la-gruta-del-rey-de-la-montana",
-  "title": "En la gruta del rey de la montaña",
-  "composer": "Edvard Grieg",
-  "years": "1843–1907",
-  "mxl": "./mxl/9/45/QmRTWPHsmohLA5st7zMzdmeth38RCyytHroPkA2pCDLSCA.mxl",
-  "pdmx_title": "In The Hall of The Mountain King",
-  "bars": 24
- },
- {
-  "id": "haydn-12-danzas-alemanas",
-  "title": "Doce danzas alemanas, Hob. IX (extracto)",
-  "composer": "Joseph Haydn",
-  "years": "1732–1809",
-  "mxl": "./mxl/9/56/QmRzePkxGBAmdoUiwKa6KnBBUQKyJZkfwqy9PFbfzWJpCy.mxl",
-  "pdmx_title": "12 German Dances Hob.IX:Anh",
-  "bars": 36
- },
- {
   "id": "scarlatti-k32",
   "title": "Sonata en re menor, K. 32",
   "composer": "Domenico Scarlatti",
   "years": "1685–1757",
-  "mxl": "./mxl/3/33/QmdnDDmUhttjN2XpTUJHgk5NsnTyYPFbedPP1tP14Ce31j.mxl",
-  "pdmx_title": "Keyboard Sonata in D minor K.32",
-  "bars": 24
- },
- {
-  "id": "debussy-la-fille-aux-cheveux-de-lin",
-  "title": "La fille aux cheveux de lin",
-  "composer": "Claude Debussy",
-  "years": "1862–1918",
-  "mxl": "./mxl/6/38/QmNqbccFWf5tXy9FHZTHCJBUhtyTyCzJNQahaMefbQbWaV.mxl",
-  "pdmx_title": "La fille aux cheveux de lin",
-  "bars": 39
- },
- {
-  "id": "bach-fughetta-bwv961",
-  "title": "Fughetta en do menor, BWV 961",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/14/51/QmWWtkdZeFJVEhpEWMMWxbnmtgfQ9W4TBWqvrwamddwePh.mxl",
-  "pdmx_title": "Fughetta in C minor BWV 961",
-  "bars": 29
+  "mxl": "./mxl/3/33/QmdnDDmUhttjN2XpTUJHgk5NsnTyYPFbedPP1tP14Ce31j.mxl"
  },
  {
   "id": "satie-gnossienne-1",
   "title": "Gnossienne n.º 1",
   "composer": "Erik Satie",
   "years": "1866–1925",
-  "mxl": "./mxl/3/49/QmdV4EjTYTsxUQ5av9jmmFj7Yes4a9oHVCmYQo5YsUyRyt.mxl",
-  "pdmx_title": "Gnossienne No.1",
-  "bars": 31
- },
- {
-  "id": "haydn-minueto-hob-ix-8-6",
-  "title": "Minueto en la mayor, Hob. IX:8 n.º 6",
-  "composer": "Joseph Haydn",
-  "years": "1732–1809",
-  "mxl": "./mxl/0/20/QmaFsNFgaQanSjiRcifWCrRcHXTjNL7hkcDKeoQ8cjY4ob.mxl",
-  "pdmx_title": "Minuet in A. Hob:IX:8 Nº 6",
-  "bars": 18
- },
- {
-  "id": "pachelbel-fuguetta",
-  "title": "Fuguetta",
-  "composer": "Johann Pachelbel",
-  "years": "1653–1706",
-  "mxl": "./mxl/16/4/QmY5g2u8jJFuK8MHWy94Bubva2pASMP2wqsRM1pgANQKzc.mxl",
-  "pdmx_title": "Fuguetta - Johann Pachelbel",
-  "bars": 24
- },
- {
-  "id": "mozart-allegro-k3",
-  "title": "Allegro en si bemol mayor, K. 3",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/7/23/QmPh9E2SVDigz7bhQx3CqCFNxD33a9G5uFVGWf2536dG7J.mxl",
-  "pdmx_title": "Allegro in B-flat major K.3",
-  "bars": 32
+  "mxl": "./mxl/3/49/QmdV4EjTYTsxUQ5av9jmmFj7Yes4a9oHVCmYQo5YsUyRyt.mxl"
  },
  {
   "id": "petzold-minueto-sol-menor",
   "title": "Minueto en sol menor, BWV Anh. 115",
   "composer": "Christian Petzold",
   "years": "1676–1733",
-  "mxl": "./mxl/14/35/QmWoaHKnaX867pqk9RDKPUYwvNryENh95w78MLJXY1NFc1.mxl",
-  "pdmx_title": "Minuet in G minor BWV Anh.115",
-  "bars": 33
- },
- {
-  "id": "satie-gnossienne-2",
-  "title": "Gnossienne n.º 2",
-  "composer": "Erik Satie",
-  "years": "1866–1925",
-  "mxl": "./mxl/14/5/QmW6PaaVVCvmfFGXtNxdmsfuvAqWo4xLnjmwNGTVh56AYx.mxl",
-  "pdmx_title": "gnossienne no 2",
-  "bars": 32
+  "mxl": "./mxl/14/35/QmWoaHKnaX867pqk9RDKPUYwvNryENh95w78MLJXY1NFc1.mxl"
  },
  {
   "id": "pachelbel-canon-y-giga",
   "title": "Canon y giga en re mayor, P. 37",
   "composer": "Johann Pachelbel",
   "years": "1653–1706",
-  "mxl": "./mxl/14/26/QmWjbVXhMRhcyo9d3Gknc8rTNB543TgNwAC4teG3iMNKKW.mxl",
-  "pdmx_title": "Canon and Gigue in D major P.37",
-  "bars": 49
+  "mxl": "./mxl/14/26/QmWjbVXhMRhcyo9d3Gknc8rTNB543TgNwAC4teG3iMNKKW.mxl"
  },
  {
   "id": "bach-ich-steh-an-deiner-krippen",
   "title": "Ich steh an deiner Krippen hier, BWV 469",
   "composer": "Johann Sebastian Bach",
   "years": "1685–1750",
-  "mxl": "./mxl/17/34/QmZN67wShmVnyRMrvhDUkmG3TWof2uxzrntwFVEn4ynkPm.mxl",
-  "pdmx_title": "Ich steh an deiner Krippen hier BWV 469",
-  "bars": 33
+  "mxl": "./mxl/17/34/QmZN67wShmVnyRMrvhDUkmG3TWof2uxzrntwFVEn4ynkPm.mxl"
  },
  {
   "id": "petzold-minueto-sol-mayor",
   "title": "Minueto en sol mayor, BWV Anh. 114",
   "composer": "Christian Petzold",
   "years": "1676–1733",
-  "mxl": "./mxl/1/12/QmbBxHjt3WGqNaPWnMZYh2h8Jk2dK8tctiaRTNFyQJTd25.mxl",
-  "pdmx_title": "Minuet in G major BWV Anh.114",
-  "bars": 32
+  "mxl": "./mxl/1/12/QmbBxHjt3WGqNaPWnMZYh2h8Jk2dK8tctiaRTNFyQJTd25.mxl"
  },
  {
   "id": "mozart-minueto-k94",
   "title": "Minueto en re mayor, K. 94",
   "composer": "Wolfgang Amadeus Mozart",
   "years": "1756–1791",
-  "mxl": "./mxl/2/50/QmcwciG4bzxK7wgQQSyqU5uF2KaXjdNdCn8aa52oDgMBpi.mxl",
-  "pdmx_title": "Minuet in D Major K94/73h",
-  "bars": 26
+  "mxl": "./mxl/2/50/QmcwciG4bzxK7wgQQSyqU5uF2KaXjdNdCn8aa52oDgMBpi.mxl"
  },
  {
   "id": "pachelbel-canon-en-re",
-  "title": "Canon en re mayor",
+  "title": "Canon de Pachelbel",
   "composer": "Johann Pachelbel",
   "years": "1653–1706",
-  "mxl": "./mxl/16/16/QmYDefN5BVv1RYZJXdNEyEzeWaR3KgtCKtRhWgJzVM1diU.mxl",
-  "pdmx_title": "Canon in D",
-  "bars": 53
- },
- {
-  "id": "bach-aus-meines-herzens-grunde",
-  "title": "Aus meines Herzens Grunde",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/9/47/QmRUpEgfedyEvQvEz7SacKbfNuqdexLwqoHLqUBHFDTvzQ.mxl",
-  "pdmx_title": "Aus meines Herzens Grunde",
-  "bars": 23
- },
- {
-  "id": "mozart-minueto-k4",
-  "title": "Minueto en fa mayor, K. 4",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/14/16/QmWDrZ3X5GqTMp411D4SSe5oiVueZcVvjudHDi6TG8N1rr.mxl",
-  "pdmx_title": "Minuet in F major K.4",
-  "bars": 24
- },
- {
-  "id": "mozart-minueto-k1d",
-  "title": "Minueto en fa mayor, K. 1d",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/15/12/QmXB8zjJbfJoKDSAPwYJgEVj7A3vScBaCB87xzWzG1Fc8M.mxl",
-  "pdmx_title": "Minuet in F major K.1d",
-  "bars": 20
- },
- {
-  "id": "satie-gymnopedie-1",
-  "title": "Gymnopédie n.º 1",
-  "composer": "Erik Satie",
-  "years": "1866–1925",
-  "mxl": "./mxl/2/20/QmcFBzALeyKNzMb3vkhT4WmUAyHRZeA7Ke8eTn1WPSdStZ.mxl",
-  "pdmx_title": "Gymnopédie No.1",
-  "bars": 47
+  "mxl": "./mxl/16/16/QmYDefN5BVv1RYZJXdNEyEzeWaR3KgtCKtRhWgJzVM1diU.mxl"
  },
  {
   "id": "anonimo-minueto-bwv-anh113",
   "title": "Minueto en fa mayor, BWV Anh. 113",
   "composer": "Anónimo (Cuaderno de Anna Magdalena Bach)",
   "years": "s. XVIII",
-  "mxl": "./mxl/17/30/QmZLB5s1pGDSPhmWx5Zwkt1APsVUQpbvyEqwvi9WP1xxzF.mxl",
-  "pdmx_title": "Minuet in F major BWV Anh.113",
-  "bars": 32
+  "mxl": "./mxl/17/30/QmZLB5s1pGDSPhmWx5Zwkt1APsVUQpbvyEqwvi9WP1xxzF.mxl"
  },
  {
   "id": "beethoven-para-elisa",
   "title": "Para Elisa, WoO 59",
   "composer": "Ludwig van Beethoven",
   "years": "1770–1827",
-  "mxl": "./mxl/7/38/QmPqGTx8iM8rNKu75hjZoyvpyNHxL18XwVnsqqLTrpaJAw.mxl",
-  "pdmx_title": "Für Elise WoO 59",
-  "bars": 26
- },
- {
-  "id": "bach-invencion-bwv772",
-  "title": "Invención n.º 1 en do mayor, BWV 772",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/1/27/QmbJL1M9aGDAy2N2TDMmJNuVdnbK4iqCuA79cxaoyaPn7U.mxl",
-  "pdmx_title": "Invention in C major BWV 772",
-  "bars": 38
+  "mxl": "./mxl/7/38/QmPqGTx8iM8rNKu75hjZoyvpyNHxL18XwVnsqqLTrpaJAw.mxl"
  },
  {
   "id": "mozart-minueto-kv7",
   "title": "Minueto en re mayor, K. 7",
   "composer": "Wolfgang Amadeus Mozart",
   "years": "1756–1791",
-  "mxl": "./mxl/0/38/QmaqiaWjuxahsy4GiTg3WNNMEhngex9Jcq448jYfkfCTyU.mxl",
-  "pdmx_title": "Menuett in D KV 7",
-  "bars": 22
- },
- {
-  "id": "mozart-minueto-k1f",
-  "title": "Minueto en do mayor, K. 1f",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/11/16/QmTDBFbPLYF24o8ihUjDJ5XUYpstJj2VexoBQovTLXXNsS.mxl",
-  "pdmx_title": "Minuet in C major K.1f",
-  "bars": 18
- },
- {
-  "id": "mozart-minueto-k1e",
-  "title": "Minueto en sol mayor, K. 1e",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/10/43/QmSSZAHjALT7zf8hpZpLFXaBHB9ytuBETs4QbhvYDFSAaa.mxl",
-  "pdmx_title": "Minuet in G major K.1/1e",
-  "bars": 36
+  "mxl": "./mxl/0/38/QmaqiaWjuxahsy4GiTg3WNNMEhngex9Jcq448jYfkfCTyU.mxl"
  },
  {
   "id": "bach-bourree-bwv996",
   "title": "Bourrée en mi menor, BWV 996",
   "composer": "Johann Sebastian Bach",
   "years": "1685–1750",
-  "mxl": "./mxl/2/47/QmcU1cMYcWQE3zNa6UjnxH7WMm9Z9NYmBTwrNhRPEKigHA.mxl",
-  "pdmx_title": "Bourrée in E Minor BWV996",
-  "bars": 26
- },
- {
-  "id": "mozart-marcha-turca",
-  "title": "Sonata n.º 11, K. 331: Marcha turca",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/7/39/QmPQMitaGzGvcaVjepEB42qdeo7ntvxkSt2Va2opYZrkU7.mxl",
-  "pdmx_title": "Piano Sonata No. 11 K. 331 (Turkish March)",
-  "bars": 35
- },
- {
-  "id": "bach-preludio-bwv846",
-  "title": "Preludio en do mayor, BWV 846",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/1/20/QmbFt6yc1EUxZvqTVUg7xQY531BbkUcxn8uL3VYrB2uwjB.mxl",
-  "pdmx_title": "Prelude and Fugue in C major BWV 846",
-  "bars": 35
- },
- {
-  "id": "joplin-the-entertainer",
-  "title": "The Entertainer",
-  "composer": "Scott Joplin",
-  "years": "1868–1917",
-  "mxl": "./mxl/4/3/Qme4jxoeRn3pSjY8e4t1fv6xvVTnL3VzWztgcWCFMdyaYE.mxl",
-  "pdmx_title": "the entertainer",
-  "bars": 54
- },
- {
-  "id": "cpe-bach-solfeggietto",
-  "title": "Solfeggietto, H. 220",
-  "composer": "Carl Philipp Emanuel Bach",
-  "years": "1714–1788",
-  "mxl": "./mxl/12/44/QmUtgJT1X2UUXW5t4MwyuD3zizCXQL6VWCBwNRK5TPAkwo.mxl",
-  "pdmx_title": "solfeggietto",
-  "bars": 35
- },
- {
-  "id": "mozart-sonata-k545",
-  "title": "Sonata n.º 16, K. 545 (extracto)",
-  "composer": "Wolfgang Amadeus Mozart",
-  "years": "1756–1791",
-  "mxl": "./mxl/7/9/QmPaDt5oro5S5MxK47tRyuppCxwhyyTfe5568yRv4494KE.mxl",
-  "pdmx_title": "Piano Sonata N16 K545",
-  "bars": 75
+  "mxl": "./mxl/2/47/QmcU1cMYcWQE3zNa6UjnxH7WMm9Z9NYmBTwrNhRPEKigHA.mxl"
  },
  {
   "id": "marcello-adagio-bwv974",
   "title": "Adagio en re menor, BWV 974",
   "composer": "Alessandro Marcello (arr. J. S. Bach)",
   "years": "1673–1747",
-  "mxl": "./mxl/2/55/QmcYdVAdoqPzSreBT2Aihn5XKTNFDreFh9mbuSgeRkEGoZ.mxl",
-  "pdmx_title": "bwv 974 - adagio in d minor",
-  "bars": 41
- },
- {
-  "id": "burgmuller-le-courant-limpide",
-  "title": "Le courant limpide, Op. 100 n.º 7",
-  "composer": "Friedrich Burgmüller",
-  "years": "1806–1874",
-  "mxl": "./mxl/16/8/QmY9NPgydX3kdd9cJbZwrsH2HXTUMY9FaP56fzfnVHhSJ6.mxl",
-  "pdmx_title": "le courant limpide",
-  "bars": 16
- },
- {
-  "id": "bach-invencion-bwv786",
-  "title": "Invención n.º 15 en si menor, BWV 786",
-  "composer": "Johann Sebastian Bach",
-  "years": "1685–1750",
-  "mxl": "./mxl/1/45/QmbTooQFtTzGy35TQXdJY7CwSdRJgkrT8CtdVW6kc83ZNZ.mxl",
-  "pdmx_title": "Invention in B minor BWV 786",
-  "bars": 22
+  "mxl": "./mxl/2/55/QmcYdVAdoqPzSreBT2Aihn5XKTNFDreFh9mbuSgeRkEGoZ.mxl"
  },
  {
   "id": "bach-invencion-bwv773",
   "title": "Invención n.º 2 en do menor, BWV 773",
   "composer": "Johann Sebastian Bach",
   "years": "1685–1750",
-  "mxl": "./mxl/1/25/QmbiAR39MwcS4vsoNaQAN4XySnFyecbf2RUsNCEWCSV1t2.mxl",
-  "pdmx_title": "Invention in C minor BWV 773",
-  "bars": 27
+  "mxl": "./mxl/1/25/QmbiAR39MwcS4vsoNaQAN4XySnFyecbf2RUsNCEWCSV1t2.mxl"
+ },
+ {
+  "id": "burgmuller-le-courant-limpide",
+  "title": "Le courant limpide, Op. 100 n.º 7",
+  "composer": "Friedrich Burgmüller",
+  "years": "1806–1874",
+  "mxl": "./mxl/16/8/QmY9NPgydX3kdd9cJbZwrsH2HXTUMY9FaP56fzfnVHhSJ6.mxl"
+ },
+ {
+  "id": "joplin-the-entertainer",
+  "title": "The Entertainer",
+  "composer": "Scott Joplin",
+  "years": "1868–1917",
+  "mxl": "./mxl/4/3/Qme4jxoeRn3pSjY8e4t1fv6xvVTnL3VzWztgcWCFMdyaYE.mxl"
+ },
+ {
+  "id": "cpe-bach-solfeggietto",
+  "title": "Solfeggietto, H. 220",
+  "composer": "Carl Philipp Emanuel Bach",
+  "years": "1714–1788",
+  "mxl": "./mxl/12/44/QmUtgJT1X2UUXW5t4MwyuD3zizCXQL6VWCBwNRK5TPAkwo.mxl"
+ },
+ {
+  "id": "mozart-sonata-k545",
+  "title": "Sonata n.º 16, K. 545 (extracto)",
+  "composer": "Wolfgang Amadeus Mozart",
+  "years": "1756–1791",
+  "mxl": "./mxl/7/9/QmPaDt5oro5S5MxK47tRyuppCxwhyyTfe5568yRv4494KE.mxl"
+ },
+ {
+  "id": "bach-sinfonia-bwv789",
+  "title": "Sinfonia en re mayor, BWV 789",
+  "composer": "Johann Sebastian Bach",
+  "years": "1685–1750",
+  "mxl": "./mxl/10/35/QmSofTG2z2CX9EiUDirAe48SRpNG53nSZG2Bh6AwZj5CMS.mxl"
+ },
+ {
+  "id": "tchaikovsky-marche-slave",
+  "title": "Marche slave",
+  "composer": "Piotr Ilich Chaikovski",
+  "years": "1840–1893",
+  "mxl": "./mxl/16/42/QmYsmm3T5NE7Cbttb7wRfEN3hX1KqK7K3roGNcBhfUoPJY.mxl"
+ },
+ {
+  "id": "schubert-danzas-alemanas-d420",
+  "title": "Doce danzas alemanas, D. 420 (extracto)",
+  "composer": "Franz Schubert",
+  "years": "1797–1828",
+  "mxl": "./mxl/12/16/QmUDYpWTgiqpRaT1GF6FE2izqYyDBqVNrxNgYmdtkwJjHJ.mxl"
+ },
+ {
+  "id": "liszt-sueno-de-amor-3",
+  "title": "Sueño de amor n.º 3 (Liebesträume, S. 541)",
+  "composer": "Franz Liszt",
+  "years": "1811–1886",
+  "mxl": "./mxl/13/20/QmVFpkfPqz3ancqVTn1bx4gUrtDxCmv55UiFAUMktENLWF.mxl"
+ },
+ {
+  "id": "handel-marcha-de-scipione",
+  "title": "Marcha de Scipione",
+  "composer": "Georg Friedrich Händel",
+  "years": "1685–1759",
+  "mxl": "./mxl/2/47/QmcUwJuUknGx1rotwxPoi1cqS7QyoqvxsXnUAcWMKxq1Su.mxl"
+ },
+ {
+  "id": "grieg-melodia-popular-op12",
+  "title": "Melodía popular, Op. 12 n.º 5",
+  "composer": "Edvard Grieg",
+  "years": "1843–1907",
+  "mxl": "./mxl/4/3/Qme4QYAn916MeagaLdKZJRCjaWXXmqb1E2Y3Q24kVdjMma.mxl"
+ },
+ {
+  "id": "debussy-la-fille-aux-cheveux-de-lin",
+  "title": "La fille aux cheveux de lin",
+  "composer": "Claude Debussy",
+  "years": "1862–1918",
+  "mxl": "./mxl/3/48/QmdvAGb46C68YnMsKnBNPXYq2CUFk2BSpfhcXcG5CHbwmu.mxl"
+ },
+ {
+  "id": "satie-gymnopedie-3",
+  "title": "Gymnopédie n.º 3",
+  "composer": "Erik Satie",
+  "years": "1866–1925",
+  "mxl": "./mxl/7/51/QmPWX8GtNUqpadttNGqeUZNASqHBWoL1jkTsW8oD3CVmdk.mxl"
+ },
+ {
+  "id": "chopin-vals-op69-2",
+  "title": "Vals en si menor, Op. 69 n.º 2",
+  "composer": "Frédéric Chopin",
+  "years": "1810–1849",
+  "mxl": "./mxl/6/57/QmNZWiQDkihd6C7DcmUFdeHWdGD3BjsWthdFjmRyWpdibm.mxl"
+ },
+ {
+  "id": "mozart-aria-de-papageno",
+  "title": "Aria de Papageno (La flauta mágica)",
+  "composer": "Wolfgang Amadeus Mozart",
+  "years": "1756–1791",
+  "mxl": "./mxl/7/53/QmPXeDX6QxMNPHCNDoUGUkTYf5ZnHaBELsYHu1YyLfEk9Z.mxl"
+ },
+ {
+  "id": "scarlatti-k208",
+  "title": "Sonata en la mayor, K. 208",
+  "composer": "Domenico Scarlatti",
+  "years": "1685–1757",
+  "mxl": "./mxl/5/24/QmfHNutajk9fmswXvaLL9yAgQwjL4Wk5Jt9W1zzetBJrdH.mxl"
+ },
+ {
+  "id": "beethoven-sonatina-anh5",
+  "title": "Sonatina en sol mayor, Anh. 5",
+  "composer": "Ludwig van Beethoven",
+  "years": "1770–1827",
+  "mxl": "./mxl/4/44/QmetPJWpxk5JX5tHPziMZZf4y1FzkEDYW3PDtnfv2BSN1z.mxl"
+ },
+ {
+  "id": "satie-caresse",
+  "title": "Caresse",
+  "composer": "Erik Satie",
+  "years": "1866–1925",
+  "mxl": "./mxl/12/56/QmUziN9w5Mw32hGcXsvzAJWwZw7QYAbTZ5VQZKMdSdFqps.mxl"
+ },
+ {
+  "id": "burgmuller-la-pastorale",
+  "title": "La pastorale, Op. 100 n.º 3",
+  "composer": "Friedrich Burgmüller",
+  "years": "1806–1874",
+  "mxl": "./mxl/9/34/QmRNxuXgvgqbqF4W4QvuZdnhTPJYbVhApSxHdehFHcqGzc.mxl"
+ },
+ {
+  "id": "burgmuller-l-arabesque",
+  "title": "L'arabesque, Op. 100 n.º 2",
+  "composer": "Friedrich Burgmüller",
+  "years": "1806–1874",
+  "mxl": "./mxl/11/48/QmTvMxdMwcpLqNRRV8UBcFWvezab2dcr66WS7kVSAcF4dH.mxl"
+ },
+ {
+  "id": "schubert-vals-noble-d969",
+  "title": "Vals noble n.º 9, D. 969",
+  "composer": "Franz Schubert",
+  "years": "1797–1828",
+  "mxl": "./mxl/7/35/QmPonJGxaesb13WhENtmiUTNRYWsBc17UoVt4tfJpiKgP6.mxl"
+ },
+ {
+  "id": "handel-passacaglia",
+  "title": "Passacaglia",
+  "composer": "Georg Friedrich Händel",
+  "years": "1685–1759",
+  "mxl": "./mxl/2/22/QmcGUUj3KJQYLTP3S1iErKMRkkeQcYHCDv8WuDkqg13LGo.mxl"
+ },
+ {
+  "id": "diabelli-sonatina-op168",
+  "title": "Sonatina, Op. 168: Moderato cantabile",
+  "composer": "Anton Diabelli",
+  "years": "1781–1858",
+  "mxl": "./mxl/17/30/QmZLmH4rC6AGdK4MYd4L7bhADET4o9wRSjoVWYJRoW6mrV.mxl"
+ },
+ {
+  "id": "chopin-nocturno-op9-2",
+  "title": "Nocturno en mi bemol mayor, Op. 9 n.º 2",
+  "composer": "Frédéric Chopin",
+  "years": "1810–1849",
+  "mxl": "./mxl/3/4/Qmd5ipEVB79GcLu47C1xmjg69dBwXjffA4YPFCe3oHLKyc.mxl"
+ },
+ {
+  "id": "mendelssohn-cancion-sin-palabras-op109",
+  "title": "Canción sin palabras, Op. 109",
+  "composer": "Felix Mendelssohn",
+  "years": "1809–1847",
+  "mxl": "./mxl/2/11/QmcbunzedZKdrjB2kFsMhu9EJJASoEdr2gurmDYgByVA1Z.mxl"
+ },
+ {
+  "id": "clementi-sonata-op2",
+  "title": "Sonata en do mayor, Op. 2",
+  "composer": "Muzio Clementi",
+  "years": "1752–1832",
+  "mxl": "./mxl/12/4/QmU5Dv5TxAi9SEpv5i6yRvB6BShwQ5oo6L3EoDcjFDdRbR.mxl"
+ },
+ {
+  "id": "chopin-polonesa-sol-menor",
+  "title": "Polonesa en sol menor, B. 1",
+  "composer": "Frédéric Chopin",
+  "years": "1810–1849",
+  "mxl": "./mxl/2/44/Qmcts7FEQamQMHpYWF51x1VnhQ8r4Hoy8sR1uTFU3UVYAh.mxl",
+  "mode": "minor"
  }
 ]

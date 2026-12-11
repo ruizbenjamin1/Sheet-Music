@@ -14,6 +14,7 @@ from functools import lru_cache
 from pathlib import Path
 
 CATALOG_DIR = Path(os.environ.get("CATALOG_DIR") or Path(__file__).resolve().parents[2] / "catalog")
+MAX_XML_BYTES = 5 * 1024 * 1024
 LEVELS = ("fácil", "intermedia", "difícil")
 
 
@@ -57,9 +58,19 @@ class Catalog:
         if path.suffix != ".mxl":
             return data
         with zipfile.ZipFile(io.BytesIO(data)) as z:
-            root = ET.fromstring(z.read("META-INF/container.xml"))
+            container = z.getinfo("META-INF/container.xml")
+            if container.file_size > MAX_XML_BYTES:
+                return None
+            raw = z.read(container)
+            if b"<!ENTITY" in raw:
+                return None
+            root = ET.fromstring(raw)
             name = next(r.get("full-path") for r in root.iter() if r.tag.endswith("rootfile"))
-            return z.read(name)
+            info = z.getinfo(name)
+            if info.file_size > MAX_XML_BYTES:
+                return None
+            xml = z.read(info)
+        return None if b"<!ENTITY" in xml else xml
 
 
 @lru_cache(maxsize=1)

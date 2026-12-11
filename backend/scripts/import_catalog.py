@@ -4,8 +4,8 @@ Fuente: PDMX (https://zenodo.org/records/15571083), partituras de MuseScore marc
 Lee la lista curada `scripts/catalog_sources.json` y, para cada pieza:
   1. comprueba en PDMX.csv que la licencia sea `cc-zero` o `publicdomain` y que no tenga conflicto de licencia;
   2. saca el .mxl de mxl.tar.gz (se lee de corrido; no se baja a mano);
-  3. valida que music21 lo abra y corre `analyze_musicxml` (tonalidad, compases, dificultad);
-  4. lo copia a `catalog/scores/<id>.mxl` y escribe el índice y los créditos.
+  3. valida (una sola parte de teclado con 2 pentagramas, sin tablatura ni percusión) que music21 lo abra y corre `analyze_musicxml` (tonalidad, compases, dificultad);
+  4. escribe el título y el compositor del catálogo en el MusicXML (la tonalidad sale de <fifths>/<mode>) y lo copia a `catalog/scores/<id>.mxl` y escribe el índice y los créditos.
 
 Las descargas (PDMX.csv 225 MB y mxl.tar.gz 1,9 GB) van a una carpeta temporal fuera del repo (`--cache`).
 Uso (desde backend/):  .\\.venv\\Scripts\\python scripts\\import_catalog.py [--cache CARPETA]
@@ -15,11 +15,13 @@ from __future__ import annotations
 import argparse
 import csv
 import json
+import re
 import sys
 import tarfile
 import tempfile
 import urllib.request
 from pathlib import Path
+from xml.sax.saxutils import escape
 
 BACKEND = Path(__file__).resolve().parents[1]
 ROOT = BACKEND.parent
@@ -45,7 +47,12 @@ def download(name: str, cache: Path) -> Path:
     return target
 
 
-def read_xml(mxl: bytes) -> str:
+KEYBOARD = re.compile(r"(?i)\s*(piano|keyboard|klavier|clavi\w*|cembalo|harpsichord|piano solo|pianoforte)?\s*")
+MAJOR = ["Do♭", "Sol♭", "Re♭", "La♭", "Mi♭", "Si♭", "Fa", "Do", "Sol", "Re", "La", "Mi", "Si", "Fa♯", "Do♯"]
+MINOR = ["La♭", "Mi♭", "Si♭", "Fa", "Do", "Sol", "Re", "La", "Mi", "Si", "Fa♯", "Do♯", "Sol♯", "Re♯", "La♯"]
+
+
+def zip_xml(mxl: bytes) -> str:
     import io
     import zipfile
     from xml.etree import ElementTree as ET
@@ -54,6 +61,47 @@ def read_xml(mxl: bytes) -> str:
         root = ET.fromstring(z.read("META-INF/container.xml"))
         name = next(r.get("full-path") for r in root.iter() if r.tag.endswith("rootfile"))
         return z.read(name).decode("utf-8")
+
+
+def check_piano(xml: str, piece_id: str) -> None:
+    """Exactamente una parte de teclado con 2 pentagramas, sin tablatura ni percusión."""
+    names = re.findall(r"<part-name[^>]*>([^<]*)<", xml)
+    staves = re.search(r"<staves>(\d+)", xml)
+    if (xml.count("<score-part ") != 1 or len(names) > 1 or (names and not KEYBOARD.fullmatch(names[0]))
+            or not staves or staves.group(1) != "2"
+            or "<sign>TAB</sign>" in xml or "<sign>percussion</sign>" in xml or "<unpitched>" in xml):
+        sys.exit(f"{piece_id}: no es una partitura de piano (una parte de teclado con 2 pentagramas).")
+
+
+def key_name(xml: str, fallback_mode: str) -> str:
+    """Tonalidad desde <fifths>/<mode> del archivo (la primera armadura)."""
+    m = re.search(r"<key[ >].*?<fifths>(-?\d+)</fifths>(?:\s*<mode>(\w+)</mode>)?", xml, re.S)
+    mode = m.group(2) or fallback_mode
+    minor = mode == "minor"
+    return f"{(MINOR if minor else MAJOR)[int(m.group(1)) + 7]} {'menor' if minor else 'mayor'}"
+
+
+def set_titles(xml: str, title: str, composer: str) -> str:
+    """Pone el título y el compositor del catálogo en el MusicXML (y saca los <credit> con el texto viejo)."""
+    xml = re.sub(r"<work>.*?</work>|<movement-title>.*?</movement-title>|<movement-number>.*?</movement-number>"
+                 r"|<credit[ >].*?</credit>|<creator[^>]*>.*?</creator>", "", xml, flags=re.S)
+    head = f"<work><work-title>{escape(title)}</work-title></work><movement-title>{escape(title)}</movement-title>"
+    creator = f'<creator type="composer">{escape(composer)}</creator>'
+    if "<identification>" in xml:
+        return xml.replace("<identification>", head + "<identification>" + creator, 1)
+    return re.sub(r"(<score-partwise[^>]*>)", lambda m: m.group(1) + head + f"<identification>{creator}</identification>", xml, 1)
+
+
+def write_mxl(xml: str) -> bytes:
+    import io
+    import zipfile
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        z.writestr("META-INF/container.xml", '<?xml version="1.0" encoding="UTF-8"?><container><rootfiles>'
+                   '<rootfile full-path="score.xml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>')
+        z.writestr("score.xml", xml.encode("utf-8"))
+    return buf.getvalue()
 
 
 def main() -> int:
@@ -98,17 +146,24 @@ def main() -> int:
     pieces = []
     for src in sources:
         row, data = meta[src["mxl"]], files[src["mxl"]]
-        info = analyze_musicxml(read_xml(data))  # falla si music21 no lo abre
-        (out / "scores" / f"{src['id']}.mxl").write_bytes(data)
+        xml = zip_xml(data)
+        check_piano(xml, src["id"])
+        info = analyze_musicxml(xml)  # falla si music21 no lo abre
+        xml = set_titles(xml, src["title"], src["composer"])
+        analyze_musicxml(xml)  # y de nuevo con el título cambiado
+        (out / "scores" / f"{src['id']}.mxl").write_bytes(write_mxl(xml))
         score_id = Path(row["metadata"]).stem  # id de la partitura en MuseScore
         pieces.append({
             "id": src["id"], "title": src["title"], "composer": src["composer"], "years": src["years"],
             "license": LICENSE_NAMES[row["license"]], "license_url": row["license_url"] or LICENSE_URLS[row["license"]],
             "source": "PDMX (MuseScore)", "source_url": f"https://musescore.com/score/{score_id}",
             "file": f"{src['id']}.mxl",
-            "key": info["key"]["name_es"], "time_signature": info["time_signature"], "measures": info["measures"],
+            "key": key_name(xml, src.get("mode") or info["key"]["mode"]), "time_signature": info["time_signature"], "measures": info["measures"],
             "difficulty": {"score": info["difficulty"]["score"], "level": info["difficulty"]["level"]},
         })
+    for old in (out / "scores").glob("*.mxl"):  # saca las piezas que ya no están en la lista
+        if old.stem not in {p["id"] for p in pieces}:
+            old.unlink()
     pieces.sort(key=lambda p: (p["difficulty"]["score"], p["title"]))
     (out / "index.json").write_text(json.dumps({"version": 1, "pieces": pieces}, ensure_ascii=False, indent=1), encoding="utf-8")
 
