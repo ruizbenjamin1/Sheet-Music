@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 8 | 2026-12-11 | OK: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; lectura manuscrita real de punta a punta | Aprobada con una corrección (interruptor recordado) | E8-05 | Sin PR: fusión local en `main` |
 | 7 | 2026-12-11 | OK: pytest 265/265, npm test 234/234, lint, build, npm audit sin altas; 246 simplificaciones verificadas y 5 versiones en Chromium | Aprobada con una corrección (armadura con tonalidad fácil) | E7-05 | Sin PR: fusión local en `main` |
 | 6 | 2026-12-11 | OK: pytest 232/232, npm test 230/230, lint, build, npm audit sin altas; las 40 piezas abiertas y tocadas en Chromium | Aprobada después de corregir el catálogo (piezas que no eran de piano) | E6-06 | Sin PR: fusión local en `main` |
 | 5 | 2026-12-11 | OK: pytest 227/227, npm test 225/225, lint, build, npm audit sin altas; manual con backend real a 360/1280 px claro y oscuro | Aprobada con sugerencias: 0 bloqueantes, 0 a corregir | E5-09 (sugerencias) | Sin PR: fusión local en `main` |
@@ -23,6 +24,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E8-03 y E8-05 — Pruebas, auditoría y corrección  (2026-12-11)
+- Lectura manuscrita real de punta a punta (autógrafo del preludio de Bach, backend real con IA): termina, 2 compases dudosos, sin pasar por Audiveris. Sin IA, 503 en español; dato inválido, 400; impresa, sigue el camino de siempre.
+- Auditoría sin bloqueantes. E8-05: el interruptor arranca apagado en cada subida (si quedaba prendido, las impresas iban por el lector lento) y el aviso dice "varios minutos por página"; prueba en navegador con la lectura real: se dibuja, marca los dudosos y suena.
+- Final: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas. Aprobada.
+- Sin probar: una lectura impresa real completa después del cambio (cubierta por pytest).
 
 ### E8-02 — Interruptor "Está escrita a mano"  (2026-12-11)
 - En el inicio, recordado entre visitas; con el interruptor prendido avisa que tarda 1–2 min por página y que hay que revisar los dudosos, y manda `handwritten=true`. Sin IA, muestra el error del servidor. Con más de 8 dudosos: "Revisá N compases marcados en amarillo, de a uno".
