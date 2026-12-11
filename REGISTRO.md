@@ -23,6 +23,10 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E7-02 — Versión fácil en la app  (2026-12-11)
+- Diálogo "Versión fácil" (nivel 1/2/3 explicado, tonalidad fácil, espera y errores) desde el menú ⋯ y desde las piezas intermedias y difíciles de Descubrir. La versión se guarda aparte con `originalId`, "Versión fácil N · Ver la original" y en la original "Versiones fáciles: 1 · 3". La original se guarda si hacía falta; el crédito del catálogo ahora se guarda.
+- npm test 234/234, lint y build OK; probado en Chromium con el backend real (la Oda y piezas del catálogo, niveles 1–3, con y sin tonalidad): dibuja, suena y vuelve a la original.
+
 ### E7-01 — Simplificar en el servidor  (2026-12-11)
 - `app/simplify.py` + `POST /api/simplify` (`{musicxml, level, transpose}` → `{musicxml}`): nivel 1 sin adornos ni acordes (nota de arriba / de abajo, una voz por mano), nivel 2 bajo en la fundamental en tiempos fuertes y nada más corto que corchea, nivel 3 melodía a negras y un bajo por compás; `transpose` lleva a Do/Sol/Fa o La m/Mi m/Re m. Mismo compás y número de compases, título "(versión fácil N)".
 - 36 pruebas (la Oda, 4 del catálogo, casos armados), pytest 262/262. La pieza más larga del catálogo en ~1 s.
