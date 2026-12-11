@@ -21,6 +21,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E5-02 — Explicación con IA  (2026-12-11)
+- `app/explain.py` + `app/explain_jobs.py` (cola propia): `POST /api/explain`, `GET /api/explain/{id}`, `DELETE /api/explain/{id}` (mata el CLI). Con `EXPLAIN_USE_CLAUDE=1`, Claude Code CLI local sin herramientas (`--tools ""`, `--restricted`, carpeta vacía; verificado que no lee archivos ni corre comandos); si no, o si falla dos veces, un explicador simple con el análisis (`fallback: true`).
+- A la IA no va el MusicXML sino el análisis y las notas por compás en texto corto (Oda 4,3 mil caracteres). Resultado: resumen, puntos clave, secciones, frases, dificultades por compás y consejos.
+- 28 pruebas con CLI falso, pytest 210/210. Corrida real con la Oda: 15 s, explicación clara y prudente con lo dudoso.
+
 ### E5-01 — Análisis local de la pieza  (2026-12-11)
 - `app/analysis.py` + `POST /api/analysis` (`{"musicxml": "..."}`, hasta 2 MB, sin entidades XML): tonalidad y cambios de armadura, compás, tempo, rango por mano, acordes por tiempo con cifrado, nombre en español y grado (con `uncertain`), cadencias, secciones de 4 compases (A, A', B) y dificultad 1–10 con razones.
 - 28 pruebas nuevas, pytest 182/182. Tiempo: 0,1 s la Oda, 0,5 s un rag de 85 compases, ~2 s cerca del tope.
