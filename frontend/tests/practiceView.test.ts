@@ -6,7 +6,6 @@ import { createWaitSession, waitNoteEvent } from '../src/lib/practice.ts'
 import {
   emptyText,
   gradeText,
-  handLabel,
   INPUT_OPTIONS,
   practiceMidis,
   PRACTICE_MODES,
@@ -68,19 +67,15 @@ test('textos', () => {
     'No hay notas de la mano izquierda desde el compás 5. Elegí otra mano o empezá desde otro compás.',
   )
   assert.match(emptyText('right', 0), /en esta partitura/)
-  assert.equal(handLabel('both'), 'Las dos manos')
 })
 
-test('opciones: "Con tempo" y el micrófono todavía no', () => {
+test('opciones: los dos modos y las tres entradas', () => {
   assert.deepEqual(
-    PRACTICE_MODES.map((m) => [m.value, Boolean(m.soon)]),
-    [
-      ['wait', false],
-      ['tempo', false],
-    ],
+    PRACTICE_MODES.map((m) => m.value),
+    ['wait', 'tempo'],
   )
   assert.deepEqual(
-    INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value),
+    INPUT_OPTIONS.map((o) => o.value),
     ['screen', 'midi', 'mic'],
   )
 })

@@ -5,6 +5,8 @@ type Props = {
   onChange: (choice: HandChoice) => void
   /** Para qué es: escuchar (reproductor, de fábrica) o practicar (E4-03). Cambia la descripción. */
   purpose?: 'play' | 'practice'
+  /** Apagado (en la práctica, mientras carga el piano antes de empezar). */
+  disabled?: boolean
 }
 
 const LABELS: { value: HandChoice; label: string }[] = [
@@ -37,7 +39,7 @@ const TEXTS = {
  * también de leyenda). En el reproductor, la mano elegida suena y se ilumina (se puede cambiar
  * mientras suena); en la práctica (E4-03), es la mano que tocás.
  */
-export default function HandPicker({ value, onChange, purpose = 'play' }: Props) {
+export default function HandPicker({ value, onChange, purpose = 'play', disabled = false }: Props) {
   const texts = TEXTS[purpose]
   return (
     <div className="hand-picker" role="group" aria-label={texts.group}>
@@ -48,6 +50,7 @@ export default function HandPicker({ value, onChange, purpose = 'play' }: Props)
           className="hand-opt"
           aria-pressed={value === o.value}
           title={texts.title[o.value]}
+          disabled={disabled}
           onClick={() => onChange(o.value)}
         >
           <span className={`kb-swatch is-${o.value}`} aria-hidden="true" />

@@ -100,7 +100,7 @@ type Props = {
 }
 
 /** Entradas que se pueden elegir. */
-const INPUT_CHOICES = INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => o.value)
+const INPUT_CHOICES = INPUT_OPTIONS.map((o) => o.value)
 /** Rango del teclado al practicar: una blanca de aire y al menos una octava. */
 const RANGE_OPTIONS = { air: 1, minWhite: 8 }
 
@@ -160,7 +160,7 @@ export default function PracticeBar({
   const [audioMessage, setAudioMessage] = useState<string | null>(null)
   // "Practicar estos compases" (E4-05): hasta qué compás (desde 0) se practica; `null` = hasta el final.
   const [range, setRange] = useState<{ from: number; to: number } | null>(null)
-  // Con tempo: metrónomo y latencia van plegados en "Más opciones" (para que no tapen la partitura).
+  // Con tempo: metrónomo y latencia van plegados en "Ajustes" (para que no tapen la partitura).
   const [moreOpen, setMoreOpen] = useState(false)
   // Resultado al terminar: cómo le fue contra el mejor guardado (se calcula una vez por final).
   const [outcome, setOutcome] = useState<BestOutcome | null>(null)
@@ -181,6 +181,12 @@ export default function PracticeBar({
   // El compás de "Practicar estos compases": cuando vuelve como `fromMeasure`, no reinicia la sesión.
   const ownFromRef = useRef<number | null>(null)
   const wasFinishedRef = useRef(false)
+  // Desde dónde se empieza, al día: tocar un compás de la partitura mientras carga el piano lo
+  // cambia, y "Empezar" arranca cuando termina de cargar (las demás opciones se apagan mientras).
+  const startRef = useRef({ fromMeasure, range })
+  useEffect(() => {
+    startRef.current = { fromMeasure, range }
+  })
 
   // Los pasos de la partitura (deja el cursor escondido y al principio).
   const score: PlayScore | null = useMemo(() => (osmd ? extractScore(osmd) : null), [osmd])
@@ -298,8 +304,10 @@ export default function PracticeBar({
 
   function chooseInput(value: PracticeInput) {
     setInput(value)
-    // El aviso de permiso del navegador aparece cuando se espera: en este clic.
+    // El aviso de permiso del navegador aparece cuando se espera: en este clic. Con otra entrada
+    // se deja de escuchar el teclado MIDI (volver a elegirlo lo reconecta).
     if (value === 'midi') void connectMidi()
+    else stopMidi()
     if (value === 'mic') listenMic()
     else stopMic()
   }
@@ -322,6 +330,8 @@ export default function PracticeBar({
   /** Arranca la sesión con las opciones elegidas (y el rango de "Practicar estos compases" si hay). */
   function begin() {
     if (!osmd || !score || !mountedRef.current) return
+    // El compás y el rango de ahora (pudieron cambiar mientras cargaba).
+    const { fromMeasure, range } = startRef.current
     practiceRef.current?.dispose()
     // El acompañamiento usa el Transport: que no quede nada del reproductor.
     const tone = toneIfLoaded()
@@ -637,12 +647,13 @@ export default function PracticeBar({
           Tocás con
         </span>
         <div className="segmented" role="group" aria-labelledby="practice-input">
-          {INPUT_OPTIONS.filter((o) => !o.hidden).map((o) => (
+          {INPUT_OPTIONS.map((o) => (
             <button
               key={o.value}
               type="button"
               aria-pressed={input === o.value}
               aria-label={o.short ? o.label : undefined}
+              disabled={loading}
               onClick={() => chooseInput(o.value)}
             >
               {o.short ? (
@@ -668,7 +679,7 @@ export default function PracticeBar({
         )}
 
         <span className="practice-label">Mano</span>
-        <HandPicker value={hands} onChange={setHands} purpose="practice" />
+        <HandPicker value={hands} onChange={setHands} purpose="practice" disabled={loading} />
 
         <span className="practice-label" id="practice-mode">
           Modo
@@ -680,12 +691,10 @@ export default function PracticeBar({
                 key={o.value}
                 type="button"
                 aria-pressed={mode === o.value}
-                disabled={o.soon}
-                title={o.soon ? 'Llega pronto' : undefined}
+                disabled={loading}
                 onClick={() => setMode(o.value)}
               >
                 {o.label}
-                {o.soon && <span className="practice-soon"> (pronto)</span>}
               </button>
             ))}
           </div>
@@ -711,6 +720,7 @@ export default function PracticeBar({
               type="button"
               className="practice-toggle"
               aria-pressed={metronome}
+              disabled={loading}
               title="La cuenta de entrada suena siempre"
               onClick={() => setMetronome(!metronome)}
             >
@@ -730,6 +740,7 @@ export default function PracticeBar({
                 max={MAX_LATENCY_MS}
                 step={10}
                 value={latency}
+                disabled={loading}
                 onChange={(e) => setLatency(Number(e.target.value))}
                 aria-describedby="practice-latency-help"
                 aria-valuetext={`${latency} milisegundos`}
@@ -752,7 +763,7 @@ export default function PracticeBar({
                 type="button"
                 className="icon-btn"
                 onClick={() => setTempoSpeed(nudgeSpeed(tempoSpeed, -1))}
-                disabled={tempoSpeed <= MIN_SPEED}
+                disabled={loading || tempoSpeed <= MIN_SPEED}
                 aria-label="Más lento"
               >
                 <MinusIcon />
@@ -764,7 +775,7 @@ export default function PracticeBar({
                 type="button"
                 className="icon-btn"
                 onClick={() => setTempoSpeed(nudgeSpeed(tempoSpeed, 1))}
-                disabled={tempoSpeed >= MAX_SPEED}
+                disabled={loading || tempoSpeed >= MAX_SPEED}
                 aria-label="Más rápido"
               >
                 <PlusIcon />
@@ -778,7 +789,7 @@ export default function PracticeBar({
             type="button"
             className="practice-toggle"
             aria-pressed={withAccompaniment}
-            disabled={hands === 'both'}
+            disabled={hands === 'both' || loading}
             title={hands === 'both' ? 'Con las dos manos no hay acompañamiento' : 'La otra mano suena sola'}
             onClick={() => setAccompaniment(!accompaniment)}
           >
@@ -787,7 +798,13 @@ export default function PracticeBar({
             </span>
             Acompañamiento
           </button>
-          <button type="button" className="practice-toggle" aria-pressed={loop} onClick={() => setLoop(!loop)}>
+          <button
+            type="button"
+            className="practice-toggle"
+            aria-pressed={loop}
+            disabled={loading}
+            onClick={() => setLoop(!loop)}
+          >
             <span className="practice-check" aria-hidden="true">
               <CheckIcon />
             </span>
@@ -800,14 +817,14 @@ export default function PracticeBar({
         {range ? (
           <>
             {range.from === range.to ? `Solo el compás ${range.from + 1}` : `Compases ${range.from + 1} a ${range.to + 1}`} ·{' '}
-            <button type="button" className="link-btn" onClick={wholePiece}>
+            <button type="button" className="link-btn" onClick={wholePiece} disabled={loading}>
               Toda la pieza
             </button>
           </>
         ) : fromMeasure > 0 ? (
           <>
             Desde el compás {fromMeasure + 1} ·{' '}
-            <button type="button" className="link-btn" onClick={() => onFromMeasureChange(0)}>
+            <button type="button" className="link-btn" onClick={() => onFromMeasureChange(0)} disabled={loading}>
               Desde el principio
             </button>
           </>

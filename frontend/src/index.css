@@ -1723,6 +1723,17 @@ summary:focus-visible {
   max-width: 560px;
 }
 
+/*
+ * En pantallas bajas (360 × 600 con el micrófono, Con tempo y "Ajustes" abierto) la barra no tapa
+ * el encabezado: llega hasta 8 px debajo y lo demás se ve con scroll.
+ */
+.practice-bar {
+  max-height: calc(100vh - var(--safe-top) - 65px);
+  max-height: calc(100dvh - var(--safe-top) - 65px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
 .practice-head {
   display: flex;
   align-items: center;
@@ -1842,13 +1853,13 @@ summary:focus-visible {
   font-size: 0.84rem;
 }
 
-.practice-opts .segmented button:disabled {
+/* Las opciones se apagan mientras carga el piano antes de empezar ("Empezar" usa las del clic). */
+.practice-opts .segmented button:disabled,
+.practice-opts .hand-opt:disabled,
+.practice-opts input:disabled,
+.practice-from .link-btn:disabled {
   cursor: not-allowed;
   opacity: 0.55;
-}
-
-.practice-soon {
-  font-weight: 400;
 }
 
 .practice-toggles {
@@ -2376,7 +2387,9 @@ summary:focus-visible {
 }
 
 .practice-from .link-btn {
-  min-height: 36px;
+  /* 44 px para el dedo, pero la línea ocupa 36 (el margen negativo se come lo que sobra). */
+  min-height: 44px;
+  margin-block: -4px;
   padding: 0 6px;
   font-size: 0.85rem;
 }

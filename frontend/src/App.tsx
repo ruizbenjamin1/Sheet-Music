@@ -944,7 +944,7 @@ export default function App() {
               {downloadError}
             </p>
           )}
-          {!editing && doubtful.length > 0 && (
+          {!editing && !practicing && doubtful.length > 0 && (
             <div className="alert alert-doubt" role="status">
               <p>
                 <strong>
@@ -952,7 +952,7 @@ export default function App() {
                     ? 'La lectura no está segura de 1 compás.'
                     : `La lectura no está segura de ${doubtful.length} compases.`}
                 </strong>{' '}
-                {doubtful.length === 1 ? 'Revisalo: está' : 'Revisalos: están'} marcados en amarillo.
+                {doubtful.length === 1 ? 'Revisalo: está marcado en amarillo.' : 'Revisalos: están marcados en amarillo.'}
               </p>
               <div className="doubt-actions">
                 <button

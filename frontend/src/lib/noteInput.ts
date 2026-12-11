@@ -31,7 +31,6 @@ export type NoteEvent = {
 export const DEFAULT_VELOCITY = 100
 
 const noteListeners = new Set<(e: NoteEvent) => void>()
-const heldListeners = new Set<() => void>()
 /** Qué fuentes tienen apretada cada altura. */
 const held = new Map<number, Set<NoteSource>>()
 let heldSnapshot: readonly number[] = []
@@ -42,7 +41,6 @@ function now(): number {
 
 function publishHeld() {
   heldSnapshot = [...held.keys()].sort((a, b) => a - b)
-  for (const l of heldListeners) l()
 }
 
 function emit(e: NoteEvent) {
@@ -109,19 +107,6 @@ export function subscribeNoteInput(listener: (e: NoteEvent) => void): () => void
 /** Las alturas apretadas ahora (por cualquier fuente), ordenadas; el mismo arreglo mientras no cambie. */
 export function getHeldNotes(): readonly number[] {
   return heldSnapshot
-}
-
-/** Avisa cuando cambia el conjunto de notas apretadas (para `useSyncExternalStore`). */
-export function subscribeHeldNotes(listener: () => void): () => void {
-  heldListeners.add(listener)
-  return () => {
-    heldListeners.delete(listener)
-  }
-}
-
-/** Hook de React: las alturas apretadas ahora. */
-export function useHeldNotes(): readonly number[] {
-  return useSyncExternalStore(subscribeHeldNotes, getHeldNotes, getHeldNotes)
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -313,12 +298,15 @@ export type MidiState = {
 /** Último teclado MIDI elegido (id de Web MIDI). */
 export const MIDI_INPUT_PREF = 'partituras.entradaMidi'
 
+const DEV = Boolean((import.meta as { env?: { DEV?: boolean } }).env?.DEV)
+
 export const MIDI_MESSAGES: Readonly<Record<MidiStatus, string | null>> = {
   idle: null,
   unsupported:
     'Este navegador no puede usar un teclado MIDI. Probá con Chrome o Edge (en la compu o en Android). En el iPhone y en Safari no anda: ahí usá el micrófono o el teclado en pantalla.',
   insecure:
-    'Para usar el teclado MIDI la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite.',
+    'Para usar el teclado MIDI la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite' +
+    (DEV ? ': usá la dirección https de «npm run dev:https».' : ': abrí la app con la dirección que empieza con https://.'),
   asking: 'Aceptá el permiso que pide el navegador para usar dispositivos MIDI.',
   denied:
     'No hay permiso para usar el teclado MIDI. Tocá el candado al lado de la dirección, permití "Dispositivos MIDI" y probá de nuevo.',

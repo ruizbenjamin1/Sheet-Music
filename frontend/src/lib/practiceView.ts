@@ -13,22 +13,21 @@ export type PracticeState = WaitState | TempoState
 
 /** Con qué se toca: teclado en pantalla, teclado MIDI o micrófono (E4-06). */
 export type PracticeInput = 'screen' | 'midi' | 'mic'
-export const PRACTICE_INPUTS: readonly PracticeInput[] = ['screen', 'midi', 'mic']
 
 /** Modo de práctica: Esperar (E4-02) o Con tempo (E4-04). */
 export type PracticeMode = 'wait' | 'tempo'
 
-/** Opciones del selector de modo. `soon`: se ve apagado ("pronto"). */
-export const PRACTICE_MODES: readonly { value: PracticeMode; label: string; soon?: boolean }[] = [
+/** Opciones del selector de modo. */
+export const PRACTICE_MODES: readonly { value: PracticeMode; label: string }[] = [
   { value: 'wait', label: 'Esperar' },
   { value: 'tempo', label: 'Con tempo' },
 ]
 
 /**
  * Opciones del selector de entrada (en ese orden). `short`: lo que se ve en el celular (las tres
- * enteras no entran en 360 px). `hidden`: no se muestra.
+ * enteras no entran en 360 px).
  */
-export const INPUT_OPTIONS: readonly { value: PracticeInput; label: string; short?: string; hidden?: boolean }[] = [
+export const INPUT_OPTIONS: readonly { value: PracticeInput; label: string; short?: string }[] = [
   { value: 'screen', label: 'En pantalla', short: 'Pantalla' },
   { value: 'midi', label: 'Teclado MIDI', short: 'MIDI' },
   { value: 'mic', label: 'Micrófono' },
@@ -66,12 +65,6 @@ const HAND_TEXT: Record<HandChoice, string> = {
   both: 'las dos manos',
   right: 'la mano derecha',
   left: 'la mano izquierda',
-}
-
-/** "Mano derecha", "Las dos manos"… (para el resumen de opciones). */
-export function handLabel(choice: HandChoice): string {
-  const t = HAND_TEXT[choice]
-  return t.charAt(0).toUpperCase() + t.slice(1)
 }
 
 /** Si la sesión no tiene nada para tocar (esa mano no tiene notas desde ese compás). */
