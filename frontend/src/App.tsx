@@ -642,6 +642,14 @@ export default function App() {
    */
   function handleMeasureTap(measure: number) {
     if (practicing) {
+      // Practicando, la sesión vuelve a empezar desde ahí (en un efecto, ya fuera del toque): el
+      // AudioContext se retoma acá, dentro del toque, por si el celular lo frenó (E4-13).
+      const tone = toneIfLoaded()
+      if (tone && tone.getContext().state !== 'running') {
+        ensureRunning(tone).catch(() => {
+          /* la sesión lo vuelve a intentar y avisa si no anda */
+        })
+      }
       setPracticeFrom(measure)
       return
     }

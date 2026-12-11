@@ -1,5 +1,5 @@
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
 import { type HandChoice } from '../lib/activeKeys'
 import { isAppleMobile, unlockAppleAudio } from '../lib/audioUnlock'
 import {
@@ -70,6 +70,7 @@ import {
 } from '../lib/prefs'
 import { clampSpeed, MAX_SPEED, MIN_SPEED, nudgeSpeed, realTempo } from '../lib/scorePrefs'
 import { MAX_LATENCY_MS } from '../lib/tempo'
+import type { PracticeAudio } from '../lib/practiceSession'
 import { meterAt, usePracticeState, TempoPractice } from '../lib/tempoPractice'
 import { WaitPractice } from '../lib/waitPractice'
 import HandPicker from './HandPicker'
@@ -121,6 +122,13 @@ const TEMPO_HELP = 'Cuenta de un compás y el cursor avanza solo: cada nota sale
 
 type Session = WaitPractice | TempoPractice
 
+/** Sin sesión: el audio "anda" (no hay nada que avisar). */
+const noSubscribe = () => () => {}
+const audioOk = (): PracticeAudio => 'ok'
+
+/** El AudioContext se frenó y no volvió (celular bloqueado, otra app): retomarlo necesita un toque. */
+const AUDIO_BLOCKED = 'El sonido se frenó (¿se bloqueó el celular o cambiaste de app?).'
+
 /**
  * Barra de práctica (E4-03), fija abajo en lugar del reproductor. Primero las opciones (con qué
  * tocás, mano, modo, acompañamiento, repetir, desde qué compás) y "Empezar"; después el progreso,
@@ -165,6 +173,8 @@ export default function PracticeBar({
   // Resultado al terminar: cómo le fue contra el mejor guardado (se calcula una vez por final).
   const [outcome, setOutcome] = useState<BestOutcome | null>(null)
   const state: PracticeState | null = usePracticeState<PracticeState>(practice)
+  // Si el audio de la sesión no pudo retomarse (E4-12): se avisa y se ofrece volver a empezar.
+  const audio = useSyncExternalStore(practice?.subscribe ?? noSubscribe, practice?.getAudio ?? audioOk)
   const midi = useMidiState()
   const mic = useMicState()
   const spellings = useMemo(() => pieceSpellings(notes), [notes])
@@ -617,6 +627,20 @@ export default function PracticeBar({
           <p className="practice-msg" role="status">
             {midiMessage ?? micMessage ?? audioMessage}
           </p>
+        )}
+        {audio === 'blocked' && (
+          <div className="practice-msg practice-audio-blocked" role="status">
+            <p>
+              {AUDIO_BLOCKED}{' '}
+              {state.finished ? 'Tocá «Otra vez» para seguir.' : 'Tocá «Seguir» para volver a empezar desde el mismo compás.'}
+            </p>
+            {!state.finished && (
+              // En el toque: `restart()` retoma el AudioContext (vuelve a empezar desde el mismo compás).
+              <button type="button" className="btn btn-secondary practice-btn" onClick={() => practice.restart()}>
+                Seguir
+              </button>
+            )}
+          </div>
         )}
         {!result && input === 'mic' && mic.status === 'ready' && <MicMeter nameOf={nameOf} compact />}
         {!result && (

@@ -1827,6 +1827,18 @@ summary:focus-visible {
   line-height: 1.35;
 }
 
+/* "El sonido se frenó" con "Seguir" al lado (abajo si no entra). */
+.practice-audio-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.practice-audio-blocked p {
+  flex: 1 1 180px;
+}
+
 .practice-opts {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
