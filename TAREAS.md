@@ -17,8 +17,8 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 6 | Descubrir (catálogo) | 6 | 5 | Cerrada (falta la prueba de Benjamin, E6-05) |
 | 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
 | 8 | Manuscritas | 5 | 4 | Cerrada (falta la prueba de Benjamin, E8-04) |
-| 9 | Escalar | — | — | Pendiente |
-| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | — | — | Pendiente |
+| 9 | Escalar | — | — | Pendiente (espera decisiones de hosting y presupuesto) |
+| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 4 | 0 | Abierta |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -188,4 +188,12 @@ Objetivo: leer partituras escritas a mano con un LLM con visión (en desarrollo,
 Cuentas de usuario y progreso guardado (Supabase); después, otros instrumentos.
 
 ## Etapa D — Diseño e identidad
-Nombre de la app, logo, colores, tipografía y una pasada prolija por todas las pantallas. Va al final, antes de publicar: Benjamin prefiere que primero todo funcione (2026-11-21).
+
+Nombre de la app, logo, colores, tipografía y una pasada prolija por todas las pantallas. Va al final, antes de publicar: Benjamin prefiere que primero todo funcione (2026-11-21). Se adelanta a la Etapa 9 porque la 9 espera decisiones de hosting y presupuesto (2026-12-11).
+
+Pedido de Benjamin (2026-12-11): trabajar como un diseñador profesional, con libertad total de lenguaje y librerías (3D, animaciones, lo que haga falta); después se corrige. El nombre que se elija es **provisional** hasta que Benjamin lo apruebe. Límites: todo con licencia libre (tipografías OFL, librerías MIT o similares), la app tiene que seguir rápida en un celular común y respetar "reducir movimiento".
+
+- [ ] **D-01** `[ui]` Identidad: dirección de diseño escrita (docs/diseno.md), nombre provisional, logo en SVG, paleta clara y oscura con contraste AA, tipografías propias servidas desde la app, tokens CSS, íconos y manifiesto de la PWA.
+- [ ] **D-02** `[ui]` Pasada por todas las pantallas con la nueva identidad: inicio con una pieza visual protagonista (puede ser 3D o animada), partitura y reproductor, práctica, entender, Descubrir, versión fácil y manuscritas; transiciones y microanimaciones; arreglar lo anotado (título cortado a 360 px, números de compás pegados a los dedos).
+- [ ] **D-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada): todo lo anterior sigue andando, contraste, 44 px, 360 px, claro y oscuro, reducir movimiento, peso del build y tiempo de carga, licencias.
+- [ ] **D-04** `[yo]` (no bloquea el cierre) Benjamin mira el diseño y dice qué cambiar, incluido el nombre.
