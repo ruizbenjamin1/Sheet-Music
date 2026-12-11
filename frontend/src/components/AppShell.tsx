@@ -28,6 +28,18 @@ export default function AppShell({
 }) {
   return (
     <div className="shell">
+      {/* Para teclado y lectores de pantalla: saltea la navegación. Se ve solo con foco. */}
+      <a
+        className="skip-link"
+        href="#contenido"
+        onClick={(e) => {
+          // Sin cambiar el hash (las rutas viven ahí): el foco va directo al contenido.
+          e.preventDefault()
+          document.getElementById('contenido')?.focus()
+        }}
+      >
+        Saltar al contenido
+      </a>
       <nav className="nav" aria-label="Secciones">
         <a
           className="nav-brand"
@@ -67,7 +79,7 @@ export default function AppShell({
           ))}
         </ul>
       </nav>
-      <main className="shell-main" id="contenido">
+      <main className="shell-main" id="contenido" tabIndex={-1}>
         {children}
       </main>
     </div>

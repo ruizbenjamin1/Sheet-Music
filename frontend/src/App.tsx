@@ -347,6 +347,10 @@ export default function App() {
   const [libraryLoaded, setLibraryLoaded] = useState(false)
   const [practices, setPractices] = useState<PracticeRecord[]>([])
   const [practicesLoaded, setPracticesLoaded] = useState(false)
+  /** No se pudieron leer las prácticas (Progreso lo dice en vez de mostrarse vacío). */
+  const [practicesError, setPracticesError] = useState(false)
+  /** No se pudo guardar la última práctica (aviso arriba de la partitura). */
+  const [practiceSaveError, setPracticeSaveError] = useState(false)
   const progress = useMemo(() => summarize(practices), [practices])
   const recentsRaw = useSyncExternalStore(subscribePrefs, () => readPref(RECENTS_PREF))
   const savedIds = useMemo(() => new Set(library.map((s) => s.id)), [library])
@@ -438,6 +442,7 @@ export default function App() {
     setEditMessage(null)
     setMenuOpen(false)
     setSaveState('idle')
+    setPracticeSaveError(false)
     setOpenSheet(false)
     setEasyCatalog(null)
     setEasySaved(null)
@@ -569,10 +574,16 @@ export default function App() {
       })
       .finally(() => alive && setLibraryLoaded(true))
     listPractice()
-      .then((list) => alive && setPractices(list))
+      .then((list) => {
+        if (!alive) return
+        setPractices(list)
+        setPracticesError(false)
+      })
       .catch((err: unknown) => {
         console.warn('No se pudieron leer las prácticas', err)
-        if (alive) setPractices([])
+        if (!alive) return
+        setPractices([])
+        setPracticesError(true)
       })
       .finally(() => alive && setPracticesLoaded(true))
     return () => {
@@ -1034,7 +1045,13 @@ export default function App() {
       composer: meta.composer,
       ref: persistedRef.current.has(screen.id) ? { kind: 'saved', id: screen.id } : screen.origin,
     }
-    savePractice(record).catch((err: unknown) => console.warn('No se pudo guardar la práctica', err))
+    savePractice(record).then(
+      () => setPracticeSaveError(false),
+      (err: unknown) => {
+        console.warn('No se pudo guardar la práctica', err)
+        setPracticeSaveError(true)
+      },
+    )
   }
 
   // ---------- Corrección ----------
@@ -1603,6 +1620,12 @@ export default function App() {
               MusicXML desde el menú ⋯ para no perderlos.
             </p>
           )}
+          {practiceSaveError && (
+            <p className="alert alert-error" role="alert">
+              No pude guardar esta práctica en Progreso (puede que el dispositivo esté lleno o en modo privado). El resultado
+              que ves sigue valiendo; probá practicar otra vez más tarde.
+            </p>
+          )}
           {downloadError && (
             <p className="alert alert-error" role="alert">
               {downloadError}
@@ -1943,6 +1966,7 @@ export default function App() {
         <ProgressTab
           progress={progress}
           loaded={practicesLoaded}
+          error={practicesError}
           canOpen={(ref) => !!ref && (ref.kind !== 'saved' || savedIds.has(ref.id))}
           onOpen={(ref) => void openRef(ref)}
           onNavigate={goToTab}

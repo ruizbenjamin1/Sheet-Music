@@ -208,17 +208,20 @@ export async function getExplanation(key: string): Promise<SavedExplanation | nu
   return found ?? null
 }
 
-/** Guarda una práctica terminada (D-06). Si hay demasiadas, borra las más viejas. */
-export async function savePractice(record: PracticeRecord): Promise<void> {
+/**
+ * Guarda una práctica terminada (D-06). Si hay más de `max` (de fábrica `MAX_PRACTICES`; las
+ * pruebas pasan uno chico), borra las más viejas.
+ */
+export async function savePractice(record: PracticeRecord, max = MAX_PRACTICES): Promise<void> {
   // Sin `id`: lo pone IndexedDB (autoincremental).
   const rest: PracticeRecord = { ...record }
   delete rest.id
   await withStore('readwrite', (store) => store.add(rest), PRACTICE_STORE)
   const count = await withStore('readonly', (store) => store.count(), PRACTICE_STORE)
-  if (count <= MAX_PRACTICES) return
+  if (count <= max) return
   const keys = await withStore(
     'readonly',
-    (store) => store.index('at').getAllKeys(null, count - MAX_PRACTICES) as IDBRequest<IDBValidKey[]>,
+    (store) => store.index('at').getAllKeys(null, count - max) as IDBRequest<IDBValidKey[]>,
     PRACTICE_STORE,
   )
   for (const key of keys) await withStore('readwrite', (store) => store.delete(key), PRACTICE_STORE)

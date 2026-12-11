@@ -11,10 +11,10 @@ export const COVER_INKS = [
   '#2b3bb0', // azul tinta (el de la marca)
   '#7d2430', // bordó, el paño del piano
   '#1f5a45', // verde botella
-  '#8a5a12', // ocre tostado
+  '#7a4e0e', // ocre tostado (D-08: más oscuro, el compositor llega a 4,5:1)
   '#34455a', // pizarra
   '#5a2f5e', // ciruela
-  '#1d5f6b', // petróleo
+  '#1a5763', // petróleo (D-08: ídem)
   '#6b4a2e', // sepia
 ] as const
 

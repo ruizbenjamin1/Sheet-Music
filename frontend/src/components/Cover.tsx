@@ -52,7 +52,7 @@ function Cover({ title, composer, variant = 'full', className = '' }: Props) {
       ) : (
         <>
           {who && (
-            <text className="cover-composer" x="16" y="27" fill="#f6f1e7" fillOpacity="0.78">
+            <text className="cover-composer" x="16" y="27" fill="#f6f1e7">
               {who.length > 16 ? `${who.slice(0, 15)}…` : who}
             </text>
           )}

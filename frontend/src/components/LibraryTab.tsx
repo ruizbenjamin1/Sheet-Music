@@ -38,7 +38,7 @@ export default function LibraryTab({ library, loaded, onOpen, onEasy, onDelete, 
           <h1>Mis partituras</h1>
           <p>
             {library.length > 0
-              ? `${plural(groups.length, 'partitura', 'partituras')} guardadas en este dispositivo.`
+              ? `${plural(groups.length, 'partitura guardada', 'partituras guardadas')} en este dispositivo.`
               : 'Las que leas o corrijas se guardan solas acá.'}
           </p>
         </div>
@@ -155,9 +155,14 @@ function ShelfCard({
       {versions.length > 0 && (
         <div className="shelf-versions" role="group" aria-label={`Versiones fáciles de ${item.title}`}>
           {versions.map((v) => (
-            <button key={v.id} type="button" className="chip chip-sm" onClick={() => onOpen(v.id)}>
+            <button
+              key={v.id}
+              type="button"
+              className="chip chip-sm"
+              onClick={() => onOpen(v.id)}
+            >
               Fácil {v.easyLevel}
-              {v.easyTranspose ? ' · otra tonalidad' : ''}
+              {v.easyTranspose ? ' · otro tono' : ''}
             </button>
           ))}
         </div>

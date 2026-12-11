@@ -11,6 +11,7 @@ import {
   saveEasyVersion,
   getScore,
   listPractice,
+  MAX_PRACTICES,
   listScores,
   musicXmlFilename,
   savePractice,
@@ -332,4 +333,15 @@ test('listScores trae lo que agrupa Mis partituras (versión fácil y si viene d
   assert.equal(v.easyTranspose, true)
   assert.equal(o.fromCatalog, true)
   assert.equal(v.fromCatalog, false)
+})
+
+test('prácticas: con más del máximo se borran las más viejas (por fecha, no por orden de guardado)', async () => {
+  assert.equal(MAX_PRACTICES, 2000)
+  const max = 4
+  // Se guardan desordenadas: la más vieja (at 1) llega en el medio.
+  for (const at of [50, 20, 1, 40, 30]) await savePractice(practice(at), max)
+  assert.deepEqual((await listPractice()).map((r) => r.at), [20, 30, 40, 50])
+  await savePractice(practice(60), max)
+  await savePractice(practice(10), max) // más vieja que todas: entra y sale enseguida
+  assert.deepEqual((await listPractice()).map((r) => r.at), [30, 40, 50, 60])
 })

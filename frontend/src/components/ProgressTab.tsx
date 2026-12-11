@@ -8,6 +8,8 @@ import { FlameIcon, PlayIcon } from './icons'
 type Props = {
   progress: ProgressSummary
   loaded: boolean
+  /** No se pudieron leer las prácticas de la base. */
+  error?: boolean
   /** Si se puede abrir (las guardadas que se borraron, no). */
   canOpen: (ref: PieceRef | null) => boolean
   onOpen: (ref: PieceRef) => void
@@ -21,7 +23,7 @@ const MONTHS = ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', '
  * prácticas, un calendario de 12 semanas, cada pieza con su mejor resultado y las últimas sesiones.
  * Sin prácticas, un estado vacío que invita a practicar.
  */
-export default function ProgressTab({ progress, loaded, canOpen, onOpen, onNavigate }: Props) {
+export default function ProgressTab({ progress, loaded, error = false, canOpen, onOpen, onNavigate }: Props) {
   const { streak, sessions, daysPracticed, pieces, recent, calendar } = progress
   return (
     <div className="tab tab-progress">
@@ -30,7 +32,14 @@ export default function ProgressTab({ progress, loaded, canOpen, onOpen, onNavig
         <p>Lo que practicaste en este dispositivo.</p>
       </header>
 
-      {loaded && sessions === 0 && (
+      {loaded && error && (
+        <p className="alert alert-error" role="alert">
+          No pude leer tus prácticas en este dispositivo (puede que el navegador no deje guardar datos, por ejemplo en modo
+          privado). Recargá la página para probar otra vez.
+        </p>
+      )}
+
+      {loaded && !error && sessions === 0 && (
         <div className="empty">
           <EmptyProgress />
           <h2>Todavía no hay prácticas</h2>
