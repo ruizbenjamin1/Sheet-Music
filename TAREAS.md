@@ -14,7 +14,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
 | 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
 | 5 | Entender (IA) | 9 | 8 | Cerrada (falta la prueba de Benjamin, E5-08) |
-| 6 | Descubrir (catálogo) | 5 | 2 | Abierta |
+| 6 | Descubrir (catálogo) | 5 | 3 | Abierta |
 | 7 | Simplificar | — | — | Pendiente |
 | 8 | Manuscritas | — | — | Pendiente |
 | 9 | Escalar | — | — | Pendiente |
@@ -157,7 +157,7 @@ Regla: solo obras de **dominio público o CC0** (o licencias libres que permitan
 
 - [x] **E6-01** `[omr]` Fuentes y licencias: revisar la licencia exacta de PDMX, OpenScore, Mutopia e IMSLP (sobre todo si dan MusicXML de piano y si permiten redistribuir), elegir una o dos y armar un script que importe un catálogo inicial chico (30–60 piezas de piano para principiantes a intermedio) a `catalog/` con un índice JSON: título, compositor, años, licencia, fuente, tonalidad, compases y dificultad (análisis de E5-01). Solo lo que se pueda redistribuir.
 - [x] **E6-02** `[omr]` `GET /api/catalog` (buscar por texto, filtrar por dificultad, compositor) y `GET /api/catalog/{id}` (el MusicXML), con pruebas.
-- [ ] **E6-03** `[ui]` Pantalla "Descubrir" en el inicio: buscador, filtros por nivel (fácil / intermedia / difícil), lista con tonalidad, dificultad y licencia; abrir una pieza la carga como el ejemplo (se guarda en "Tus partituras" al corregirla). Crédito y licencia visibles.
+- [x] **E6-03** `[ui]` Pantalla "Descubrir" en el inicio: buscador, filtros por nivel (fácil / intermedia / difícil), lista con tonalidad, dificultad y licencia; abrir una pieza la carga como el ejemplo (se guarda en "Tus partituras" al corregirla). Crédito y licencia visibles.
 - [ ] **E6-04** `[test]` Pruebas y auditoría de la etapa (una sola pasada).
 - [ ] **E6-05** `[yo]` (no bloquea el cierre) Benjamin busca y abre una pieza del catálogo y cuenta si le sirve.
 

@@ -22,6 +22,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E6-03 — Pantalla Descubrir  (2026-12-11)
+- Sección "Descubrir" en el inicio: buscador (espera 250 ms, cancela el pedido anterior), filtros Todas / Fácil / Intermedia / Difícil, cada pieza con compositor, tonalidad, compases, nivel, licencia y fuente con enlaces. Abre como el ejemplo (se guarda con la primera corrección) y muestra el crédito arriba de la partitura. Sin backend, aviso en español.
+- npm test 230/230, lint y build OK; probado en Chromium a 360 y 1280 px con /api simulado.
+- Pendiente: el crédito no se guarda en "Tus partituras".
+
 ### E6-01 y E6-02 — Catálogo libre y búsqueda  (2026-12-11)
 - Fuente: PDMX (Zenodo, dataset CC BY 4.0), solo archivos marcados CC0 o dominio público, sin conflicto de licencia ni paywall. Descartadas: OpenScore (no tiene piano solo), Mutopia (sin MusicXML), IMSLP (casi todo PDF, licencias mezcladas), corpus de music21 (licencias por obra).
 - `catalog/`: 40 piezas de piano solo de compositores muertos hace más de 100 años (15 fáciles, 18 intermedias, 7 difíciles), 0,26 MB, con `index.json` (título, compositor, licencia y fuente, tonalidad, compases, dificultad) y `LICENSES.md`. Importador reproducible `backend/scripts/import_catalog.py` (descarga ~2 GB fuera del repo).
