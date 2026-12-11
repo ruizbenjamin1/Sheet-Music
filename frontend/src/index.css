@@ -2926,3 +2926,117 @@ p.fingering-note {
     animation-duration: 0.16s !important;
   }
 }
+
+/* Descubrir (E6-03) */
+.discover {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 28px;
+}
+
+.discover h2 {
+  font-size: 1.05rem;
+}
+
+.discover-lead,
+.discover-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.discover-search {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+}
+
+.discover-levels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.discover-levels button {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.discover-levels button[aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent, #fff);
+}
+
+.discover-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.discover-item + .discover-item {
+  border-top: 1px solid var(--border);
+}
+
+.discover-open {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: 60px;
+  padding: 10px 14px 4px;
+  border: 0;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.discover-open:active {
+  background: var(--surface-2);
+}
+
+.discover-level {
+  font-weight: 600;
+}
+
+.discover-credit {
+  margin: 0;
+  padding: 0 14px 10px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  overflow-wrap: anywhere;
+}
+
+.discover-credit a,
+.score-credit a {
+  color: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.score-credit {
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
