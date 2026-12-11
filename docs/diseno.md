@@ -104,8 +104,9 @@ Pesos: `--fw-regular` 400, `--fw-semibold` 600, `--fw-bold` 700. Interlineados: 
 
 ## Espacio, radios y sombras
 
-- **Espacio** (base 4 px): `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 20 · `-6` 24 · `-7` 32 · `-8` 40 · `-9` 56. Se reemplazaron los valores que coincidían exactos; los que no (10, 14, 18 px…) quedan sueltos hasta la pasada de D-02.
-- **Radios:** `--radius-xs` 4 · `-sm` 8 · `-md` 12 · `-lg` 16 · `-xl` 24 · `-pill` 999. Redondeados pero no "burbuja": el papel tiene esquinas suaves, no es un globo. Los radios de 2, 3, 5 y 7 px de detalles del teclado quedan sueltos.
+- **Espacio** (base 4 px): `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 20 · `-6` 24 · `-7` 32 · `-8` 40 · `-9` 56. Medios pasos para ajustes finos de controles: `--space-0-5` 2 · `-1-5` 6 · `-2-5` 10 · `-3-5` 14. Quedan sueltos pocos valores puntuales (18, 22, 28 px y anchos fijos).
+- **Radios:** `--radius-xs` 4 · `-sm` 8 · `-md` 12 · `-lg` 16 · `-xl` 24 · `-pill` 999. Redondeados pero no "burbuja": el papel tiene esquinas suaves, no es un globo. Los radios de 2, 3 y 5 px de detalles del teclado quedan sueltos. La hoja de Entender usa `--radius-xl` arriba.
+- **Barras fijas opacas** (sin `backdrop-filter`).
 - **Sombras** (tinta tibia `rgb(27 24 36 / …)` en claro, negro en oscuro): `--shadow-sm` (fichas, pulgar del interruptor), `--shadow-md` (menús), `--shadow-bar` (barra de abajo; alias `--shadow`), `--shadow-sheet` (hojas que suben), `--shadow-side` (panel lateral). Pocas y suaves: la jerarquía la dan el color de superficie y los bordes, no las sombras.
 - Botones: mínimo 44 px de alto; los principales 52–64 px (ver `docs/frontend.md`).
 
@@ -121,7 +122,7 @@ Pesos: `--fw-regular` 400, `--fw-semibold` 600, `--fw-bold` 700. Interlineados: 
 | `--dur-base` | 220 ms | paneles y hojas que suben |
 | `--dur-slow` | 400 ms | barras de progreso, cambios de pantalla |
 
-- **Se anima:** respuesta al tocar (escala 0,98), paneles y hojas que entran, el teclado (las teclas que suenan), el pulso del pentagrama mientras lee, progreso, la pieza visual del inicio (D-02).
+- **Se anima:** respuesta al tocar (escala 0,98), paneles, hojas, menús y diálogos que entran, la entrada de cada pantalla (`rise-in`), el teclado (las teclas que suenan), la lectura, el progreso, la pieza visual del inicio y el subrayado de "escuchala" (ver "Pantallas (D-02)").
 - **No se anima:** la partitura (ni el zoom, ni el redibujo), el cursor de reproducción (salta de nota en nota, como debe), textos que el usuario está leyendo, nada que dure más de 400 ms entre un toque y su respuesta.
 - Las animaciones sincronizadas con el audio (teclas que se prenden) usan sus propias duraciones cortas (`kb-hit` 120–160 ms) y no se tocan.
 - **Reducir movimiento** (`prefers-reduced-motion: reduce`): se cortan todas las animaciones y transiciones (regla global en `index.css`); queda solo el cambio de brillo de las teclas, que no es movimiento. Toda animación nueva tiene que respetar esto; las de JavaScript (por ejemplo con `motion` o 3D) tienen que preguntar `matchMedia('(prefers-reduced-motion: reduce)')` y mostrar una versión quieta.
@@ -134,9 +135,41 @@ Pesos: `--fw-regular` 400, `--fw-semibold` 600, `--fw-bold` 700. Interlineados: 
 - La fuente de la partitura (títulos de compás, tempo, "Piano") es la de OSMD: no se le pone Fraunces ni Atkinson para no tocar las medidas del dibujo.
 - Nada tapa la partitura sin que el usuario lo pida: las barras fijas dejan `scroll-padding` para que el cursor no quede abajo.
 
-## Librerías para lo que viene (D-02)
+## Pantallas (D-02)
 
-En D-01 no se agregó ninguna librería de animación ni 3D. Para D-02, la propuesta es:
+### La pieza del inicio: "la partitura que suena sola"
+
+`components/HeroScore.tsx`. Una hoja de papel pautado apoyada en el atril (girada −1,4°, con su sombra), con una melodía propia de 8 negras (Do Mi Sol Mi | Fa La Sol Do), y abajo un teclado chico de una octava con el paño bordó encima de las teclas. Una línea bermellón recorre la hoja; cada nota que toca se prende en bermellón, suelta una onda y aprieta su tecla (azul de la mano derecha). Una vuelta dura 6,4 s: 80 % de recorrido y un silencio.
+
+- **Por qué no 3D:** una escena con three.js pesaba ~150 KB gzip más y necesitaba WebGL. Con SVG y animaciones CSS (casi todo `transform` y `opacity`) se logra la misma idea —la partitura que suena y el teclado que responde, que es lo que hace la app— con **0 KB de librerías**, nítido en cualquier pantalla, sin esperar ninguna descarga y sin retrasar el botón de subir. Las animaciones se sincronizan solas: todas duran lo mismo y cada nota tiene su `animation-delay`, calculado de su posición.
+- **Quieta** (`.is-still`): con reducir movimiento, en equipos con 2 núcleos o menos y con "ahorro de datos". Queda la línea parada sobre la tercera nota, prendida, con su tecla. Fuera de la pantalla se pausa (`IntersectionObserver`).
+- **En la lectura** (`reading`): sin teclado; una franja de luz azul recorre el papel y las notas aparecen a su paso, como si se fueran leyendo.
+- El papel y el teclado tienen colores fijos (no cambian con el tema), igual que la partitura.
+
+### Qué cambió en cada pantalla
+
+- **Inicio:** la pieza; "escuchala" en bermellón y subrayada con un trazo de lápiz que se dibuja una vez al entrar; interruptor "Está escrita a mano" como switch de verdad; entrada en cascada (pieza, texto, botones, 60 ms entre cada uno). En la compu: dos columnas (texto y botones a la izquierda, pieza grande a la derecha) y Descubrir en dos columnas.
+- **Descubrir:** cada pieza es una ficha con el borde izquierdo del color del nivel (verde fácil, azul intermedia, bermellón difícil) y puntitos ●○○ / ●●○ / ●●●; las fichas aparecen escalonadas. Los filtros van en una sola fila (se deslizan si no entran).
+- **Leyendo:** la pieza en modo lectura.
+- **Partitura:** en el celular, el título va grande (Fraunces) arriba de la partitura y la barra queda para volver, los tres modos y el menú (antes el título se cortaba en "Od…"). Con digitación, los números de compás van solo al principio del renglón (ya no se pegan a los dedos).
+- **Barras** (encabezado, reproductor, práctica, corrección): opacas. El vidrio esmerilado se veía como un recuadro gris sobre el papel blanco en modo oscuro y en el celular cuesta batería.
+- **Entender:** títulos de cada parte ("Partes", "Lo importante"…) en Fraunces, sin mayúsculas; en la compu el panel entra desde la derecha.
+- **Práctica:** el porcentaje del resultado en Fraunces, con un saltito al aparecer. Mientras se toca no se anima nada nuevo.
+- **Versión fácil:** el diálogo aparece con un rebote chico y sombra; el fondo se oscurece con un fundido.
+- **Botón principal:** brillo arriba y sombra del color de la tinta; en la compu sube 1 px al pasar el mouse.
+
+### Peso y carga (medido el 2026-12-11)
+
+- **Librerías nuevas: ninguna.** El JS del inicio pasó de 402,2 a 405,9 KB (gzip 127,5 → 128,8 KB, +1,3 KB) y el CSS de 47,4 a 57,4 KB (gzip 9,4 → 11,2 KB). No hay chunks nuevos.
+- Inicio con el build de producción (`vite preview`), Chromium a 360 px, **CPU 4× más lenta**, caché vacía, promedio de 3:
+  - sin límite de red: primer pintado 0,41 s, LCP 0,41 s;
+  - Fast 4G (9 Mb/s, 60 ms): primer pintado 0,68 s, LCP 0,82 s;
+  - Slow 4G (1,6 Mb/s, 150 ms): primer pintado 1,42 s, LCP 1,86 s.
+  - En los tres casos los botones de subir están en la página antes del primer pintado, y el hilo principal se bloquea menos de 45 ms en total (tareas de más de 50 ms).
+
+## Librerías para lo que viene
+
+En D-01 y D-02 no se agregó ninguna librería de animación ni 3D: alcanzó con CSS. Si más adelante hace falta:
 
 - **`motion`** (ex Framer Motion, MIT) para transiciones entre pantallas y microanimaciones, si el CSS no alcanza. Respeta reducir movimiento con `useReducedMotion`.
 - **three.js** (MIT) con **@react-three/fiber** (MIT) solo si la pieza del inicio es 3D (por ejemplo, un teclado o un papel pautado que se curva). Siempre con **import dinámico** y solo en la compu o en celulares que lo aguanten; en el resto, y con reducir movimiento, una imagen SVG quieta.
