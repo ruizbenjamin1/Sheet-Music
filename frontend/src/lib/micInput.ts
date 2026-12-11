@@ -18,7 +18,8 @@
 import { useSyncExternalStore } from 'react'
 import { createMicDetector, type DetectorOptions, type MicDetector, type MicNoteEvent } from './micPitch.ts'
 import { pressNote, releaseAllNotes, releaseNote } from './noteInput.ts'
-import { loadTone } from './piano.ts'
+import { appleAudioUnlocked } from './audioUnlock.ts'
+import { loadTone, nativeAudioContext } from './piano.ts'
 
 // ---------------------------------------------------------------------------------------------
 // Estado y mensajes
@@ -41,7 +42,7 @@ export const MIC_MESSAGES: Readonly<Record<MicStatus, string | null>> = {
   unsupported: 'Este navegador no puede usar el micrófono para practicar. Probá con Chrome, Edge o Safari actualizados.',
   insecure:
     'Para usar el micrófono la página tiene que estar abierta con HTTPS o desde localhost. Abierta por la IP de la red (http://192.168…) el navegador no lo permite' +
-    (DEV ? ': usá la dirección https de «npm run dev:https».' : '.'),
+    (DEV ? ': usá la dirección https de «npm run dev:https».' : ': abrí la app con la dirección que empieza con https://.'),
   asking: 'Aceptá el permiso que pide el navegador para usar el micrófono.',
   denied:
     'No hay permiso para usar el micrófono. Tocá el candado al lado de la dirección, permití el micrófono y probá de nuevo (en el iPhone: Ajustes › Safari › Micrófono).',
@@ -288,9 +289,8 @@ export function micSupport(): 'ok' | 'insecure' | 'unsupported' {
 
 async function defaultContext(): Promise<AudioContext> {
   const tone = await loadTone()
-  const raw = tone.getContext().rawContext as unknown as AudioContext & { _nativeAudioContext?: AudioContext }
   // El de standardized-audio-context envuelve al del navegador: se usa el de adentro.
-  return raw._nativeAudioContext ?? raw
+  return nativeAudioContext(tone.getContext().rawContext as unknown as AudioContext) as AudioContext
 }
 
 async function defaultAttach(
@@ -358,7 +358,30 @@ function setAudioSession(type: string | null): string | null {
   return before
 }
 
-type Running = { stream: StreamLike; graph: MicGraph; analyzer: MicAnalyzer; onEnded: () => void; sessionBefore: string | null }
+/** Si el micrófono tiene la sesión de audio en "play-and-record" y cuál había antes (para volver). */
+let sessionClaimed = false
+let sessionBefore: string | null = null
+
+/** Pasa a "play-and-record" guardando la de antes **una sola vez** (varios pedidos seguidos no se pisan). */
+function claimAudioSession() {
+  if (sessionClaimed) return
+  sessionClaimed = true
+  sessionBefore = setAudioSession('play-and-record')
+}
+
+/**
+ * Vuelve a la sesión de antes del micrófono. Si mientras se escuchaba se desbloqueó el audio del
+ * iPhone (`unlockAppleAudio`, que no pisa "play-and-record"), vuelve a "playback".
+ */
+function releaseAudioSession() {
+  if (!sessionClaimed) return
+  sessionClaimed = false
+  const before = sessionBefore
+  sessionBefore = null
+  if (before !== null) setAudioSession(appleAudioUnlocked() ? 'playback' : before)
+}
+
+type Running = { stream: StreamLike; graph: MicGraph; analyzer: MicAnalyzer; onEnded: () => void }
 
 let running: Running | null = null
 let pending: Promise<MicState> | null = null
@@ -403,7 +426,7 @@ export function connectMic(deps: MicDeps = defaultDeps()): Promise<MicState> {
   const now = deps.now ?? (() => performance.now())
   const p = (async (): Promise<MicState> => {
     let stream: StreamLike | null = null
-    const sessionBefore = setAudioSession('play-and-record')
+    claimAudioSession()
     try {
       stream = await deps.getUserMedia(MIC_CONSTRAINTS)
       if (run !== micRun) throw new Error('cancelado')
@@ -432,12 +455,13 @@ export function connectMic(deps: MicDeps = defaultDeps()): Promise<MicState> {
         setMicState('lost')
       }
       track.addEventListener('ended', onEnded)
-      running = { stream, graph, analyzer, onEnded, sessionBefore }
+      running = { stream, graph, analyzer, onEnded }
       setMicState('ready', track.label?.trim() || null)
     } catch (err) {
       if (stream) stopTracks(stream)
-      setAudioSession(sessionBefore)
+      // Cancelado: `stopMic` ya restauró la sesión (y puede haber otro pedido más nuevo usándola).
       if (run !== micRun) return micState
+      releaseAudioSession()
       const status = errorStatus(err)
       if (status === 'error') console.error('[micInput] no se pudo abrir el micrófono', err)
       setMicState(status)
@@ -460,7 +484,7 @@ function teardown() {
   stopTracks(r.stream)
   r.analyzer.reset()
   releaseAllNotes('mic')
-  setAudioSession(r.sessionBefore)
+  releaseAudioSession()
 }
 
 /** Al salir de la pantalla de práctica o elegir otra entrada. */
@@ -468,6 +492,8 @@ export function stopMic() {
   micRun++
   pending = null
   teardown()
+  // También si el pedido seguía pendiente (no había nada escuchando).
+  releaseAudioSession()
   setMicLevel(SILENT_LEVEL)
   if (micState.status !== 'idle') setMicState('idle')
 }

@@ -4,7 +4,8 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import type { Hand } from '../src/lib/activeKeys.ts'
 import type { PlayScore, PlayStep } from '../src/lib/playback.ts'
-import { accuracy, createWaitSession, waitNoteEvent, type WaitInput, type WaitState } from '../src/lib/practice.ts'
+import { createWaitSession, waitNoteEvent, type WaitInput, type WaitState } from '../src/lib/practice.ts'
+import { resultPercent } from '../src/lib/practiceResult.ts'
 
 const R: Hand = 'right'
 const L: Hand = 'left'
@@ -59,7 +60,7 @@ test('notas sueltas: avanza con la correcta, la equivocada se cuenta y no frena'
     { measure: 0, correct: 2, wrong: 1 },
     { measure: 1, correct: 2, wrong: 1 },
   ])
-  assert.equal(accuracy(s), 67)
+  assert.equal(resultPercent(s), 66, 'el porcentaje de la pantalla: 4 de 6, para abajo')
   // Después de terminar no se cuenta nada más.
   s = play(s, 'off:65', 'on:30')
   assert.equal(s.wrong, 2)

@@ -186,7 +186,7 @@ type WaitOptions = { hands?: HandChoice /* 'both' */; fromMeasure?: number /* 0 
 createWaitSession(score: PlayScore, options?: WaitOptions): WaitState
 waitNoteEvent(state: WaitState, e: { type: 'on' | 'off'; midi: number; source?: string }): WaitState   // un NoteEvent sirve tal cual
 expectedNotes(score, step, hands): ExpectedNote[]   // todas las notas del paso de esas manos
-accuracy(state): number | null                       // % de notas bien = correct / (correct + wrong)
+// El porcentaje de notas bien es `resultPercent` de practiceResult.ts (el mismo que muestra la pantalla).
 
 WaitState = {
   step: number | null          // paso actual = posición del cursor de OSMD; null si terminó o no había nada
@@ -204,11 +204,13 @@ WaitState = {
 // waitPractice.ts
 new WaitPractice(osmd, score, options?: WaitOptions & { accompaniment?: boolean; speed?: number /* % */ }, deps?)
   .start()            // escucha las notas, lleva el cursor al paso actual, toca la introducción
-  .getState() / .subscribe(fn)    // para useSyncExternalStore
-  .restart(cambios?)  // sesión nueva (otra mano, rango, repetir…), contadores a cero
-  .setAccompaniment(on) / .setSpeed(pct)
+  .getState() / .subscribe(fn)    // para useSyncExternalStore (usePracticeState de tempoPractice.ts)
+  .restart(cambios?)  // sesión nueva (otra mano, rango, repetir, acompañamiento…), contadores a cero; retoma el AudioContext
+  .getAudio(): 'ok' | 'waking' | 'blocked'   // ver "Volver a empezar con el audio frenado"
   .dispose()          // deja de escuchar, descarta el acompañamiento, apaga sus teclas
-useWaitPractice(practice | null): WaitState | null
+
+// practiceSession.ts — base común de WaitPractice y TempoPractice (E4-12)
+PracticeSession<S>: getState / subscribe / getAudio, notify, moveCursor (con try/catch: la partitura pudo liberarse), wakeAudio
 ```
 
 **Cómo se cumple un paso.**
@@ -235,11 +237,11 @@ useWaitPractice(practice | null): WaitState | null
 - `dispose()`: deja de escuchar, descarta lo programado, `Draw.cancel()`, `releaseAll()` y `clearActiveKeys()`. Llamarlo al salir de la pantalla, al cambiar la partitura (`osmd` nuevo o `null`) o antes de crear otra.
 
 **Lo que tiene que hacer la pantalla (E4-03).** Hecho en `components/PracticeBar.tsx` (ver `docs/frontend.md`, "Práctica (E4-03)"); el sonido de las notas de pantalla y compu está en `lib/practiceSound.ts`.
-1. `score = extractScore(osmd)` (deja el cursor al principio) y `new WaitPractice(osmd, score, { hands, fromMeasure, toMeasure, loop, chordMode, accompaniment, speed })`; `start()`; `useWaitPractice(practice)` para el estado. `dispose()` en el cleanup del efecto.
+1. `score = extractScore(osmd)` (deja el cursor al principio) y `new WaitPractice(osmd, score, { hands, fromMeasure, toMeasure, loop, chordMode, accompaniment, speed })`; `start()`; `usePracticeState(practice)` para el estado. `dispose()` en el cleanup del efecto.
 2. Si el acompañamiento está prendido, preparar el piano **en un clic** ("Empezar"): `unlockAppleAudio()` + `ensureRunning(tone)` sin `await` antes, y después `loadPiano(tone)` (como `prime()` de `useEditAudio`). Hasta que carga, el acompañamiento no suena (la introducción se pierde: mejor llamar `start()` / `restart()` cuando ya cargó).
 3. Teclado animado: pintar `expected` (con su mano) como "próximas teclas"; `pressed` en verde (`ok`) o rojo; `activeKeys` sigue mostrando lo que suena del acompañamiento. `lastWrong.seq` sirve para animar de nuevo la misma tecla.
 4. Partitura: marcar las equivocadas por compás con `measures` (o `lastWrong.measure`). Progreso: `position` / `practiceSteps.length`, `round`.
-5. Cambiar mano, rango o repetir: `restart({ ... })`. Velocidad del acompañamiento: `setSpeed`.
+5. Cambiar mano, rango, repetir, acompañamiento o velocidad: `restart({ ... })`.
 6. `finished` con `practiceSteps.length === 0`: avisar que no hay notas de esa mano en esos compases.
 7. Hacer sonar las notas del teclado en pantalla y de la compu (no las del MIDI).
 
@@ -278,8 +280,8 @@ TempoState = {   // lo que usa la pantalla tiene los mismos nombres que WaitStat
 
 // tempoPractice.ts
 new TempoPractice(osmd, score, options?: TempoOptions & { accompaniment?: boolean; metronome?: boolean /* true */ }, deps?)
-  .start() / .restart(cambios?) / .setMetronome(on) / .setAccompaniment(on) / .dispose()
-  .getState() / .subscribe(fn)
+  .start() / .restart(cambios?) / .dispose()    // metrónomo y acompañamiento: en las opciones (o restart({ ... }))
+  .getState() / .subscribe(fn) / .getAudio()
 usePracticeState(practice | null)       // hook para cualquier sesión (Esperar o Con tempo)
 meterAt(osmd, compás): Meter            // ActiveTimeSignature del compás (o 4/4)
 defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del AudioContext de lo que se oía
@@ -295,7 +297,8 @@ defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del A
 1. Se aparea con la nota esperada **de esa altura** más cercana que no se tocó todavía y está dentro de la ventana. Diferencia ≤ "a tiempo" → **a tiempo**; si no, **temprano** (antes) o **tarde** (después). Suma a `correct`, al compás de la nota y a la regresión del tempo.
 2. Si una nota ya se dio por **faltante** pero el ataque cae en su ventana (pasa si el evento se procesa tarde), se aparea igual y deja de faltar.
 3. Si no hay con qué aparearlo: con `chordMode: 'any'` (micrófono, E4-11), otra altura de un paso cuya ventana incluye el ataque (la segunda nota de un acorde ya dado por tocado) no es error; si cae **entre la ventana de la primera y la de la última nota** de alguna vuelta, es **equivocada** (en el compás de la nota esperada más cercana; `lastWrong`, `pressed` en rojo); si no (durante la cuenta de entrada antes de la ventana de la primera nota, o después de la última), **no cuenta** (para probar el teclado antes de empezar).
-4. Una nota de la mano que no se practica es equivocada (como en Esperar). Tocar dos veces la misma nota: el segundo ataque va a la siguiente de esa altura si está en la ventana; si no, equivocada.
+4. Con "Las dos", la misma altura en las dos manos a la vez (unísono) es **una** nota esperada (una tecla no se aprieta dos veces a la vez; como en Esperar). Antes de E4-12 salía siempre "faltó".
+5. Una nota de la mano que no se practica es equivocada (como en Esperar). Tocar dos veces la misma nota: el segundo ataque va a la siguiente de esa altura si está en la ventana; si no, equivocada.
 
 **Faltó**: `tempoTick` marca como faltante la nota sin tocar cuando el reloj pasa `momento + ventana + latencia` (la latencia corre también ese límite, así un evento que llega tarde todavía cuenta). Los compases con equivocadas **o** faltantes se pintan en rojo (`measureHeat` de `lib/practiceResult.ts`, más fuerte cuantos más errores).
 
@@ -309,9 +312,11 @@ defaultContextTime(tone, perfMs): number   // performance.now() → tiempo del A
 
 **Capa `TempoPractice` (un solo reloj).**
 - `start()`: lleva el cursor al primer paso, frena y limpia el Transport (`stopTransport` + `cancel`), `bpm` = ♩ pedido, `Draw.expiration = 3600`, y arranca con `transport.start(t0)` con `t0 = Tone.now() + 0,1 s`. El 0 de la sesión = `t0` = segundo 0 del Transport. Programa la vuelta 1 (y la 2 con Repetir; cada vuelta nueva programa la siguiente).
-- Cada vuelta (`roundPlan`) se programa en el **Transport en segundos**: los **clics** (`MembraneSynth` corto, G5 acentuado / C5, sin archivos: la cuenta suena siempre, el resto solo con metrónomo; `setMetronome` vale desde el próximo clic), el **acompañamiento** (la mano que no se practica, con el `Sampler` y sus teclas en `activeKeys` con `Draw` en ese mismo `time`; sin acompañamiento no suena) y los **ticks**: en cada tiempo de la cuenta, en cada paso del rango, al final de la ventana de cada paso con notas y al final de la vuelta. Cada tick hace `Draw.schedule(() => tempoTick(state, momento), time)`: el cursor (`cursor.next()` o `moveCursorToStep` al volver) y la cuenta cambian **en el mismo cuadro en que suena el clic**. Cada evento corre una sola vez (Tone 15 a veces dispara dos veces).
-- **Eventos de entrada → reloj de la sesión.** `NoteEvent.time` está en la escala de `performance.now()` (los del MIDI, con el `timeStamp` del mensaje). Se pasa a tiempo del AudioContext en el momento de cada evento con `getOutputTimestamp()` del AudioContext **nativo** (`{ contextTime, performanceTime }` de lo que está saliendo por el parlante ahora: ya trae la latencia de salida, y pedirlo en cada evento evita la deriva entre los dos relojes). El `rawContext` de Tone es de standardized-audio-context, que no lo expone: se usa su `_nativeAudioContext` si está. Si no hay, o todavía da ceros, `currentTime − (baseLatency + outputLatency)` con el `performance.now()` del momento. Después se resta `t0`. La latencia de entrada (adaptador, teclado, pantalla) la resta la lógica pura con `latencyMs`.
+- Cada vuelta (`roundPlan`) se programa en el **Transport en segundos**: los **clics** (`MembraneSynth` corto, G5 acentuado / C5, sin archivos: la cuenta suena siempre, el resto solo con metrónomo), el **acompañamiento** (la mano que no se practica, con el `Sampler` y sus teclas en `activeKeys` con `Draw` en ese mismo `time`; sin acompañamiento no suena) y los **ticks**: en cada tiempo de la cuenta, en cada paso del rango, al final de la ventana de cada paso con notas y al final de la vuelta. Cada tick hace `Draw.schedule(() => tempoTick(state, momento), time)`: el cursor (`cursor.next()` o `moveCursorToStep` al volver) y la cuenta cambian **en el mismo cuadro en que suena el clic**. Cada evento corre una sola vez (Tone 15 a veces dispara dos veces) y **solo si su `time` es `t0 + at` de la corrida actual** (± 2 ticks, mínimo 30 ms): al frenar, volver a 0 y arrancar enseguida (volver a empezar, tocar un compás), Tone a veces dispara un evento de la corrida nueva fuera de hora (medido en E4-08: un tick con `at` = 4,46 s con el Transport en 0, que salteaba la cuenta y marcaba faltantes falsos en 6 de 16 corridas). Ese callback se ignora (en desarrollo, `console.debug`) y el evento corre cuando de verdad le toca (E4-12: 0 fallas en 24 corridas).
+- **Eventos de entrada → reloj de la sesión.** `NoteEvent.time` está en la escala de `performance.now()` (los del MIDI, con el `timeStamp` del mensaje). Se pasa a tiempo del AudioContext en el momento de cada evento con `getOutputTimestamp()` del AudioContext **nativo** (`{ contextTime, performanceTime }` de lo que está saliendo por el parlante ahora: ya trae la latencia de salida, y pedirlo en cada evento evita la deriva entre los dos relojes). El `rawContext` de Tone es de standardized-audio-context, que no lo expone: se usa su `_nativeAudioContext` si está (`nativeAudioContext()` de `piano.ts`, lo usa también el micrófono; si no está, el mismo `rawContext`; probado). `tone` está fijado a la versión exacta en `package.json` porque `_nativeAudioContext` es interno. Si no hay, o todavía da ceros, `currentTime − (baseLatency + outputLatency)` con el `performance.now()` del momento. Después se resta `t0`. La latencia de entrada (adaptador, teclado, pantalla) la resta la lógica pura con `latencyMs`.
 - Al terminar (sin Repetir) frena el Transport y cancela lo que quedaba (sin cortar lo que suena: las teclas del acompañamiento se apagan solas). `restart()` y `dispose()` frenan todo: `stopTransport` + `cancel`, `Draw.cancel()`, `releaseAll()`, `clearActiveKeys()`; `dispose()` además deja de escuchar y libera el sinte del clic. La pantalla llama `dispose()` al salir, al cambiar la partitura, en "Opciones" y antes de crear otra sesión; tocar un compás de la partitura practicando hace `restart({ fromMeasure, meter })`.
+
+**Volver a empezar con el audio frenado (E4-12).** Si el celular se bloqueó o se cambió de app, el AudioContext queda `suspended` / `interrupted` y el Transport no avanza (la cuenta queda congelada). `restart()` (de las dos sesiones) llama `ensureRunning(tone)` en el momento: si lo llamó un toque ("Otra vez", tocar un compás), el contexto vuelve y la cuenta arranca. `getAudio()` dice cómo quedó: `'ok'`, `'waking'` (retomándolo) o `'blocked'` (no arrancó a los 3 s); cambia avisando por `subscribe`. El reloj queda armado: arranca solo cuando el contexto vuelve (por ejemplo, al tocar el teclado en pantalla). **Pendiente `[ui]`**: que `PracticeBar` muestre un aviso con `'blocked'` (por ejemplo "El sonido se frenó. Tocá «Otra vez» para seguir.").
 - **Hace falta el audio andando** (el reloj es el del AudioContext): la pantalla espera `ensureRunning` antes de `start()` y, si no arranca, no empieza (ver `docs/frontend.md`).
 - No hace sonar lo que toca el usuario (como en Esperar: la pantalla, solo con `'screen'` y `'computer'`).
 - En desarrollo, sin Tone.js se loguea `[tempo] sin Tone.js…` y no arranca.
@@ -359,7 +364,7 @@ type MicStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'no
 4. El período más largo que se busca es el 45 % del bloque (con menos de ~2,2 períodos adentro la nota aparece y desaparece).
 
 **De bloques a notas** (`createMicDetector`):
-- **Volumen**: hace falta ≥ −60 dBFS y ≥ 12 dB sobre el **ruido de fondo**, que es el bloque más bajo de los últimos 2 s ("estadística de mínimos"); ese umbral no sube de −35 dBFS (un cuarto ruidoso no deja sordo al detector). **Claridad** ≥ 0,8.
+- **Volumen**: hace falta ≥ −60 dBFS y ≥ 12 dB sobre el **ruido de fondo**, que es el bloque más bajo de los últimos 2 s ("estadística de mínimos"); ese umbral no sube de −35 dBFS (un cuarto ruidoso no deja sordo al detector). **Claridad** ≥ 0,8. Un bloque vacío o con valores que no son números (NaN, ±∞) cuenta como silencio: no envenena el volumen ni el ruido de fondo (E4-12).
 - **Estabilidad**: una nota sale recién con **3 análisis seguidos** con la misma nota (redondeada al semitono). Así no salen notas falsas del golpe del martillo ni de una transición.
 - **Ataques (onset)**: cada bloque de 512 muestras se compara con el más bajo de los 3 anteriores; una subida de **6 dB** es un ataque. Se mira de dos formas: la energía de la **diferencia entre muestras** (realza el golpe y los agudos, no oscila con el período de las graves) y la de la **señal tal cual** (sirve con ruido de fondo, que tapa la diferencia; con una nota de período más largo que un bloque, de a dos bloques). El momento del ataque se ubica adentro del bloque en pedacitos de 64 muestras (~1,3 ms). Después de un ataque no se busca otro por 4 bloques (~43 ms) y la nota se vuelve a confirmar desde cero.
 - **Nota nueva**: si no sonaba nada, la confirmada. Si sonaba **la misma** y hubo un ataque (≥ 60 ms después), se suelta y se vuelve a tocar (Mi Mi de la Oda). Si es **otra**, se suelta la anterior y empieza la nueva; pero un salto de **octava, octava + quinta o dos octavas sin ataque** se toma como error del detector (los armónicos del piano) y se ignora.
@@ -371,7 +376,7 @@ type MicStatus = 'idle' | 'unsupported' | 'insecure' | 'asking' | 'denied' | 'no
 - **AudioWorklet** (elegido sobre un `AnalyserNode` con `setInterval`: da todas las muestras, sin huecos ni repetidas, y el número de muestra exacto de cada pedazo, que es lo que permite ubicar el ataque). Es chico: se arma desde un Blob (sin archivo aparte, anda igual en desarrollo, en el build y sin conexión), con **0 salidas** (no suena nada), y solo junta pedazos de 512 muestras del primer canal y los pasa al hilo principal con `currentFrame`. El análisis se hace en el **hilo principal**, así no compite con el audio del acompañamiento: ~0,37 ms por análisis en la compu (~3,4 % de un núcleo; en un celular, varias veces más). Sin AudioWorklet (navegadores muy viejos) → `unsupported`.
 - Usa **el AudioContext de Tone** (el nativo que está adentro del de standardized-audio-context). Tiene que estar andando para que lleguen pedazos: la pantalla llama `ensureRunning` en el mismo clic.
 - **Tiempo**: el número de muestra pasa a segundos del AudioContext y de ahí a la escala de `performance.now()` con la diferencia entre `performance.now()` y `currentTime` medida en cada pedazo (la más chica de las últimas 64, porque `currentTime` avanza a saltos), menos la latencia de entrada que informa el navegador (`track.getSettings().latency`, Chrome). Con tempo, `TempoPractice` lo pasa de vuelta al reloj de lo que se oye (`getOutputTimestamp`): queda bien sin restar la latencia de salida. La latencia que quede (la del micrófono / la placa) se ajusta con el deslizador "Latencia" de siempre.
-- **iPhone** (Safari 17+): `navigator.audioSession.type = 'play-and-record'` mientras se escucha (para grabar y reproducir a la vez) y al dejar se vuelve al que estaba (`'playback'` si se tocó "Reproducir"). Sin probar en un iPhone de verdad.
+- **iPhone** (Safari 17+): `navigator.audioSession.type = 'play-and-record'` mientras se escucha (para grabar y reproducir a la vez) y al dejar se vuelve al que estaba (`'playback'` si se tocó "Reproducir"). La de antes se guarda **una sola vez** aunque haya varios pedidos seguidos; `stopMic()` la restaura aunque el pedido siga pendiente, y un pedido cancelado no restaura nada (puede haber otro más nuevo escuchando). `unlockAppleAudio()` no pisa `'play-and-record'` mientras el micrófono escucha; si se desbloqueó en ese rato, al dejar de escuchar queda `'playback'` (E4-12, probado en node). Sin probar en un iPhone de verdad.
 - **Liberar**: `stopMic()` frena el worklet, desconecta, **detiene las pistas** (se apaga el aviso de "usando el micrófono" del navegador) y suelta la nota de `'mic'`. Lo llama la pantalla al salir de practicar y al elegir otra entrada. Si la pista termina sola (se desenchufó) → `'lost'`, se libera todo y se puede volver a conectar. Un permiso que llega después de `stopMic()` no arranca nada y libera el micrófono.
 
 **Mensajes** (`MIC_MESSAGES`, en `state.message`):

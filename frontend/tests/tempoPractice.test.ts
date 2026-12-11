@@ -9,7 +9,7 @@ import { clearActiveKeys, getActiveKeys, type Hand } from '../src/lib/activeKeys
 import type { NoteEvent } from '../src/lib/noteInput.ts'
 import type { ToneModule } from '../src/lib/piano.ts'
 import type { PlayScore } from '../src/lib/playback.ts'
-import { meterAt, TempoPractice } from '../src/lib/tempoPractice.ts'
+import { defaultContextTime, meterAt, TempoPractice } from '../src/lib/tempoPractice.ts'
 
 beforeEach(() => clearActiveKeys())
 
@@ -128,6 +128,8 @@ function fakeTone() {
     run,
     transport,
     t0: () => t0,
+    /** Dispara ya, con este `time` del contexto, el evento programado en `at` (como el evento viejo de Tone). */
+    fireNow: (at: number, time: number) => events.filter((e) => Math.abs(e.at - at) < 1e-9).forEach((e) => e.cb(time)),
     setNow: (n: number) => (contextNow = n),
     pending: () => events.length,
   }
@@ -297,4 +299,72 @@ test('meterAt: el compás de la partitura, o 4/4', () => {
   assert.deepEqual(meterAt(osmd, 0), { beats: 3, beatLength: 1 / 4 })
   assert.deepEqual(meterAt(osmd, 1), { beats: 6, beatLength: 1 / 8 })
   assert.deepEqual(meterAt({} as OpenSheetMusicDisplay, 0), { beats: 4, beatLength: 1 / 4 })
+})
+
+test('volver a empezar: un evento que Tone dispara fuera de hora no adelanta la sesión (E4-12)', () => {
+  const { t, input, p } = setup({ hands: 'right' })
+  p.start()
+  t.run(5.5)
+  p.restart({ fromMeasure: 0 })
+  // Medido en el navegador: justo después de volver a empezar corre un tick de la sesión nueva
+  // (at = 5 s) con el Transport en 0. Se ignora; corre cuando de verdad le toca.
+  t.fireNow(5, t.t0())
+  t.run(0.05)
+  assert.equal(p.getState().phase, 'count-in')
+  assert.equal(p.getState().missed, 0)
+  assert.equal(p.getState().step, 0)
+  t.run(4)
+  input.send('on', 64, (t.t0() + 4) * 1000)
+  t.run(5)
+  assert.equal(p.getState().step, 1, 'el evento de verdad corre a su hora')
+  assert.equal(p.getState().onTime, 1)
+  assert.equal(p.getState().missed, 0)
+})
+
+test('"Otra vez" con el AudioContext frenado: lo retoma; si no arranca, avisa con getAudio() (E4-12)', async () => {
+  const { t, p } = setup({ hands: 'right' })
+  const context = { state: 'suspended' as string }
+  let resumes = 0
+  let works = true
+  Object.assign(t.tone, {
+    getContext: () => context,
+    start: () => {
+      resumes++
+      if (works) context.state = 'running'
+      return Promise.resolve()
+    },
+  })
+  p.start()
+  assert.equal(p.getAudio(), 'ok')
+  p.restart()
+  assert.equal(resumes, 1)
+  assert.equal(p.getAudio(), 'waking')
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(p.getAudio(), 'ok')
+
+  context.state = 'interrupted'
+  works = false
+  let notified = 0
+  p.subscribe(() => notified++)
+  p.restart()
+  await new Promise((r) => setTimeout(r, 0))
+  assert.equal(p.getAudio(), 'blocked')
+  assert.ok(notified > 0, 'la pantalla se entera')
+  assert.equal(t.transport.state, 'started', 'el reloj queda armado: arranca cuando se retome')
+  p.dispose()
+})
+
+test('defaultContextTime: con y sin `_nativeAudioContext` (E4-12)', () => {
+  const ts = { contextTime: 5, performanceTime: 2000 }
+  const native = { currentTime: 5.2, getOutputTimestamp: () => ts }
+  const wrapped = { getContext: () => ({ rawContext: { currentTime: 5.2, _nativeAudioContext: native } }) } as unknown as ToneModule
+  assert.ok(Math.abs(defaultContextTime(wrapped, 2500) - 5.5) < 1e-9)
+  // Sin el contexto de adentro: el mismo rawContext.
+  const plain = { getContext: () => ({ rawContext: native }) } as unknown as ToneModule
+  assert.ok(Math.abs(defaultContextTime(plain, 2500) - 5.5) < 1e-9)
+  // Sin getOutputTimestamp (ni de adentro ni de afuera): currentTime − latencias.
+  const old = { getContext: () => ({ rawContext: { currentTime: 3, baseLatency: 0.01, outputLatency: 0.02 } }) } as unknown as ToneModule
+  const now = performance.now()
+  assert.ok(Math.abs(defaultContextTime(old, now) - 2.97) < 0.01)
+  assert.equal(defaultContextTime(null, 1500), 1.5)
 })

@@ -100,9 +100,15 @@ function pitchesOf(n: TempoNote): readonly ExpectedNote[] {
   return n.alts ?? [n]
 }
 
-/** Lo que hay que tocar en cada paso: una nota por altura o, con `'any'`, una por paso. */
+/**
+ * Lo que hay que tocar en cada paso: una nota por altura o, con `'any'`, una por paso. Si las dos
+ * manos tocan la misma altura a la vez (unísono), es **una** nota esperada (una sola tecla: no se
+ * puede apretar dos veces a la vez), como en Esperar.
+ */
 function wantedOf(score: PlayScore, step: number, hands: readonly Hand[], chordMode: ResolvedWaitOptions['chordMode']) {
-  const list = expectedNotes(score, step, hands)
+  // `expectedNotes` viene ordenada por altura: el unísono queda junto.
+  const all = expectedNotes(score, step, hands)
+  const list = all.filter((n, i) => i === 0 || all[i - 1].midi !== n.midi)
   if (chordMode !== 'any' || list.length <= 1) return list.map((n) => ({ ...n, alts: undefined as readonly ExpectedNote[] | undefined }))
   const top = list.reduce((a, b) => (b.midi > a.midi ? b : a))
   return [{ ...top, alts: list }]

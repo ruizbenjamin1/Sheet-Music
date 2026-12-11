@@ -352,9 +352,3 @@ function advance(state: WaitState): WaitState {
     accompaniment: accompanimentOf(score, passed, hands),
   }
 }
-
-/** Porcentaje de notas bien (aciertos / (aciertos + equivocadas)); `null` si todavía no hay nada. */
-export function accuracy(state: Pick<WaitState, 'correct' | 'wrong'>): number | null {
-  const total = state.correct + state.wrong
-  return total === 0 ? null : Math.round((state.correct / total) * 100)
-}

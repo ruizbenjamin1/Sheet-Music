@@ -18,6 +18,8 @@ import {
   type StreamLike,
 } from '../src/lib/micInput.ts'
 import { getHeldNotes, releaseAllNotes, subscribeNoteInput, type NoteEvent } from '../src/lib/noteInput.ts'
+import { nativeAudioContext } from '../src/lib/piano.ts'
+import { unlockAppleAudio } from '../src/lib/audioUnlock.ts'
 import { renderPiano } from './helpers/pianoSynth.ts'
 
 const SR = 48000
@@ -262,4 +264,61 @@ test('se desenchufa el micrófono: "lost", suelta la nota y libera todo', async 
   const s2 = fakeStream()
   const f2 = fakeDeps(async () => s2.stream)
   assert.equal((await connectMic(f2.deps)).status, 'ready')
+})
+
+/** Un pedido de micrófono que la prueba resuelve cuando quiere. */
+function deferredDeps() {
+  let resolve: (s: StreamLike) => void = () => {}
+  const p = new Promise<StreamLike>((r) => (resolve = r))
+  return { f: fakeDeps(() => p), resolve: () => resolve(fakeStream().stream) }
+}
+
+test('iPhone: cambiar rápido de entrada no deja la sesión de audio mal (E4-12)', async () => {
+  const session = { type: 'auto' }
+  setGlobal('navigator', { userAgent: 'x', maxTouchPoints: 0, audioSession: session, mediaDevices: { getUserMedia() {} } })
+
+  // Pide, sale enseguida, vuelve a pedir: el primero se cancela después.
+  const a = deferredDeps()
+  const pa = connectMic(a.f.deps)
+  assert.equal(session.type, 'play-and-record')
+  stopMic()
+  assert.equal(session.type, 'auto', 'al salir se restaura aunque el pedido siga pendiente')
+  const b = deferredDeps()
+  const pb = connectMic(b.f.deps)
+  assert.equal(session.type, 'play-and-record')
+  a.resolve()
+  await pa
+  assert.equal(session.type, 'play-and-record', 'el pedido viejo cancelado no restaura nada')
+  b.resolve()
+  assert.equal((await pb).status, 'ready')
+  assert.equal(session.type, 'play-and-record')
+  stopMic()
+  assert.equal(session.type, 'auto', 'se restaura la de antes del primer pedido')
+  stopMic()
+  assert.equal(session.type, 'auto')
+})
+
+test('iPhone: unlockAppleAudio no pisa "play-and-record" mientras se escucha y al salir queda "playback" (E4-12)', async () => {
+  const session = { type: 'auto' }
+  const played: string[] = []
+  setGlobal('navigator', { userAgent: 'iPhone', maxTouchPoints: 5, audioSession: session, mediaDevices: { getUserMedia() {} } })
+  setGlobal('document', {
+    createElement: () => ({ setAttribute() {}, play: () => (played.push('silencio'), Promise.resolve()) }),
+  })
+  setGlobal('btoa', (b: string) => Buffer.from(b, 'binary').toString('base64'))
+  const s = fakeStream()
+  await connectMic(fakeDeps(async () => s.stream).deps)
+  assert.equal(session.type, 'play-and-record')
+  unlockAppleAudio()
+  assert.equal(session.type, 'play-and-record', 'no corta el micrófono')
+  assert.deepEqual(played, ['silencio'])
+  stopMic()
+  assert.equal(session.type, 'playback', 'al dejar de escuchar queda como pidió el desbloqueo')
+})
+
+test('el AudioContext del navegador: el de adentro de standardized-audio-context o, si no está, el mismo (E4-12)', () => {
+  const inner = { sampleRate: 48000 } as unknown as AudioContext
+  assert.equal(nativeAudioContext({ _nativeAudioContext: inner }), inner)
+  const plain = { sampleRate: 44100 }
+  assert.equal(nativeAudioContext(plain), plain)
 })

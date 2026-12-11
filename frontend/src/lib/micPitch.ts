@@ -59,7 +59,7 @@ export function midiToFreq(midi: number): number {
 }
 
 function toDb(rms: number): number {
-  return 20 * Math.log10(Math.max(rms, 1e-10))
+  return 20 * Math.log10(Number.isFinite(rms) ? Math.max(rms, 1e-10) : 1e-10)
 }
 
 // FFT compleja radix-2 en el lugar (re, im de largo potencia de 2).
@@ -127,15 +127,19 @@ function nextPow2(n: number): number {
  */
 export function analyzeFrame(frame: ArrayLike<number>, sampleRate: number, options: PitchOptions = {}): FramePitch {
   const n = frame.length
+  // Bloque vacío: silencio (sin esto, 0 / 0 = NaN en el volumen y en el ruido de fondo).
+  if (n === 0) return { freq: null, clarity: 0, rms: 0, db: toDb(0) }
+  // Un valor que no es número (NaN, ±∞) cuenta como silencio.
+  const at = (i: number) => (Number.isFinite(frame[i]) ? frame[i] : 0)
   let mean = 0
-  for (let i = 0; i < n; i++) mean += frame[i]
+  for (let i = 0; i < n; i++) mean += at(i)
   mean /= n
   const p = nextPow2(2 * n)
   const re = new Float64Array(p)
   const im = new Float64Array(p)
   let sumSq = 0
   for (let i = 0; i < n; i++) {
-    const v = frame[i] - mean
+    const v = at(i) - mean
     re[i] = v
     sumSq += v * v
   }
@@ -503,7 +507,9 @@ export function createMicDetector(sampleRate: number, options: DetectorOptions =
       // Fecha de la muestra `total` (la primera de este pedazo).
       clock = endTime - (count - 1) / sampleRate
       for (let i = 0; i < count; i++) {
-        const v = samples[i]
+        // Un valor que no es número (NaN, ±∞) cuenta como silencio: no envenena el volumen ni el ruido de fondo.
+        const raw = samples[i]
+        const v = Number.isFinite(raw) ? raw : 0
         ring[total % frameSize] = v
         // Energía para los ataques (ver `onBlockDone`).
         const d = v - prevSample

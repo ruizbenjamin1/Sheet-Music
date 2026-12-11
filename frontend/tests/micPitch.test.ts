@@ -166,3 +166,26 @@ test('a 44,1 kHz también', () => {
   const r = score(notes, detect(renderPiano(notes, 4.5, { sampleRate: sr }), sr))
   assert.deepEqual([r.found, r.extra], [notes.length, 0])
 })
+
+test('bloque vacío o con NaN: silencio, sin envenenar el volumen ni el ruido de fondo (E4-12)', () => {
+  const empty = analyzeFrame(new Float32Array(0), 48000)
+  assert.equal(empty.freq, null)
+  assert.equal(empty.rms, 0)
+  assert.ok(Number.isFinite(empty.db))
+  const nan = analyzeFrame(new Float32Array(2048).fill(Number.NaN), 48000)
+  assert.equal(nan.freq, null)
+  assert.ok(Number.isFinite(nan.rms) && Number.isFinite(nan.db))
+
+  // Un pedazo con NaN en el medio no rompe el detector: la nota de después se oye igual.
+  const d = createMicDetector(48000)
+  d.process(new Float32Array(0), 0)
+  d.process(new Float32Array(4096).fill(Number.NaN), 4096 / 48000)
+  assert.ok(Number.isFinite(d.reading().db))
+  const audio = renderPiano([{ midi: 69, start: 0.1, dur: 0.6 }], 1, { seed: 3 })
+  const events = d.process(audio, 4096 / 48000 + audio.length / 48000)
+  assert.ok(Number.isFinite(d.reading().db))
+  assert.deepEqual(
+    events.filter((e) => e.type === 'on').map((e) => e.midi),
+    [69],
+  )
+})

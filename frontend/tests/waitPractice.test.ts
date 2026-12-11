@@ -204,8 +204,7 @@ test('acompañamiento: lo pendiente se descarta al avanzar de nuevo, y apagado n
 
   // Con el acompañamiento apagado no se programa nada.
   fake.played.length = 0
-  practice.setAccompaniment(false)
-  practice.restart()
+  practice.restart({ accompaniment: false })
   input.send('on', 72)
   fake.run(10)
   assert.deepEqual(fake.played, [])

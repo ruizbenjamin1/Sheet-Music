@@ -47,6 +47,15 @@ export function toneIfLoaded(): ToneModule | null {
 }
 
 /**
+ * El AudioContext del navegador que usa Tone: su `rawContext` es de standardized-audio-context, que
+ * envuelve al nativo (`_nativeAudioContext`, no expone `getOutputTimestamp` ni `outputLatency`).
+ * Si no está (otra versión de Tone), el mismo `rawContext`.
+ */
+export function nativeAudioContext<T extends object>(raw: T): T | AudioContext {
+  return (raw as { _nativeAudioContext?: AudioContext })._nativeAudioContext ?? raw
+}
+
+/**
  * Arranca (o retoma) el AudioContext. Hay que llamarla dentro del toque, sin `await` antes:
  * el `resume()` sale en el momento. Sirve también para "interrupted" (iOS después de bloquear
  * la pantalla o cambiar de app). Falla si no queda en "running" a los pocos segundos.

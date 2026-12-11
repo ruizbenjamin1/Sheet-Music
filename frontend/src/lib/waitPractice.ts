@@ -4,7 +4,7 @@
  *
  *   const practice = new WaitPractice(osmd, extractScore(osmd), { hands: 'right', accompaniment: true })
  *   practice.start()                       // escucha notas y lleva el cursor al primer paso
- *   const state = useWaitPractice(practice) // en React: paso, notas esperadas, contadores…
+ *   const state = usePracticeState(practice) // en React (tempoPractice.ts): paso, notas esperadas, contadores…
  *   practice.dispose()                     // al salir de la pantalla
  *
  * No hace sonar las notas que toca el usuario (eso lo decide la pantalla según la fuente: ver
@@ -12,14 +12,14 @@
  * practica), programado con el Transport de Tone, y prende sus teclas en `activeKeys` con el
  * reloj de dibujo, al mismo tiempo que suenan.
  */
-import { useSyncExternalStore } from 'react'
 import type { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
 import type { Sampler } from 'tone'
 import { clearActiveKeys, keysGeneration, pressKeys, releaseKeys, type ActiveKey } from './activeKeys.ts'
 import { subscribeNoteInput, type NoteEvent } from './noteInput.ts'
 import { loadedSampler, toneIfLoaded, type ToneModule } from './piano.ts'
-import { moveCursorToStep, stopTransport, type PlayScore } from './playback.ts'
+import { stopTransport, type PlayScore } from './playback.ts'
 import { createWaitSession, waitNoteEvent, type AccompanimentNote, type WaitOptions, type WaitState } from './practice.ts'
+import { PracticeSession } from './practiceSession.ts'
 
 export type WaitPracticeOptions = WaitOptions & {
   /** Hacer sonar la mano que no se practica (por defecto no). Con "Las dos" no hay nada que acompañar. */
@@ -35,42 +35,25 @@ export type WaitPracticeDeps = {
   subscribe?: (fn: (e: NoteEvent) => void) => () => void
 }
 
-export class WaitPractice {
-  private readonly osmd: OpenSheetMusicDisplay
+export class WaitPractice extends PracticeSession<WaitState> {
   private readonly score: PlayScore
   private options: WaitPracticeOptions
   private readonly deps: Required<WaitPracticeDeps>
-  private current: WaitState
-  private readonly listeners = new Set<() => void>()
   private unsubscribe: (() => void) | null = null
-  /** Dónde está el cursor de OSMD (paso), o `null` si no se movió todavía. */
-  private cursorStep: number | null = null
   /** Sube al reprogramar o liberar: lo ya programado con otro número no suena. */
   private generation = 0
-  private disposed = false
   /** Si hay acompañamiento programado en el Transport (para no tocar el Transport si no hace falta). */
   private scheduled = false
 
   constructor(osmd: OpenSheetMusicDisplay, score: PlayScore, options: WaitPracticeOptions = {}, deps: WaitPracticeDeps = {}) {
-    this.osmd = osmd
+    const opts = { ...options }
+    super(osmd, createWaitSession(score, opts), 'practice')
     this.score = score
-    this.options = { ...options }
+    this.options = opts
     this.deps = {
       getTone: deps.getTone ?? toneIfLoaded,
       getSampler: deps.getSampler ?? loadedSampler,
       subscribe: deps.subscribe ?? subscribeNoteInput,
-    }
-    this.current = createWaitSession(score, this.options)
-  }
-
-  /** El estado de ahora (el mismo objeto mientras no cambie; sirve para `useSyncExternalStore`). */
-  getState = (): WaitState => this.current
-
-  /** Avisa cada vez que cambia el estado. Devuelve "dejar de escuchar". */
-  subscribe = (fn: () => void): (() => void) => {
-    this.listeners.add(fn)
-    return () => {
-      this.listeners.delete(fn)
     }
   }
 
@@ -83,27 +66,18 @@ export class WaitPractice {
 
   /**
    * Vuelve a empezar con estas opciones (se suman a las de antes): otra mano, otro rango de
-   * compases, repetir o no. Los contadores vuelven a cero. Sigue escuchando si ya estaba.
+   * compases, repetir o no. Los contadores vuelven a cero. Sigue escuchando si ya estaba. Si el
+   * AudioContext se frenó (celular bloqueado), lo retoma (llamarlo desde el toque; ver `getAudio()`).
    */
   restart(options: Partial<WaitPracticeOptions> = {}) {
     if (this.disposed) return
     this.options = { ...this.options, ...options }
+    this.wakeAudio(this.deps.getTone())
     this.cancelAccompaniment()
     this.current = createWaitSession(this.score, this.options)
     this.cursorStep = null
     if (this.unsubscribe) this.apply(this.current, true)
     else this.notify()
-  }
-
-  /** Prender o apagar el acompañamiento (vale desde el próximo avance; apagarlo corta lo programado). */
-  setAccompaniment(on: boolean) {
-    this.options = { ...this.options, accompaniment: on }
-    if (!on) this.cancelAccompaniment()
-  }
-
-  /** Velocidad del acompañamiento en % (vale desde el próximo avance). */
-  setSpeed(speed: number) {
-    this.options = { ...this.options, speed }
   }
 
   /** Al salir de la pantalla: deja de escuchar, frena el acompañamiento y apaga sus teclas. */
@@ -117,7 +91,7 @@ export class WaitPractice {
     tone?.getDraw().cancel()
     this.deps.getSampler()?.releaseAll()
     clearActiveKeys()
-    this.listeners.clear()
+    this.clearListeners()
   }
 
   private handle(e: NoteEvent) {
@@ -134,28 +108,6 @@ export class WaitPractice {
       this.playAccompaniment(next.accompaniment)
     }
     this.notify()
-  }
-
-  private notify() {
-    for (const fn of this.listeners) {
-      try {
-        fn()
-      } catch (err) {
-        console.error('[practice] error en un oyente', err)
-      }
-    }
-  }
-
-  /** El cursor va derecho al paso que hay que tocar (hacia adelante con `next()`, si no desde el principio). */
-  private moveCursor(step: number) {
-    const cursor = this.osmd.cursor
-    if (this.cursorStep !== null && step >= this.cursorStep) {
-      for (let i = this.cursorStep; i < step && !cursor.Iterator.EndReached; i++) cursor.next()
-      cursor.show()
-    } else {
-      moveCursorToStep(this.osmd, step)
-    }
-    this.cursorStep = step
   }
 
   /**
@@ -217,15 +169,3 @@ export class WaitPractice {
     transport.cancel()
   }
 }
-
-/** Hook de React: el estado de la práctica (`null` si no hay). */
-export function useWaitPractice(practice: WaitPractice | null): WaitState | null {
-  return useSyncExternalStore(
-    practice ? practice.subscribe : noopSubscribe,
-    practice ? practice.getState : nullState,
-    practice ? practice.getState : nullState,
-  )
-}
-
-const noopSubscribe = () => () => {}
-const nullState = () => null
