@@ -13,12 +13,18 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
 | 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
 | 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
 | 1 | 2026-11-20 | OK: pytest 140/140, lint, build, humo, manual a 360/390/1280 px claro y oscuro; lectura real con IA 16/16 compases | Aprobada: 0 bloqueantes; 1 de seguridad a corregir (lectura de archivos de la IA) | E1-14 a E1-16, E1-26, E1-27 | Sin PR: fusión local en `main` |
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E4-12 y E4-13 — Correcciones de las pruebas y la auditoría de la Etapa 4  (2026-12-10)
+- Audio: misma altura en las dos manos con tempo = una sola nota esperada; eventos viejos del Transport ignorados al volver a empezar (0 fallas en 24 corridas, antes 4 de 16); sesión de audio del iPhone sin carreras con el micrófono; `restart` reanuda el audio y avisa si queda frenado; respaldo sin `_nativeAudioContext` con pruebas; `tone` fijado en 15.1.22; detector sin NaN; base común `PracticeSession` y código muerto borrado.
+- Pantalla: opciones apagadas mientras carga; "Toda la pieza" y "Desde el principio" a 44 px; barra de opciones con scroll en pantallas bajas; cambiar de entrada suelta el MIDI; aviso de dudosos escondido al practicar y en singular/plural; mensajes sin HTTPS que dicen qué hacer; aviso "El sonido se frenó" con "Seguir".
+- Pruebas otra vez: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas (4 moderadas de workbox-build, como antes).
 
 ### E4-08 y E4-09 — Pruebas y auditoría de la Etapa 4  (2026-12-10)
 - Pruebas: pytest 154/154, npm test 199/199, lint, build, npm audit sin altas (4 moderadas de workbox-build, como antes); humo por http y https (también por la IP). Manual en Chromium a 360/390/1280 px claro y oscuro: las tres entradas, los dos modos, las tres manos, resultado, mejor resultado, salidas limpias y casos de error OK. Fallas: Con tempo, tocar un compás practicando a veces saltea la cuenta (6 de 16); a 360 × 600 la barra de opciones no entra.
