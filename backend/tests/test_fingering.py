@@ -34,15 +34,12 @@ def staff(note_el: ET.Element) -> int:
 
 
 def without_added_fingering(root: ET.Element) -> ET.Element:
-    """Saca lo que agregó la digitación (fingering con placement y los contenedores que quedan vacíos)."""
+    """Saca lo que agregó la digitación (los <technical id="sug-…"> y los <notations> que quedan vacíos)."""
     root = copy.deepcopy(root)
     for note in root.iter("note"):
         for notations in note.findall("notations"):
             for technical in notations.findall("technical"):
-                for f in technical.findall("fingering"):
-                    if f.get("placement") in ("above", "below"):
-                        technical.remove(f)
-                if len(technical) == 0:
+                if (technical.get("id") or "").startswith("sug-"):
                     notations.remove(technical)
             if len(notations) == 0:
                 note.remove(notations)
@@ -64,6 +61,26 @@ def test_oda_las_dos_manos(oda_xml):
     # Derecha arriba, izquierda abajo.
     assert {fingers(n)[0].get("placement") for n in notes if staff(n) == 1} == {"above"}
     assert {fingers(n)[0].get("placement") for n in notes if staff(n) == 2} == {"below"}
+
+
+def test_cada_dedo_sugerido_va_marcado_con_id_propio():
+    # Un dedo escrito a mano con placement (como los de MuseScore) y un id que ya existe en el documento.
+    notes = (
+        _n("C", after='<notations><technical><fingering placement="above">3</fingering></technical></notations>')
+        + _n("D", after='<notations id="sug-1"><tied type="start"/></notations><tie type="start"/>')
+        + _n("E")
+        + _n("F")
+    )
+    out, added, _ = add_fingering(_single_staff(notes))
+    assert added == 3
+    root = ET.fromstring(out.encode("utf-8"))
+    c, d, e, f = root.iter("note")
+    # El escrito a mano queda sin marca (y no se le agrega otro).
+    assert [t.get("id") for t in c.iter("technical")] == [None]
+    ids = [t.get("id") for n in (d, e, f) for t in n.iter("technical")]
+    assert all(i.startswith("sug-") for i in ids) and len(set(ids)) == 3 and "sug-1" not in ids
+    # Cada uno en su propio <technical> con un solo <fingering>.
+    assert all(len(list(t)) == 1 and t[0].tag == "fingering" for n in (d, e, f) for t in n.iter("technical"))
 
 
 def test_oda_no_cambia_nada_mas(oda_xml):
@@ -139,6 +156,7 @@ def test_respeta_dedos_escritos_ligaduras_adornos_letra_y_comentarios():
     assert fingers(c)[0].get("placement") is None
     assert len(fingers(d1)) == 1
     assert len(d1.findall("notations")) == 1 and d1.find("notations/tied") is not None  # dentro del que ya estaba
+    assert d1.find("notations/technical").get("id", "").startswith("sug-")
     assert fingers(d2) == [] and fingers(grace) == []
     children = [child.tag for child in e]
     assert children.index("notations") < children.index("lyric")  # orden del esquema de MusicXML

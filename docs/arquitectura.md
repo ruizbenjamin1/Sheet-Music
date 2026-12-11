@@ -27,7 +27,7 @@ Todas las rutas empiezan con `/api`. Los errores vienen como `{"detail": "<mensa
 | `POST /api/explain` | Pide la explicación de la pieza (E5-02). Cuerpo JSON `{"musicxml": "…"}` (hasta 2 MB). Corre en segundo plano | `202` con el trabajo de explicación. `400` si falta `musicxml` o no es MusicXML; `413` si pasa los 2 MB; `503` si ya hay 5 explicaciones en marcha |
 | `GET /api/explain/{id}` | Estado, progreso y resultado de la explicación | el trabajo de explicación. `404` si no existe o venció (a la hora) |
 | `DELETE /api/explain/{id}` | Cancela la explicación (en cola se saca; corriendo se mata el proceso de la IA). Ya terminada: no cambia | el trabajo (`status: "cancelled"`, `message: "Cancelaste la explicación."`). `404` si no existe |
-| `POST /api/fingering` | Digitación sugerida (E5-03, pianoplayer). Cuerpo JSON `{"musicxml": "…", "hands": "both" \| "right" \| "left"}` (`hands` opcional, por defecto `both`; hasta 2 MB). Sincrónico | `200` con el **mismo MusicXML** más `<fingering>` (1–5) en cada nota de la mano pedida (`application/vnd.recordare.musicxml+xml`) y las cabeceras `X-Fingering-Added` (notas con dedo) y `X-Fingering-Missing` (notas que quedaron sin dedo). `400` si falta `musicxml`, `hands` no vale, no es MusicXML o no hay notas para esa mano; `413` si pasa los 2 MB; `500` si falla el cálculo |
+| `POST /api/fingering` | Digitación sugerida (E5-03, pianoplayer). Cuerpo JSON `{"musicxml": "…", "hands": "both" \| "right" \| "left"}` (`hands` opcional, por defecto `both`; hasta 2 MB). Sincrónico | `200` con el **mismo MusicXML** más `<fingering>` (1–5) en cada nota de la mano pedida, cada uno en su propio `<technical id="sug-N">` (la marca de sugerido) (`application/vnd.recordare.musicxml+xml`) y las cabeceras `X-Fingering-Added` (notas con dedo) y `X-Fingering-Missing` (notas que quedaron sin dedo). `400` si falta `musicxml`, `hands` no vale, no es MusicXML o no hay notas para esa mano; `413` si pasa los 2 MB; `500` si falla el cálculo |
 
 Trabajo (recién creado viene con `status: "queued"` y `message: "En la fila, esperando turno…"`):
 
@@ -103,3 +103,7 @@ Los errores al leer (PDF dañado o con contraseña, más de 10 páginas, imagen 
 - Frontend en :5173, backend en :8000. Vite redirige `/api` al backend.
 - En producción, `VITE_API_URL` apunta al backend y `ALLOWED_ORIGINS` (backend) lista los dominios del frontend. CORS permite `GET`, `POST` y `DELETE` y deja leer las cabeceras `X-Fingering-Added` y `X-Fingering-Missing`.
 - El hosting de producción no está definido.
+- **Antes de publicar:** limitar los pedidos a la vez de `/api/analysis` y `/api/fingering` (semáforo, con `503` si
+  está lleno, como la cola de lectura). Son sincrónicos y una partitura cerca del tope de 2 MB con muchos compases
+  tarda bastante (2605 compases: 16,5 s el análisis y 10,4 s la digitación; ver `docs/omr.md`): unos pocos pedidos
+  así a la vez dejan al servidor sin workers.

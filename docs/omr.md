@@ -433,7 +433,10 @@ un solo pentagrama va por su primera clave (fa = izquierda, otra = derecha).
 | Cuarteto op. 18 n.º 1, IV (corpus) | 2,03 MB | 381 | 2,2 s |
 
 Un tercio a la mitad del tiempo es abrir el XML con music21. Una lectura del OMR de varias páginas pesa bastante menos
-de 1 MB, así que la ruta es sincrónica. Cerca del tope de 2 MB puede pasar de 2 s.
+de 1 MB, así que la ruta es sincrónica. Pero el tiempo depende más de la cantidad de compases que del tamaño: en la
+auditoría de E5 un MusicXML cerca del tope de 2 MB con **2605 compases** tardó **16,5 s** en el análisis (y 10,4 s en
+la digitación, ver abajo). Son pedidos sincrónicos que ocupan un worker todo ese tiempo: ver la nota "Antes de
+publicar" en `docs/arquitectura.md`.
 
 ## Explicación (E5-02)
 
@@ -535,9 +538,13 @@ de ejemplo); no lo usamos, pero no hay que crear un módulo propio con ese nombr
   anterior) se respeta: pianoplayer la usa de ancla y no se le agrega otra. Si pianoplayer no encuentra ninguna
   posición posible para una nota (pasa en algunos acordes o repeticiones muy apretadas), queda **sin dedo**: no se
   inventa uno y se cuenta en `X-Fingering-Missing`.
-- **Qué se escribe:** `<notations><technical><fingering placement="above|below">N</fingering></technical></notations>`
-  (`above` en la derecha, `below` en la izquierda). Si la nota ya tiene `<notations>` (ligadura, articulación), se
-  agrega adentro; si no, se crea antes de `<lyric>`/`<play>`/`<listen>` (orden del esquema).
+- **Qué se escribe:** `<notations><technical id="sug-N"><fingering placement="above|below">N</fingering></technical></notations>`
+  (`above` en la derecha, `below` en la izquierda). Cada dedo va en **su propio `<technical>` con `id="sug-N"`**
+  (E5-09): es la marca de "sugerido". No se usa `placement` como marca porque MuseScore y Finale lo ponen también en
+  los dedos escritos a mano, y `<fingering>` no tiene `id` en MusicXML 4.0 (sí `<technical>`, que es tipo `ID`: único
+  en el documento; se saltean los que ya existen). Si la nota ya tiene `<notations>` (ligadura, articulación), el
+  `<technical>` nuevo se agrega adentro (puede haber varios); si no, se crea antes de `<lyric>`/`<play>`/`<listen>`
+  (orden del esquema).
 - **Sin tocar nada más:** se trabaja sobre el árbol del XML original (ElementTree con comentarios e instrucciones
   de procesamiento) y el texto de antes y después de la raíz (`<?xml …?>`, `<!DOCTYPE …>`) se copia tal cual. No se
   re-exporta con music21. Lo único que puede cambiar es la forma de escribir lo mismo (`<dot/>` sale `<dot />`,
@@ -556,6 +563,8 @@ de ejemplo); no lo usamos, pero no hay que crear un módulo propio con ese nombr
 | Maple Leaf Rag (corpus, piano) | 606 KB | 1413 de 1489 | 0,8 s |
 | Schumann op. 41 n.º 1, II (corpus, cuarteto de cuerdas) | 495 KB | 1406 de 1523 | 3,2 s |
 | Beethoven op. 18 n.º 1, IV (corpus, cuarteto, 2 MB) | 2 MB | 4732 de 5449 | 19 s |
+
+Con muchos compases cortos cerca del tope de 2 MB (2605 compases, auditoría de E5) tardó **10,4 s**.
 
 Con piezas de piano el tiempo es de menos de un segundo; los cuartetos son el peor caso (cada instrumento cae en
 una "mano" y hay muchas notas largas que hacen mirar más lejos). No se midió con lecturas reales del OMR: no hay

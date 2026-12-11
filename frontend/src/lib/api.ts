@@ -1,9 +1,11 @@
 // Cliente del backend de lectura (OMR). En desarrollo, Vite redirige /api al
 // servidor de Python (ver vite.config.ts). En producción se puede apuntar a
 // otro dominio con la variable VITE_API_URL.
-import { cleanDoubtful, type Doubtful } from './library'
+// Con extensión para que las pruebas (`node --test`) puedan importar este archivo.
+import { cleanDoubtful, type Doubtful } from './library.ts'
 
-const API = (import.meta.env.VITE_API_URL ?? '').replace(/\/$/, '')
+// `?.`: en las pruebas (node --test) no hay `import.meta.env`.
+const API = (import.meta.env?.VITE_API_URL ?? '').replace(/\/$/, '')
 
 export type JobStatus = {
   id: string
@@ -181,13 +183,19 @@ export async function explainScore(
   onProgress: (job: ExplainJob) => void,
   signal?: AbortSignal,
 ): Promise<ExplainJob> {
+  if (signal?.aborted) throw abortError()
+  // El POST va sin la señal: si se cancela mientras sale, el backend igual puede crear el trabajo,
+  // y sin su id no se podría cortar. Se espera la respuesta y, si ya se canceló, se corta (E5-09).
   const res = await explainRequest('/api/explain', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ musicxml }),
-    signal,
   })
   let job = (await res.json()) as ExplainJob
+  if (signal?.aborted) {
+    if (job?.id) cancelExplain(job.id)
+    throw abortError()
+  }
   try {
     onProgress(job)
     while (job.status === 'queued' || job.status === 'running') {
@@ -216,7 +224,7 @@ function headerCount(res: Response, name: string): number {
 
 /**
  * Pide la digitación sugerida (`POST /api/fingering`, sincrónico). Devuelve el MusicXML con los
- * `<fingering placement=…>` agregados y cuántas notas quedaron con dedo y sin dedo.
+ * dedos sugeridos agregados (`<technical id="sug-N"><fingering …>`) y cuántas notas quedaron con dedo y sin dedo.
  */
 export async function requestFingering(
   musicxml: string,

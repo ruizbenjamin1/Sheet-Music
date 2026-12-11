@@ -810,7 +810,7 @@ export default function App() {
     askFingering()
   }
 
-  /** Saca los dedos sugeridos (los que tienen `placement`); los escritos a mano quedan. */
+  /** Saca los dedos sugeridos (los `<technical id="sug-…">`); los escritos a mano quedan. */
   function removeFingering() {
     setMenuOpen(false)
     if (scoreXml === null) return

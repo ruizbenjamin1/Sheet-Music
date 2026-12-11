@@ -1,11 +1,11 @@
 /**
  * Digitación (E5-05): los dedos de cada nota en el MusicXML.
  *
- * Los dedos **sugeridos** los escribe el backend (`POST /api/fingering`, pianoplayer) como
- * `<notations><technical><fingering placement="above|below">N</fingering></technical></notations>`.
- * Los escritos a mano (los de la partitura original o de un editor) en general no llevan
- * `placement`: por eso al quitar o actualizar la digitación **solo se tocan los que tienen
- * `placement`** y los otros quedan siempre.
+ * Los dedos **sugeridos** los escribe el backend (`POST /api/fingering`, pianoplayer), cada uno en
+ * su propio `<technical id="sug-N"><fingering placement="above|below">N</fingering></technical>`
+ * (E5-09: el `id` de `<technical>` es estándar; `<fingering>` no tiene `id`). Los escritos a mano
+ * (de la partitura original o de un editor como MuseScore) pueden traer `placement` pero no ese
+ * `id`: al quitar o actualizar la digitación **solo se tocan los `<technical id="sug-…">`**.
  *
  * Solo DOM básico (como `scoreEdit`): anda en el navegador y en las pruebas con @xmldom/xmldom.
  */
@@ -34,9 +34,12 @@ function fingeringsOf(note: Element): Element[] {
   return children(note, 'notations').flatMap((n) => children(n, 'technical').flatMap((t) => children(t, 'fingering')))
 }
 
-/** Si es un dedo sugerido (tiene `placement`). */
-export function isSuggested(fingering: Element): boolean {
-  return fingering.hasAttribute('placement')
+/** Prefijo del `id` del `<technical>` donde el backend pone cada dedo sugerido. */
+export const SUGGESTED_ID_PREFIX = 'sug-'
+
+/** Si un `<technical>` es uno de los que agregó el backend con un dedo sugerido. */
+export function isSuggestedTechnical(technical: Element): boolean {
+  return (technical.getAttribute('id') ?? '').startsWith(SUGGESTED_ID_PREFIX)
 }
 
 /** El dedo de un `<note>` (el primero que tenga), o `undefined`. */
@@ -49,26 +52,23 @@ export function fingerOfNote(note: Element): number | undefined {
 }
 
 /**
- * Saca los dedos sugeridos de un `<note>` (y los `<technical>` / `<notations>` que queden vacíos).
- * Devuelve cuántos sacó.
+ * Saca los dedos sugeridos de un `<note>` (sus `<technical id="sug-…">` enteros y los `<notations>`
+ * que queden vacíos). Devuelve cuántos dedos sacó.
  */
 export function removeSuggestedFingering(note: Element): number {
   let removed = 0
   for (const notations of children(note, 'notations')) {
     for (const technical of children(notations, 'technical')) {
-      for (const f of children(technical, 'fingering')) {
-        if (!isSuggested(f)) continue
-        technical.removeChild(f)
-        removed++
-      }
-      if (childElements(technical).length === 0) notations.removeChild(technical)
+      if (!isSuggestedTechnical(technical)) continue
+      removed += children(technical, 'fingering').length
+      notations.removeChild(technical)
     }
     if (childElements(notations).length === 0) note.removeChild(notations)
   }
   return removed
 }
 
-const SUGGESTED_RE = /<fingering\b[^>]*\bplacement\s*=/g
+const SUGGESTED_RE = /<technical\b[^>]*\bid\s*=\s*["']sug-/g
 
 /** Cuántos dedos sugeridos tiene el MusicXML (rápido, sobre el texto). */
 export function countSuggestedFingerings(xml: string): number {

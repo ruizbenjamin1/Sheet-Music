@@ -20,22 +20,24 @@ import { expectedNotes } from '../src/lib/practice.ts'
 
 Object.assign(globalThis, { DOMParser, XMLSerializer })
 
-const tech = (inner: string) => `<notations><technical>${inner}</technical></notations>`
-const suggested = (n: number, placement = 'above') => `<fingering placement="${placement}">${n}</fingering>`
+let ids = 0
+// Como lo escribe el backend: cada dedo sugerido en su propio <technical id="sug-N">.
+const suggested = (n: number, placement = 'above') =>
+  `<notations><technical id="sug-${++ids}"><fingering placement="${placement}">${n}</fingering></technical></notations>`
 const note = (step: string, extra = '', chord = false) =>
   `<note>${chord ? '<chord/>' : ''}<pitch><step>${step}</step><octave>4</octave></pitch><duration>1</duration><voice>1</voice><type>quarter</type><staff>1</staff>${extra}</note>`
 
-// Do (dedo sugerido 1) · acorde Mi-Sol (2 y 4 sugeridos) · La con dedo escrito a mano (3, sin
-// placement) y una ligadura · Si sin dedo.
+// Do (dedo sugerido 1) · acorde Mi-Sol (2 y 4 sugeridos) · La con dedo escrito a mano (3, con
+// placement, como los de MuseScore) y una ligadura · Si sin dedo.
 const XML = `<?xml version="1.0" encoding="UTF-8"?>
 <score-partwise version="4.0">
   <part-list><score-part id="P1"><part-name>Piano</part-name></score-part></part-list>
   <part id="P1"><measure number="1">
     <attributes><divisions>1</divisions><key><fifths>0</fifths></key><time><beats>4</beats><beat-type>4</beat-type></time><clef><sign>G</sign><line>2</line></clef></attributes>
-    ${note('C', tech(suggested(1)))}
-    ${note('E', tech(suggested(2)))}
-    ${note('G', tech(suggested(4)), true)}
-    ${note('A', `<notations><tied type="start"/><technical><fingering>3</fingering></technical></notations>`)}
+    ${note('C', suggested(1))}
+    ${note('E', suggested(2))}
+    ${note('G', suggested(4), true)}
+    ${note('A', `<notations><tied type="start"/><technical><fingering placement="below">3</fingering></technical></notations>`)}
     ${note('B')}
   </measure></part>
 </score-partwise>`

@@ -15,6 +15,11 @@ izquierda, otra = derecha).
 Qué notas llevan dedo: todas las de la mano pedida con altura, salvo las de adorno (`<grace>`), las notas guía
 (`<cue>`) y las que continúan una ligadura (no se vuelven a tocar). Si una nota ya trae `<fingering>` (por ejemplo,
 escrita por el usuario), se respeta: pianoplayer la usa de ancla y no se le agrega otro.
+
+Marca de lo sugerido (E5-09): cada dedo agregado va en **su propio** `<technical id="sug-N">` (el `id` de
+`<technical>` es el atributo estándar de MusicXML 3.1/4.0; `<fingering>` no tiene `id`). Así el frontend distingue los
+sugeridos de los escritos a mano aunque estos traigan `placement` (MuseScore y Finale lo ponen). Los `id` no
+repiten ninguno del documento.
 """
 
 from __future__ import annotations
@@ -240,16 +245,35 @@ def _fingers_for_hand(notes: list[NoteRef], hand: str) -> dict[int, int]:
     return out
 
 
-def _add_fingering(note_el: ET.Element, finger: int, hand: str) -> None:
+SUGGESTED_ID_PREFIX = "sug-"
+
+
+def _id_maker(root: ET.Element):
+    """Devuelve una función que da ids `sug-N` que no están en el documento."""
+    taken = {el.get("id") for el in root.iter() if el.get("id")}
+    counter = 0
+
+    def make() -> str:
+        nonlocal counter
+        while True:
+            counter += 1
+            candidate = f"{SUGGESTED_ID_PREFIX}{counter}"
+            if candidate not in taken:
+                taken.add(candidate)
+                return candidate
+
+    return make
+
+
+def _add_fingering(note_el: ET.Element, finger: int, hand: str, suggested_id: str) -> None:
     notations = note_el.find("notations")
     if notations is None:
         notations = ET.Element("notations")
         children = list(note_el)
         index = next((i for i, c in enumerate(children) if c.tag in AFTER_NOTATIONS), len(children))
         note_el.insert(index, notations)
-    technical = notations.find("technical")
-    if technical is None:
-        technical = ET.SubElement(notations, "technical")
+    # Un <technical> propio, marcado como sugerido (en <notations> puede haber varios).
+    technical = ET.SubElement(notations, "technical", {"id": suggested_id})
     f = ET.SubElement(technical, "fingering", {"placement": "above" if hand == "right" else "below"})
     f.text = str(finger)
 
@@ -284,6 +308,7 @@ def add_fingering(text: str, hands: str = "both") -> tuple[str, int, int]:
         raise FingeringError(f"La partitura no tiene notas{which}.")
 
     added = missing = 0
+    new_id = _id_maker(root)
     for hand in wanted:
         try:
             fingers = _fingers_for_hand(notes, hand)
@@ -295,7 +320,7 @@ def add_fingering(text: str, hands: str = "both") -> tuple[str, int, int]:
             if n.hand != hand or not n.plays or _has_fingering(n.el):
                 continue
             if finger:
-                _add_fingering(n.el, finger, hand)
+                _add_fingering(n.el, finger, hand, new_id())
                 added += 1
             else:
                 missing += 1
