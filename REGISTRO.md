@@ -22,6 +22,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E6-01 y E6-02 — Catálogo libre y búsqueda  (2026-12-11)
+- Fuente: PDMX (Zenodo, dataset CC BY 4.0), solo archivos marcados CC0 o dominio público, sin conflicto de licencia ni paywall. Descartadas: OpenScore (no tiene piano solo), Mutopia (sin MusicXML), IMSLP (casi todo PDF, licencias mezcladas), corpus de music21 (licencias por obra).
+- `catalog/`: 40 piezas de piano solo de compositores muertos hace más de 100 años (15 fáciles, 18 intermedias, 7 difíciles), 0,26 MB, con `index.json` (título, compositor, licencia y fuente, tonalidad, compases, dificultad) y `LICENSES.md`. Importador reproducible `backend/scripts/import_catalog.py` (descarga ~2 GB fuera del repo).
+- `GET /api/catalog?q=&level=&composer=` (sin importar tildes) y `GET /api/catalog/{id}` (MusicXML, id validado contra el índice). pytest 232/232.
+
 ### E5-06, E5-07 y E5-09 — Pruebas, auditoría y correcciones de la Etapa 5  (2026-12-11)
 - Pruebas (una sola pasada con la auditoría): pytest 226/226, npm test 222/222, lint, build, npm audit sin altas; con el backend real (explicador simple) Entender y Digitación completos a 360 y 1280 px claro y oscuro; API con entradas rotas, entidades XML, DTD externo y tamaños: todo rechazado en español. Migración de IndexedDB v1 → v2 OK.
 - Auditoría: aprobada con sugerencias, 0 bloqueantes, 0 a corregir. Se hicieron 3 en E5-09 (cancelar durante el POST, marca propia de los dedos sugeridos, tiempos reales en docs). Después: pytest 227/227, npm test 225/225, lint y build OK.
