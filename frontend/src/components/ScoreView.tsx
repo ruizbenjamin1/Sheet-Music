@@ -53,7 +53,16 @@ export type ScoreViewProps = {
    * En modo corrección no se ven, pero queda el lugar (así la partitura no salta al entrar).
    */
   noteNames?: NameStyle | null
+  /**
+   * Compases que explica la pantalla Entender (E5-04; números desde 1): fondo azul suave, distinto
+   * del amarillo de los dudosos y del rojo de la práctica. Con `scroll`, cada `seq` nuevo lleva el
+   * primero a la vista.
+   */
+  explainMarks?: ExplainMarks | null
 }
+
+/** Compases resaltados por Entender. `seq` cambia con cada elección (aunque sean los mismos). */
+export type ExplainMarks = { measures: readonly number[]; seq: number; scroll: boolean }
 
 type Phase = 'loading' | 'ready' | 'error'
 
@@ -70,6 +79,9 @@ const DOUBT_COLOR = '#ffc93c'
 const ERROR_COLOR = '#e5484d'
 /** Opacidad del tinte según `level` (1 error, 2, 3 o más; E4-05). */
 const ERROR_OPACITY: Record<number, number> = { 1: 0.16, 2: 0.3, 3: 0.46 }
+/** Fondo de los compases que se están explicando (azul suave; E5-04). */
+const EXPLAIN_COLOR = '#3b82f6'
+const EXPLAIN_OPACITY = 0.2
 const NO_MEASURES: number[] = []
 const NO_ERRORS: readonly ErrorMeasure[] = []
 
@@ -86,6 +98,11 @@ type SpacingRule = (typeof SPACING_RULES)[number]
 
 /** Color de los nombres de notas según la mano (azul y naranja oscuros, legibles sobre el papel blanco). */
 const NAME_COLORS = { right: '#1d4ed8', left: '#b45309' } as const
+
+/** Scroll suave salvo con `prefers-reduced-motion`. */
+function smoothScroll(): ScrollBehavior {
+  return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth'
+}
 
 /**
  * Zoom automático según el ancho disponible. A zoom 1, en un celular (360–430 px) entra
@@ -108,6 +125,7 @@ export default function ScoreView({
   errorMeasures = NO_ERRORS,
   onMeasureTap,
   noteNames = null,
+  explainMarks = null,
 }: ScoreViewProps) {
   const paperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -134,6 +152,9 @@ export default function ScoreView({
   // Compases con errores al practicar.
   const errorsRef = useRef(errorMeasures)
   const errorMarksRef = useRef<MeasureMarks | null>(null)
+  // Compases que explica Entender.
+  const explainRef = useRef(explainMarks)
+  const explainMarksRef = useRef<MeasureMarks | null>(null)
   // Nombres de notas escritos en el dibujo.
   const infosRef = useRef<NoteInfo[] | null>(null)
   const noteNamesRef = useRef(noteNames)
@@ -236,6 +257,21 @@ export default function ScoreView({
     )
   }
 
+  /** Marca los compases que explica Entender (otra vez, después de cada `render()`). */
+  function applyExplainMarks(scroll: boolean) {
+    explainMarksRef.current?.clear()
+    explainMarksRef.current = null
+    const osmd = osmdRef.current
+    const container = containerRef.current
+    const marks = explainRef.current
+    if (!osmd || !container || !marks || marks.measures.length === 0) return
+    explainMarksRef.current = markMeasures(osmd, container, [...marks.measures], EXPLAIN_COLOR, EXPLAIN_OPACITY)
+    const first = explainMarksRef.current.rects.get(Math.min(...marks.measures))
+    if (scroll && first) {
+      requestAnimationFrame(() => first.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: smoothScroll() }))
+    }
+  }
+
   /** Dibuja con el zoom que corresponde al ancho actual. `force`: aunque no haya cambiado nada. */
   function layout(osmd: OpenSheetMusicDisplay, force: boolean) {
     const width = paperRef.current?.clientWidth ?? 0
@@ -253,10 +289,12 @@ export default function ScoreView({
     highlightRef.current = null
     marksRef.current = null
     errorMarksRef.current = null
+    explainMarksRef.current = null
     namesRef.current = null
     if (osmdRef.current === osmd) {
       applyMarks()
       applyErrorMarks()
+      applyExplainMarks(false)
       applyHighlight(false)
       applyNames()
     }
@@ -285,6 +323,7 @@ export default function ScoreView({
       highlightRef.current = null
       marksRef.current = null
       errorMarksRef.current = null
+      explainMarksRef.current = null
       namesRef.current = null
       infosRef.current = null
       lastLayoutRef.current = { width: 0, zoom: 0 }
@@ -400,6 +439,14 @@ export default function ScoreView({
     if (osmdRef.current) applyErrorMarks()
     // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la lista de números
   }, [errorsKey])
+
+  // Compases de Entender: volver a marcarlos con cada elección.
+  const explainKey = explainMarks ? `${explainMarks.seq}|${explainMarks.measures.join(',')}` : ''
+  useEffect(() => {
+    explainRef.current = explainMarks
+    if (osmdRef.current) applyExplainMarks(explainMarks?.scroll ?? false)
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- alcanza con la elección
+  }, [explainKey])
 
   // Nombres de notas: prender, apagar o cambiar Do Re Mi / C D E.
   // Prender o apagar cambia el lugar entre pentagramas: se vuelve a dibujar; cambiar el idioma, no.

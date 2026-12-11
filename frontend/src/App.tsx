@@ -12,6 +12,7 @@ import {
 } from 'react'
 import DoubtText from './components/DoubtText'
 import EditBar from './components/EditBar'
+import ExplainPanel, { type MeasureTap } from './components/ExplainPanel'
 import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
@@ -57,7 +58,8 @@ import {
 } from './lib/scoreEdit'
 import { scoreKey, useScorePrefs } from './lib/scorePrefs'
 import { useEditAudio } from './lib/useEditAudio'
-import type { ErrorMeasure } from './components/ScoreView'
+import { handsFor } from './lib/activeKeys'
+import type { ErrorMeasure, ExplainMarks } from './components/ScoreView'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
@@ -228,6 +230,12 @@ export default function App() {
   const [practicing, setPracticing] = useState(false)
   const [practiceFrom, setPracticeFrom] = useState(0)
   const [practiceErrors, setPracticeErrors] = useState<readonly ErrorMeasure[]>([])
+  // Entender (E5-04): otro modo. Compás tocado en la partitura y compases resaltados.
+  const [explaining, setExplaining] = useState(false)
+  const [explainTap, setExplainTap] = useState<MeasureTap | null>(null)
+  const [explainMarks, setExplainMarks] = useState<ExplainMarks | null>(null)
+  // "Escuchar esta parte": el mismo sonido de "Tocar desde el compás N" del editor, con un final.
+  const explainAudio = useEditAudio(explaining ? osmd : null)
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
@@ -331,6 +339,7 @@ export default function App() {
     setEditing(false)
     setPracticing(false)
     setPracticeErrors([])
+    stopExplaining()
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -594,6 +603,7 @@ export default function App() {
     setEditing(false)
     setPracticing(false)
     setPracticeErrors([])
+    stopExplaining()
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -641,6 +651,10 @@ export default function App() {
    * Practicando, se practica desde ese compás.
    */
   function handleMeasureTap(measure: number) {
+    if (explaining) {
+      setExplainTap((t) => ({ measure, seq: (t?.seq ?? 0) + 1 }))
+      return
+    }
     if (practicing) {
       // Practicando, la sesión vuelve a empezar desde ahí (en un efecto, ya fuera del toque): el
       // AudioContext se retoma acá, dentro del toque, por si el celular lo frenó (E4-13).
@@ -685,6 +699,30 @@ export default function App() {
   function stopPracticing() {
     setPracticing(false)
     setPracticeErrors([])
+  }
+
+  // ---------- Entender (E5-04) ----------
+
+  /** "Entender": frena el reproductor y la barra de abajo pasa a ser el panel de la explicación. */
+  function startExplaining() {
+    const tone = toneIfLoaded()
+    if (tone) stopAudio(tone)
+    setMenuOpen(false)
+    setStartAt(null)
+    setExplainTap(null)
+    setExplainMarks(null)
+    setExplaining(true)
+  }
+
+  function stopExplaining() {
+    setExplaining(false)
+    setExplainTap(null)
+    setExplainMarks(null)
+  }
+
+  /** "Escuchar esta parte" (dentro del toque): de un compás a otro (desde 0), con la velocidad y la mano elegidas. */
+  function playExplainPart(from: number, to: number) {
+    explainAudio.playFrom(from, { to, speed: scorePrefs.speed, hands: handsFor(scorePrefs.hands) })
   }
 
   function handleEdit(op: EditOp) {
@@ -865,7 +903,9 @@ export default function App() {
       </>
     )
     return (
-      <div className={`score-screen${editing ? ' is-editing' : ''}${practicing ? ' is-practicing' : ''}`}>
+      <div
+        className={`score-screen${editing ? ' is-editing' : ''}${practicing ? ' is-practicing' : ''}${explaining ? ' is-explaining' : ''}`}
+      >
         <header className="topbar">
           <div className="topbar-inner">
             <button type="button" className="icon-btn" onClick={goHome} aria-label="Volver y abrir otra partitura">
@@ -879,8 +919,17 @@ export default function App() {
                 </p>
               )}
             </div>
-            {!editing && !practicing && (
+            {!editing && !practicing && !explaining && (
               <>
+                <button
+                  type="button"
+                  className="btn btn-quiet topbar-mode"
+                  onClick={startExplaining}
+                  disabled={!osmd || !prefsKey}
+                >
+                  <ExplainIcon />
+                  <span>Entender</span>
+                </button>
                 <button
                   type="button"
                   className="btn btn-quiet topbar-mode"
@@ -952,7 +1001,7 @@ export default function App() {
               {downloadError}
             </p>
           )}
-          {!editing && !practicing && doubtful.length > 0 && (
+          {!editing && !practicing && !explaining && doubtful.length > 0 && (
             <div className="alert alert-doubt" role="status">
               <p>
                 <strong>
@@ -1016,14 +1065,17 @@ export default function App() {
               errorMeasures={practicing ? practiceErrors : undefined}
               onMeasureTap={editing ? undefined : handleMeasureTap}
               noteNames={scoreNames ? nameStyle : null}
+              explainMarks={explaining ? explainMarks : null}
             />
           </Suspense>
 
           {!editing && osmd && (
             <p className="score-hint">
-              {practicing
-                ? 'Tocá un compás para practicar desde ahí.'
-                : 'Tocá un compás para que el reproductor empiece desde ahí.'}
+              {explaining
+                ? 'Tocá un compás para ver qué pasa ahí.'
+                : practicing
+                  ? 'Tocá un compás para practicar desde ahí.'
+                  : 'Tocá un compás para que el reproductor empiece desde ahí.'}
             </p>
           )}
           <PianoCredits />
@@ -1103,6 +1155,20 @@ export default function App() {
                 </div>
               )
             }
+          />
+        ) : explaining && prefsKey ? (
+          <ExplainPanel
+            storageKey={prefsKey}
+            musicxml={screen.musicxml}
+            tap={explainTap}
+            onMarks={setExplainMarks}
+            audio={{
+              state: explainAudio.playState,
+              error: explainAudio.error,
+              onPlay: playExplainPart,
+              onStop: explainAudio.stop,
+            }}
+            onClose={stopExplaining}
           />
         ) : practicing ? (
           <PlayerBar className="practice-bar" label="Práctica">
@@ -1457,6 +1523,15 @@ function PencilIcon() {
     <Icon>
       <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
       <path d="M13.5 6.5l4 4" />
+    </Icon>
+  )
+}
+
+function ExplainIcon() {
+  return (
+    <Icon>
+      <path d="M9 18h6M10 21h4" />
+      <path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.2 1 2V16h5.2v-.2c0-.8.4-1.5 1-2A6 6 0 0 0 12 3Z" />
     </Icon>
   )
 }

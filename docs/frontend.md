@@ -11,7 +11,7 @@ npm run dev      # http://localhost:5173
 npm run dev:https  # https con --host, para probar MIDI y micrófono desde el celular (E4-07; ver README)
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), micrófono (lib/micPitch con audio sintético, lib/micInput), frenar el Transport (E3-11) y MusicXML roto (node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), micrófono (lib/micPitch con audio sintético, lib/micInput), frenar el Transport (E3-11), MusicXML roto y Entender (lib/explain; node --test, sin navegador)
 ```
 
 `dev:https` corre Vite en modo `https`: solo en ese modo se activa `@vitejs/plugin-basic-ssl`, que arma un certificado propio en `node_modules/.vite/basic-ssl/` (ignorado por git, dura 30 días). Web MIDI y el micrófono solo andan en contexto seguro (https o localhost).
@@ -41,8 +41,9 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/lib/tempo.ts` y `src/lib/tempoPractice.ts`: modo Con tempo (lógica pura: momentos ideales, ventanas, calificaciones, tempo medido; y la capa con el reloj de Tone, metrónomo, cursor y acompañamiento; E4-04). `usePracticeState` sirve para las dos sesiones. Ver `docs/audio.md`, "Modo Con tempo". Pruebas en `tests/tempo.test.ts` y `tests/tempoPractice.test.ts`.
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
+- `src/components/ExplainPanel.tsx` y `src/lib/explain.ts`: pantalla Entender (E5-04). Ver "Entender (E5-04)". Pruebas en `tests/explain.test.ts`.
 - `src/lib/download.ts`: descargar el MusicXML corregido (`downloadMusicXml(xml, título)`).
-- `src/lib/api.ts`: cliente del backend. `readScore(file, onProgress, signal)` sube, sondea cada 1,5 s y devuelve `{ musicxml, warnings, doubtful }` (`doubtful` = `doubtful_measures` limpios con `cleanDoubtful`: enteros ≥ 1, sin repetir, en orden). La señal se pasa a cada `fetch` y corta también la espera; al cancelar rechaza con un `DOMException` `AbortError` (el trabajo sigue en el backend hasta vencer).
+- `src/lib/api.ts`: cliente del backend. `explainScore(musicxml, onProgress, signal)` pide la explicación igual que la lectura (sondea cada 1,5 s; al cancelar, `DELETE /api/explain/{id}`). `readScore(file, onProgress, signal)` sube, sondea cada 1,5 s y devuelve `{ musicxml, warnings, doubtful }` (`doubtful` = `doubtful_measures` limpios con `cleanDoubtful`: enteros ≥ 1, sin repetir, en orden). La señal se pasa a cada `fetch` y corta también la espera; al cancelar rechaza con un `DOMException` `AbortError` (el trabajo sigue en el backend hasta vencer).
 - `public/samples/`: partituras de ejemplo **de dominio público** para probar sin backend.
 - `vite.config.ts`: proxy `/api` y configuración de la PWA.
 
@@ -70,6 +71,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
   onMeasureTap?={(compás: number) => void}  // fuera de Corregir: tocar un compás (0 = el primero)
   noteNames?={'es' | 'en' | null}   // nombres abajo de cada nota (E3-03); null = sin nombres
   errorMeasures?={{ measure, level }[]}  // compases con errores al practicar (desde 1), tinte rojo según level 1–3 (E4-03, E4-05)
+  explainMarks?={{ measures, seq, scroll } | null}  // compases que explica Entender (desde 1), azul suave (E5-04)
 />
 ```
 
@@ -240,6 +242,21 @@ Probado en Chromium sin ventana (Playwright) con el ejemplo, "Derecha" y un tecl
 
 Decisiones tomadas por defecto (a confirmar con Benjamin): porcentaje hacia abajo; temprano / tarde cuentan como bien en el porcentaje; el mejor con tempo es uno por mano sin importar la velocidad (se muestra a qué velocidad fue); el rango de "Practicar estos compases" (8 compases); al terminar se esconde el teclado; "Ajustes" plegado de fábrica.
 
+## Entender (E5-04)
+
+Un modo como Corregir y Practicar (no se mezclan): botón **Entender** (lamparita) en el encabezado, antes de Practicar. Frena el reproductor y la barra de abajo pasa a ser el panel (`ExplainPanel`). **Listo** vuelve al reproductor; volver al inicio o abrir otra partitura también salen.
+
+- **Dónde**: en el celular, una hoja que sube desde abajo (hasta el 58 % del alto, 520 px como mucho, con scroll adentro); desde 900 px de ancho, un panel fijo a la derecha de 380 px y la partitura se corre. La hoja pone su alto en `--bar-h` (en la compu, 0).
+- **Al abrir**: si hay una guardada, se muestra; si no, se pide sola (`explainScore`: "Mandando la partitura…" y después el `message` del trabajo, con **Cancelar**). Si falla, el error del backend y "Probar de nuevo". Cancelar sin una guardada: "Cancelaste la explicación." y "Pedir la explicación".
+- **Contenido**: lo elegido (arriba), el resumen, "Explicación básica, armada con el análisis de la partitura (sin IA)." si `source` es `simple`, los `warnings` del trabajo (por ejemplo, cuando la IA falló y se usó la simple), **Partes** (las secciones, con su letra, título y compases), **Lo importante**, **Lo difícil** (las que tienen compases se pueden tocar; las generales son texto) y **Cómo practicarla**.
+- **Elegir**: tocar una parte o una dificultad la muestra arriba, **resalta sus compases** en azul suave (`#3b82f6` al 20 %, distinto del amarillo de los dudosos y del rojo de la práctica) y lleva el primero a la vista. Tocar un compás de la partitura muestra su sección, su frase y sus dificultades, y resalta la frase que lo tiene (si no hay, la sección; si no, el compás); ahí la partitura no se mueve. La ✕ deja de mirar.
+- **Escuchar esta parte / este compás**: suena del primer al último compás de lo elegido, con la velocidad y la mano del reproductor, y frena sola al terminar (`playFrom(compás, { to, speed, hands })` de `useEditAudio`, que usa `toStep` de `schedulePlayback`: corta en el primer paso de un compás mayor o que vuelve atrás por una repetición, `endStepOfMeasure`). Mientras suena dice **Parar**.
+- **Guardado**: en IndexedDB (`lib/library.ts`, base `partituras` **versión 2**, almacén `explanations` con clave `key`), un registro por partitura: `{ key, contentKey, explanation, warnings, savedAt }`. Se eligió IndexedDB y no `localStorage` porque una explicación puede pesar varios KB. `key` = `scoreKey(original)`, la misma clave de "Lo que se recuerda de cada partitura" (así sirve también para el ejemplo y los MusicXML abiertos directo, que no siempre están guardados). Si no se puede guardar, se muestra igual y avisa que la próxima vez hay que pedirla de nuevo.
+- **La partitura cambió**: `contentKey(xml)` (`lib/explain.ts`) es un hash de las **notas** (parte, compás, pentagrama, voz, momento, altura, figura, acorde, adorno; con `indexNotes`), no del texto: no cambia por la forma de escribir el XML ni por la digitación (E5-05) y sí al corregir una nota. Si la de ahora no es la de cuando se pidió: "La partitura cambió desde esta explicación." con **Volver a pedir** (también está siempre en el encabezado del panel).
+- `cleanExplanation(result, compases)` deja el resultado en el formato esperado: sin resumen no sirve; partes con compases que no existen se descartan (el final se recorta); dificultades con compases ordenados y sin repetir (pueden quedar vacías: generales).
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): se pide sola al entrar si no hay una guardada; tocar un compás resalta su frase (o sección) entera; "Escuchar" usa la velocidad y la mano del reproductor.
+
 ## Manos separadas (E3-04)
 
 `components/HandPicker.tsx`: selector segmentado **"Las dos / Derecha / Izquierda"** en la fila del botón Teclado (en lugar de la leyenda de colores de E3-02: cada opción lleva su cuadradito, azul, naranja o mitad y mitad). Se ve también con el teclado oculto.
@@ -292,7 +309,7 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 
 ## Guardado en el dispositivo (E2-05)
 
-Sin cuentas: todo queda en el navegador (IndexedDB), en este dispositivo. `lib/library.ts` usa IndexedDB a mano (sin librerías): base `partituras` (versión 1), almacén `scores` con clave `id`.
+Sin cuentas: todo queda en el navegador (IndexedDB), en este dispositivo. `lib/library.ts` usa IndexedDB a mano (sin librerías): base `partituras` (versión 2), almacén `scores` con clave `id` (y desde la versión 2, `explanations`: ver "Entender (E5-04)").
 
 ```ts
 type SavedScore = {
@@ -360,7 +377,7 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 
 - **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Practicar** (notas) y **Corregir** (lápiz; los dos se esconden mientras se corrige o se practica; en el celular, el texto va abajo del ícono para que entren con el título), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Entender** (lamparita, E5-04), **Practicar** (notas) y **Corregir** (lápiz; se esconden mientras se corrige, se practica o se entiende; en el celular, el texto va abajo del ícono para que entren con el título), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 

@@ -12,13 +12,24 @@ import {
   toneIfLoaded,
   type SamplesState,
 } from './piano'
-import { extractScore, firstStepOfMeasure, moveCursorToStep, schedulePlayback } from './playback'
+import type { Hand } from './activeKeys'
+import { endStepOfMeasure, extractScore, firstStepOfMeasure, moveCursorToStep, schedulePlayback } from './playback'
 
 /** Cuánto suena una nota al elegirla o cambiarla en el editor. */
 const PREVIEW_SECONDS = 0.6
 const STORAGE_KEY = 'partituras.sonidoAlCorregir'
 
 export type EditPlayState = 'idle' | 'loading' | 'playing'
+
+/** Opciones de `playFrom` (E5-04, "Escuchar esta parte" de Entender). */
+export type PlayFromOptions = {
+  /** Último compás que suena (0 = el primero); sin esto, hasta el final. */
+  to?: number
+  /** Velocidad en % (por defecto 100). */
+  speed?: number
+  /** Manos que suenan (por defecto las dos). */
+  hands?: readonly Hand[]
+}
 
 function readEnabled(): boolean {
   try {
@@ -140,8 +151,11 @@ export function useEditAudio(osmd: OpenSheetMusicDisplay | null) {
     if (import.meta.env.DEV) console.debug('[editor] suena', midis)
   }
 
-  /** "Tocar desde acá": desde el compás pedido (0 = el primero) hasta el final o "Detener". Dentro del toque. */
-  function playFrom(measure: number) {
+  /**
+   * "Tocar desde acá": desde el compás pedido (0 = el primero) hasta el final (o hasta `to`) o
+   * "Detener". Dentro del toque.
+   */
+  function playFrom(measure: number, options: PlayFromOptions = {}) {
     const current = osmdRef.current
     if (!current) return
     const tone = toneIfLoaded()
@@ -172,7 +186,9 @@ export function useEditAudio(osmd: OpenSheetMusicDisplay | null) {
           setPlayMeasure(score.steps[step].measure)
           schedulePlayback(tone, sampler, score, current, {
             fromStep: step,
-            speed: 100,
+            toStep: options.to === undefined ? undefined : endStepOfMeasure(score, step, options.to),
+            speed: options.speed ?? 100,
+            hands: options.hands,
             isCurrent: () => osmdRef.current === current && run === runRef.current,
             onEnd: () => stop(),
             logTag: '[editor]',

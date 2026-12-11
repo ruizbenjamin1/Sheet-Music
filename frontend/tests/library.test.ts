@@ -195,3 +195,25 @@ test('con el evento close (o versionchange), la próxima operación abre una con
     conn.restore()
   }
 })
+
+test('explicaciones (E5-04): se guardan por clave y se reemplazan', async () => {
+  const { getExplanation, saveExplanation } = await import('../src/lib/library.ts')
+  assert.equal(await getExplanation('k1'), null)
+  const explanation = {
+    summary: 'Hola',
+    key_points: [],
+    sections: [],
+    phrases: [],
+    difficulties: [],
+    practice_tips: [],
+    source: 'simple',
+    fallback: false,
+  }
+  await saveExplanation({ key: 'k1', contentKey: 'a', explanation, warnings: [], savedAt: 1 })
+  await saveExplanation({ key: 'k1', contentKey: 'b', explanation, warnings: ['x'], savedAt: 2 })
+  const found = await getExplanation('k1')
+  assert.equal(found?.contentKey, 'b')
+  assert.deepEqual(found?.warnings, ['x'])
+  // No se mezcla con las partituras.
+  assert.deepEqual(await listScores(), [])
+})

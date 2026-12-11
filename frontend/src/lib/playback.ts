@@ -154,6 +154,23 @@ export function firstStepOfMeasure(score: PlayScore, measure: number): number {
 }
 
 /**
+ * Hasta qué paso (sin incluirlo) se toca para terminar al final del compás `toMeasure` (0 = el
+ * primero), empezando en `fromStep`: el primer paso de después que cae en un compás mayor, o que
+ * vuelve atrás (una repetición). Sin ninguno, la cantidad de pasos (el final).
+ */
+export function endStepOfMeasure(score: PlayScore, fromStep: number, toMeasure: number): number {
+  const steps = score.steps
+  const from = steps[fromStep]?.measure ?? 0
+  let end = Math.max(0, fromStep)
+  while (end < steps.length && steps[end].measure >= from && steps[end].measure <= toMeasure) {
+    // Una repetición vuelve atrás en el tiempo: la parte termina ahí.
+    if (end > fromStep && steps[end].time < steps[end - 1].time) break
+    end++
+  }
+  return end
+}
+
+/**
  * Lleva el cursor de OSMD al paso pedido (escondido, para que no mueva la pantalla en cada salto)
  * y lo muestra ahí (con `followCursor` la pantalla va a ese lugar).
  */
@@ -182,6 +199,11 @@ export function stopTransport(transport: { readonly state: string; stop(): unkno
 export type ScheduleOptions = {
   /** Paso desde donde empezar (el cursor tiene que estar ahí: ver `moveCursorToStep`). */
   fromStep: number
+  /**
+   * Hasta qué paso (sin incluirlo) tocar; por defecto, hasta el final. Termina (`onEnd`) cuando
+   * llega el momento de ese paso (ver `endStepOfMeasure`; E5-04, "Escuchar esta parte").
+   */
+  toStep?: number
   /** Velocidad en % (100 = el tempo de la partitura). */
   speed: number
   /** Si la partitura sigue siendo esta (si no, los eventos ya programados no tocan el cursor viejo). */
@@ -209,7 +231,7 @@ export function schedulePlayback(
   sampler: Sampler,
   score: PlayScore,
   osmd: OpenSheetMusicDisplay,
-  { fromStep, speed, isCurrent, onEnd, logTag = '[player]', hands = BOTH_HANDS }: ScheduleOptions,
+  { fromStep, toStep, speed, isCurrent, onEnd, logTag = '[player]', hands = BOTH_HANDS }: ScheduleOptions,
 ) {
   const handsNow = typeof hands === 'function' ? hands : () => hands
   const transport = tone.getTransport()
@@ -234,7 +256,8 @@ export function schedulePlayback(
   // Tone 15 a veces dispara dos veces el mismo evento (redondeo de ticks entre dos vueltas del reloj):
   // cada paso se toca una sola vez y en orden.
   let lastIndex = start - 1
-  for (let index = start; index < score.steps.length; index++) {
+  const stop = Math.min(score.steps.length, Math.max(start + 1, toStep ?? score.steps.length))
+  for (let index = start; index < stop; index++) {
     const step = score.steps[index]
     transport.schedule((time) => {
       if (index <= lastIndex) return
@@ -270,12 +293,21 @@ export function schedulePlayback(
     }, toTicks(step.time))
   }
 
-  // Al terminar, avisar (el que llama frena y vuelve el cursor).
+  // Al terminar, avisar (el que llama frena y vuelve el cursor). Con `toStep`, en el momento del
+  // paso donde se corta (las notas largas del último compás se cortan ahí).
+  const last = score.steps[stop - 1]
+  const endTime =
+    stop >= score.steps.length
+      ? score.totalLength
+      : score.steps[stop].time > last.time
+        ? score.steps[stop].time
+        : // El paso siguiente vuelve atrás (repetición): hasta que termina la nota más larga del último.
+          last.time + Math.max(0, ...last.notes.map((n) => n.length))
   transport.schedule((time) => {
     draw.schedule(() => {
       if (isCurrent()) onEnd()
     }, time)
-  }, toTicks(score.totalLength))
+  }, toTicks(endTime))
 
   transport.start()
 }

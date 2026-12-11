@@ -2533,6 +2533,311 @@ summary:focus-visible {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8);
 }
 
+/* ---------- Entender (E5-04) ---------- */
+
+/* En el celular, una hoja que sube desde abajo; desde 900 px, un panel a la derecha. */
+.explain-sheet {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  max-height: min(58dvh, 520px);
+  padding: 0 calc(12px + var(--safe-right)) var(--safe-bottom) calc(12px + var(--safe-left));
+  border-top: 1px solid var(--border);
+  border-radius: 18px 18px 0 0;
+  background: var(--surface);
+  box-shadow: 0 -10px 32px rgb(20 18 30 / 0.16);
+  animation: sheet-up 0.22s ease-out;
+}
+
+@supports not (height: 1dvh) {
+  .explain-sheet {
+    max-height: min(58vh, 520px);
+  }
+}
+
+/* La manija de la hoja (solo un dibujo). */
+.explain-sheet::before {
+  content: '';
+  align-self: center;
+  width: 40px;
+  height: 4px;
+  margin-top: 8px;
+  border-radius: 2px;
+  background: var(--border);
+}
+
+@keyframes sheet-up {
+  from {
+    transform: translateY(40px);
+    opacity: 0.4;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+
+.explain-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 4px 0 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.explain-head h2 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.05rem;
+}
+
+.explain-again {
+  flex: none;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 10px;
+  font-size: 0.9rem;
+}
+
+.explain-again .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.explain-done {
+  flex: none;
+  min-height: 44px;
+  padding: 0 16px;
+}
+
+.explain-body {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 10px 0 14px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  font-size: 0.95rem;
+}
+
+.explain-status {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+}
+
+.explain-asking {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.explain-fine {
+  color: var(--muted);
+  font-size: 0.8rem;
+  line-height: 1.4;
+}
+
+.explain-error,
+.explain-stale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.explain-error .btn,
+.explain-stale .btn,
+.explain-cancel {
+  min-height: 44px;
+}
+
+.explain-summary {
+  line-height: 1.55;
+}
+
+.explain-warnings {
+  margin: 0;
+  padding: 8px 12px 8px 28px;
+  border-radius: 10px;
+  background: var(--warn-bg);
+  color: var(--warn);
+  font-size: 0.85rem;
+}
+
+.explain-h {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.explain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.explain-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 48px;
+  padding: 6px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.explain-item[aria-pressed='true'] {
+  border-color: #3b82f6;
+  background: color-mix(in srgb, #3b82f6 14%, var(--surface));
+}
+
+.explain-item:active {
+  background: var(--surface-2);
+}
+
+.explain-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.explain-label {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 8px;
+  /* 5,2:1 con el texto blanco. */
+  background: #2563eb;
+  color: #ffffff;
+  font-weight: 700;
+}
+
+.explain-item-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+
+.explain-item-sub {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.explain-general {
+  padding: 4px 12px;
+  color: var(--text);
+}
+
+.explain-bullets {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.explain-bullets li + li {
+  margin-top: 4px;
+}
+
+/* Lo elegido: arriba de todo, con el borde azul de los compases resaltados. */
+.explain-detail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border: 1px solid color-mix(in srgb, #3b82f6 55%, transparent);
+  border-left-width: 4px;
+  border-radius: 12px;
+  background: color-mix(in srgb, #3b82f6 8%, var(--surface));
+}
+
+.explain-detail-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: -6px -6px 0 0;
+}
+
+.explain-range {
+  flex: 1;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.explain-block h3 {
+  font-size: 0.98rem;
+}
+
+.explain-play {
+  align-self: flex-start;
+  min-height: 48px;
+  padding: 0 18px;
+  border-radius: 999px;
+}
+
+.explain-audio-error {
+  color: var(--bad);
+  font-size: 0.85rem;
+}
+
+@media (min-width: 900px) {
+  .explain-sheet {
+    top: calc(var(--safe-top) + 57px);
+    left: auto;
+    width: 380px;
+    max-height: none;
+    padding: 0 calc(16px + var(--safe-right)) var(--safe-bottom) 16px;
+    border-top: 0;
+    border-left: 1px solid var(--border);
+    border-radius: 0;
+    box-shadow: -8px 0 24px rgb(20 18 30 / 0.08);
+    animation: none;
+  }
+
+  .explain-sheet::before {
+    display: none;
+  }
+
+  .explain-head {
+    padding-top: 8px;
+  }
+
+  .is-explaining .score-main {
+    max-width: none;
+    margin: 0;
+    padding-right: 396px;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
