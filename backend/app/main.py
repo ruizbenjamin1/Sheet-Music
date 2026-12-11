@@ -17,7 +17,7 @@ from __future__ import annotations
 import logging
 import os
 
-from fastapi import FastAPI, File, HTTPException, Request, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
@@ -33,7 +33,7 @@ from .explain_jobs import ExplainJobManager
 from .explain_jobs import QueueFullError as ExplainQueueFull
 from .fingering import add_fingering
 from .jobs import JobManager, QueueFullError
-from .omr import default_engine
+from .omr import default_engine, default_handwritten_engine
 from .simplify import simplify_musicxml
 from .pages import InputError, check_upload, kind_of
 from .upload_limit import UploadLimitMiddleware
@@ -46,6 +46,7 @@ CHUNK_BYTES = 1024 * 1024
 
 TOO_BIG = f"El archivo pesa más de {MAX_UPLOAD_MB} MB."
 QUEUE_FULL = "Hay muchas partituras leyéndose en este momento. Probá de nuevo en unos minutos."
+NO_AI_FOR_HANDWRITTEN = "Para leer partituras escritas a mano hace falta el lector con IA, que no está prendido."
 
 app = FastAPI(title="Partituras API", version="0.1.0")
 
@@ -70,7 +71,7 @@ app.add_middleware(
 )
 
 # Audiveris (rápido) con oemer de respaldo; si Audiveris no está instalado, solo oemer.
-app.state.jobs = JobManager(default_engine())
+app.state.jobs = JobManager(default_engine(), handwritten_engine=default_handwritten_engine())
 logging.getLogger(__name__).info("Motor de lectura: %s", app.state.jobs.engine.name)
 # Explicación (E5-02): con EXPLAIN_USE_CLAUDE=1 y el CLI instalado, con IA; si no, la simple.
 app.state.explain = ExplainJobManager(default_explainer())
@@ -119,7 +120,7 @@ async def _read_limited(file: UploadFile) -> bytes:
 
 
 @app.post("/api/jobs", status_code=202)
-async def create_job(file: UploadFile = File(...)) -> dict:
+async def create_job(file: UploadFile = File(...), handwritten: bool = Form(False)) -> dict:
     filename = file.filename or "partitura"
     try:
         kind_of(filename, file.content_type)
@@ -127,6 +128,8 @@ async def create_job(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
 
     jobs: JobManager = app.state.jobs
+    if handwritten and jobs.handwritten_engine is None:
+        raise HTTPException(status_code=503, detail=NO_AI_FOR_HANDWRITTEN)
     if jobs.is_full():
         raise HTTPException(status_code=503, detail=QUEUE_FULL)
 
@@ -139,7 +142,7 @@ async def create_job(file: UploadFile = File(...)) -> dict:
         raise HTTPException(status_code=415, detail=str(exc)) from exc
 
     try:
-        job = jobs.submit(data, filename, fmt)
+        job = jobs.submit(data, filename, fmt, handwritten)
     except QueueFullError as exc:
         raise HTTPException(status_code=503, detail=QUEUE_FULL) from exc
     return job.public()

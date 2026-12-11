@@ -36,6 +36,7 @@ from .claude_score import SCORE_SCHEMA, ScoreFormatError, to_musicxml
 log = logging.getLogger(__name__)
 
 TIMEOUT_SECONDS = 5 * 60
+HANDWRITTEN_TIMEOUT_SECONDS = 8 * 60
 PROGRESS = "Leyendo con IA… puede tardar un par de minutos"
 READ_FAILED = "La lectura con IA no funcionó. Probá con una imagen más nítida, derecha y con buena luz."
 
@@ -78,6 +79,24 @@ into the JSON format of the schema. Rules:
   (a few words, e.g. "Alteración dudosa en la mano derecha"). Leave both out when you are sure. The user
   will check the uncertain measures first, so mark them honestly, but do not mark every measure.
 - Do not skip measures and do not invent measures that are not printed.
+"""
+
+HANDWRITTEN_PROMPT = """
+IMPORTANT: this page is HANDWRITTEN (pen or pencil manuscript, or a photo of one), not printed. Adjust your reading:
+
+- Strokes are irregular: staff lines may be wavy or uneven, barlines may lean, and noteheads may be ovals, blobs or
+  dashes. Judge each notehead by the staff line or space it sits on, looking at neighbouring notes for the
+  reference, and not by its exact shape.
+- Stems and beams are drawn loosely: decide stem direction and note length from the whole group and from what
+  the measure needs to add up, not from one doubtful stroke. Open (hollow) versus filled heads matter for
+  half and whole notes versus quarters: look carefully.
+- Crossed-out notes or measures, scribbles and corrections are NOT music: skip what is clearly struck out.
+- Do NOT invent notes to fill a measure you cannot read. If heads, stems, accidentals or rhythm are doubtful,
+  or the measure does not add up, give your best reading, keep the measure complete with rests where needed
+  and mark it with "uncertain": true and a short "note" in Spanish (for example "Plica dudosa en la mano
+  derecha", "Cabezas poco claras"). In a handwritten page it is fine to mark more measures than in a printed one,
+  but do not mark a measure that you read with confidence.
+- If a stretch is completely illegible, still output its measure with rests, marked "uncertain": true.
 """
 
 
@@ -223,7 +242,15 @@ def parse_cli_output(stdout: str) -> dict[str, Any]:
 class ClaudeEngine:
     name = "claude"
 
-    def __init__(self, cli: Path, model: str | None = None, timeout: float = TIMEOUT_SECONDS):
+    def __init__(
+        self, cli: Path, model: str | None = None, timeout: float | None = None, handwritten: bool = False
+    ):
+        """`handwritten`: pedido pensado para escritura a mano y más tiempo máximo (E8-01)."""
+        if timeout is None:
+            timeout = HANDWRITTEN_TIMEOUT_SECONDS if handwritten else TIMEOUT_SECONDS
+        self.handwritten = handwritten
+        if handwritten:
+            self.name = "claude-manuscrita"
         self.cli = Path(cli)
         self.model = model if model is not None else (os.environ.get("CLAUDE_OMR_MODEL", "").strip() or None)
         self.timeout = timeout
@@ -236,7 +263,7 @@ class ClaudeEngine:
         try:
             proc = run_process(
                 cmd,
-                input=PROMPT.format(image=image_path),
+                input=PROMPT.format(image=image_path) + (HANDWRITTEN_PROMPT if self.handwritten else ""),
                 timeout=self.timeout,
                 cwd=str(work_dir),
                 env=child_env(),

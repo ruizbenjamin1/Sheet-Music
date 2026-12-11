@@ -424,3 +424,78 @@ def test_titulo_en_una_linea_y_recortado():
 
     found = _re.search(r"<work-title>(.*?)</work-title>", title).group(1)
     assert found.startswith("Vals del río x") and len(found) == 120
+
+
+# --- Manuscritas (E8-01) ---
+
+def test_handwritten_prompt_and_timeout(tmp_path, monkeypatch):
+    img = tmp_path / "p.png"
+    img.write_bytes(b"x")
+    seen = {}
+
+    def fake_run(cmd, **kw):
+        seen.update(kw)
+        raise subprocess.TimeoutExpired(cmd, 1)
+
+    monkeypatch.setattr(claude_engine, "run_process", fake_run)
+    eng = ClaudeEngine(Path("claude.exe"), handwritten=True)
+    assert eng.timeout == claude_engine.HANDWRITTEN_TIMEOUT_SECONDS > claude_engine.TIMEOUT_SECONDS
+    with pytest.raises(OmrError):
+        eng.recognize(img, tmp_path)
+    assert "HANDWRITTEN" in seen["input"] and "uncertain" in seen["input"]
+    seen.clear()
+    with pytest.raises(OmrError):
+        ClaudeEngine(Path("claude.exe")).recognize(img, tmp_path)
+    assert "HANDWRITTEN" not in seen["input"]
+
+
+def test_default_handwritten_engine(monkeypatch):
+    monkeypatch.delenv("OMR_USE_CLAUDE", raising=False)
+    assert omr.default_handwritten_engine() is None
+    monkeypatch.setenv("OMR_USE_CLAUDE", "1")
+    monkeypatch.setattr(omr, "find_claude_cli", lambda: None)
+    assert omr.default_handwritten_engine() is None
+    monkeypatch.setattr(omr, "find_claude_cli", lambda: Path("claude.exe"))
+    eng = omr.default_handwritten_engine()
+    assert isinstance(eng, ClaudeEngine) and eng.handwritten
+
+
+def test_upload_handwritten_route(monkeypatch):
+    import io
+    import time
+    from fastapi.testclient import TestClient
+    from PIL import Image
+    from app.jobs import JobManager
+    from app.main import NO_AI_FOR_HANDWRITTEN, app
+
+    class Fake:
+        def __init__(self, name):
+            self.name, self.calls = name, 0
+
+        def recognize(self, image, work_dir):
+            self.calls += 1
+            return page_xml()
+
+    buf = io.BytesIO()
+    Image.new("RGB", (60, 60), "white").save(buf, "PNG")
+    png = buf.getvalue()
+    normal, hand = Fake("normal"), Fake("manuscrita")
+    old = app.state.jobs
+    try:
+        app.state.jobs = JobManager(normal)
+        c = TestClient(app)
+        r = c.post("/api/jobs", files={"file": ("a.png", png, "image/png")}, data={"handwritten": "true"})
+        assert r.status_code == 503 and r.json()["detail"] == NO_AI_FOR_HANDWRITTEN
+        app.state.jobs = JobManager(normal, handwritten_engine=hand)
+        r = c.post("/api/jobs", files={"file": ("a.png", png, "image/png")}, data={"handwritten": "true"})
+        assert r.status_code == 202 and r.json()["handwritten"] is True
+        for _ in range(100):
+            if c.get(f"/api/jobs/{r.json()['id']}").json()["status"] in ("done", "error"):
+                break
+            time.sleep(0.1)
+        assert hand.calls == 1 and normal.calls == 0
+        r = c.post("/api/jobs", files={"file": ("a.png", png, "image/png")})
+        assert r.json()["handwritten"] is False
+    finally:
+        app.state.jobs.shutdown()
+        app.state.jobs = old

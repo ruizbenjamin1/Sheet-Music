@@ -58,6 +58,7 @@ class QueueFullError(RuntimeError):
 class Job:
     id: str
     filename: str
+    handwritten: bool = False
     status: str = "queued"  # queued | running | done | error | cancelled
     message: str = "En la fila, esperando turno…"
     page: int = 0
@@ -85,6 +86,7 @@ class Job:
         return {
             "id": self.id,
             "filename": self.filename,
+            "handwritten": self.handwritten,
             "status": self.status,
             "message": self.message,
             "page": self.page,
@@ -118,8 +120,16 @@ def _straighten_photo(src: Path, work_dir: Path, job_id: str) -> Path:
 
 
 class JobManager:
-    def __init__(self, engine: OmrEngine, workers: int = 1, max_pending: int = MAX_PENDING_JOBS):
+    def __init__(
+        self,
+        engine: OmrEngine,
+        workers: int = 1,
+        max_pending: int = MAX_PENDING_JOBS,
+        handwritten_engine: OmrEngine | None = None,
+    ):
         self.engine = engine
+        # Lector con IA para manuscritas; None si no está prendido (E8-01).
+        self.handwritten_engine = handwritten_engine
         self.max_pending = max_pending
         self._jobs: dict[str, Job] = {}
         self._lock = threading.Lock()
@@ -133,12 +143,12 @@ class JobManager:
     def _pending(self) -> int:
         return sum(1 for j in self._jobs.values() if j.status in ("queued", "running"))
 
-    def submit(self, data: bytes, filename: str, fmt: str) -> Job:
+    def submit(self, data: bytes, filename: str, fmt: str, handwritten: bool = False) -> Job:
         """fmt es el formato real del archivo: "pdf", "png", "jpeg" o "webp"."""
         if fmt not in SUFFIXES:
             raise ValueError(f"formato desconocido: {fmt}")
         self._cleanup()
-        job = Job(id=uuid.uuid4().hex, filename=_clean_filename(filename))
+        job = Job(id=uuid.uuid4().hex, filename=_clean_filename(filename), handwritten=handwritten)
         with self._lock:
             if self._pending() >= self.max_pending:
                 raise QueueFullError()
@@ -210,13 +220,14 @@ class JobManager:
             images = [_straighten_photo(images[0], work_dir, job.id)]
         job.update(pages=len(images))
 
+        engine = self.handwritten_engine if job.handwritten and self.handwritten_engine else self.engine
         pages_xml = []
         engine_warnings: list[str] = []
         for i, image in enumerate(images, start=1):
             job.token.check()
             job.update(page=i, message=f"Leyendo página {i} de {len(images)}")
             with notifying(self._notifier(job, kind, i, len(images), engine_warnings)):
-                pages_xml.append(self.engine.recognize(image, work_dir))
+                pages_xml.append(engine.recognize(image, work_dir))
 
         job.token.check()
         job.update(message="Armando la partitura")

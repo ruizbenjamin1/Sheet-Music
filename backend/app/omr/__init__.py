@@ -15,6 +15,7 @@ __all__ = [
     "OmrError",
     "OemerEngine",
     "default_engine",
+    "default_handwritten_engine",
     "find_audiveris",
     "find_claude_cli",
 ]
@@ -37,3 +38,14 @@ def default_engine() -> OmrEngine:
         else:
             engine = FallbackEngine(ClaudeEngine(cli), engine, AI_FALLBACK_PROGRESS, AI_FALLBACK_WARNING)
     return engine
+
+
+def default_handwritten_engine() -> OmrEngine | None:
+    """Lector con IA para manuscritas (E8-01). Sin `OMR_USE_CLAUDE=1` o sin CLI devuelve None.
+
+    Audiveris y oemer no leen manuscritas, así que no hay respaldo.
+    """
+    if not claude_enabled():
+        return None
+    cli = find_claude_cli()
+    return ClaudeEngine(cli, handwritten=True) if cli is not None else None

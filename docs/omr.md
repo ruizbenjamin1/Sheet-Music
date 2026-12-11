@@ -316,6 +316,27 @@ $env:OMR_USE_CLAUDE = "1"
 
 `GET /api/health` dice `"engine": "claude+audiveris+oemer"`.
 
+## Manuscritas (E8-01)
+
+Campo `handwritten` (form, bool, por defecto false) en `POST /api/jobs`, guardado en el trabajo y devuelto en su JSON. Con `true`
+se usa solo `ClaudeEngine(handwritten=True)` (nombre `claude-manuscrita`): el pedido normal más `HANDWRITTEN_PROMPT`
+(trazos irregulares, cabezas y plicas dudosas, tachones no son música, no inventar, marcar con `uncertain` + `note`), y
+tiempo máximo de 8 min (`HANDWRITTEN_TIMEOUT_SECONDS`) en vez de 5. Sin respaldo: Audiveris y oemer no leen manuscritas. Los
+dudosos llegan como siempre en `doubtful_measures`. Sin `OMR_USE_CLAUDE=1` o sin CLI: `503` "Para leer partituras escritas a
+mano hace falta el lector con IA, que no está prendido." (`default_handwritten_engine()` devuelve `None`; el impreso no cambia).
+
+Medición local (CLI de Claude, modelo por defecto; imágenes de Wikimedia Commons, dominio público, en `%TEMP%\manuscritas`, no van al repo):
+
+| Imagen | Tiempo | Resultado a ojo |
+| --- | --- | --- |
+| Bach, Preludio 1 del Clave bien temperado, autógrafo (`Bach-wtc1-prelude1-ms.jpg`) | 99 s | Do mayor bien; 21 compases; mano derecha de los 3 primeros compases bien (G-C-E, A-D-F, G-D-F); mano izquierda con ritmo y alturas mal; solo 5 compases marcados dudosos |
+| Chopin, Preludio en La bemol póstumo, autógrafo 1834 (`Prelude in A-Flat Major, op. posth.jpg`) | 92 s | Tonalidad bien (La bemol); arranque de la derecha plausible; 42 compases, todos marcados dudosos (no se pudo verificar a ojo) |
+| Beethoven op. 90, comienzo del autógrafo (`Beethoven-Op.90-manuscript-opening.jpg`, recorte chico) | 34 s | Lectura aproximada, 11 compases marcados dudosos casi todos; no verificable a ojo |
+| Beethoven op. 101, página de bocetos (`Beethoven opus 101 manuscript.jpg`) | 8 s | Correcto: dijo "página de bocetos ilegible" y no inventó notas |
+
+Conclusión: sirve para manuscritas prolijas (cabezas y alturas de una mano suelen salir), no para ritmo ni segunda mano; marca
+con honestidad pero tiende a marcar casi todo en las difíciles. La lectura siempre hay que revisarla. Tiempos de 8 a 100 s por página.
+
 ## Cancelar una lectura (E1-27)
 
 `DELETE /api/jobs/{id}` (ver `docs/arquitectura.md`) llama a `JobManager.cancel(id)`:
