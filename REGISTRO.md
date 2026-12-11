@@ -26,6 +26,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### D-06 — Rediseño de la organización  (2026-12-11)
+- Pedido de Benjamin: "medio básico, le falta hasta organización". La app deja de ser una página larga: navegación fija (pestañas abajo en el celular, barra lateral en la compu) con Inicio, Descubrir, Mis partituras y Progreso; la partitura abierta ocupa la pantalla entera. Rutas en el hash (`lib/router.ts`); recargar con una partitura guardada la reabre (`#/partitura/<id>`).
+- Inicio como tablero: "Seguí donde dejaste", tu semana y racha, abiertas hace poco, recomendadas por nivel; en el celular, fila compacta "Abrir partitura" + cámara. Descubrir con colecciones armadas del catálogo. Mis partituras en grilla con versiones agrupadas. Tapas SVG generadas por pieza.
+- Progreso nuevo: cada práctica se guarda (IndexedDB v3, almacén `practice`, migración probada sin perder datos).
+- Sin librerías nuevas; JS 140,7 KB gzip. Botones listos en 1,39 s con Slow 4G y CPU 4× más lenta. npm test 272/272, lint y build OK.
+
 ### D-03 y D-05 — Pruebas, auditoría y corrección del diseño  (2026-12-11)
 - Regresión completa en Chromium con el backend real (abrir, reproducir, teclado, manos, corregir, practicar, Entender, digitación, Descubrir, versión fácil, manuscrita, Tus partituras): todo anda, 0 errores de consola. Sin scroll horizontal a 320, 360 y 1280 en claro y oscuro; reducir movimiento deja todo quieto; texto activo AA.
 - D-05: texto de ejemplo de los buscadores a AA, borde en los interruptores apagados (3:1), foco visible en el menú ⋯, aviso "Tocá un compás…" arriba de la partitura en el celular, enlaces de crédito más altos y estilos sin uso borrados.
