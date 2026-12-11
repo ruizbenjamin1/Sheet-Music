@@ -167,9 +167,67 @@ Pesos: 400 (el de base, sin token), `--fw-semibold` 600, `--fw-bold` 700; no se 
   - Slow 4G (1,6 Mb/s, 150 ms): primer pintado 1,42 s, LCP 1,86 s.
   - En los tres casos los botones de subir están en la página antes del primer pintado, y el hilo principal se bloquea menos de 45 ms en total (tareas de más de 50 ms).
 
+## Arquitectura de información (D-06)
+
+Benjamin (2026-12-11): "medio básico, le falta hasta organización". Hasta D-05 la app era una sola página larga (presentación, Descubrir y Tus partituras apilados). Desde D-06 es una app con **secciones** y **herramientas**.
+
+### Mapa de pantallas
+
+```
+Navegación (pestañas abajo en el celular · barra lateral desde 1024 px)
+├── Inicio            #/                 tablero: seguí donde dejaste · abrir una partitura · tu semana
+│                                         · abiertas hace poco · recomendadas para tu nivel
+│                                         (primera vez: presentación con la pieza animada)
+├── Descubrir         #/descubrir        buscar · nivel · colecciones · por compositor
+├── Mis partituras    #/mis-partituras   grilla con tapas · buscar · ordenar · versiones fáciles · menú ⋯
+└── Progreso          #/progreso         racha · días · 12 semanas · tus piezas · últimas prácticas
+
+Herramientas (pantalla completa, sin navegación, con "Volver" = atrás)
+├── Leyendo           #/leyendo          lectura de foto / PDF, con Cancelar
+└── Partitura         #/partitura        reproducir · Entender · Practicar · Corregir · menú ⋯
+    (Abrir una partitura también vive en una hoja: botón de la barra lateral y "Abrir" en Mis partituras)
+```
+
+### Decisiones
+
+- **Secciones vs. herramienta.** Las cuatro secciones son lugares para elegir qué hacer; la partitura es donde se hace. La partitura no lleva la navegación: necesita todo el alto para el papel, el teclado y las barras de abajo, y una barra de pestañas encima del reproductor sería un tercer piso de controles. Se sale con "Volver" o con el atrás del celular (las rutas viven en el historial).
+- **Cuatro pestañas, no cinco.** "Abrir una partitura" no es una pestaña: es una acción. Vive donde se la busca (el inicio, como panel principal; la barra lateral, como botón; Mis partituras, como "Abrir") en el mismo panel ordenado: lo principal (foto o archivo) arriba, el interruptor de manuscrita justo abajo porque cambia cómo se lee, y después MusicXML y el ejemplo. En la compu se puede soltar un archivo.
+- **Inicio = tablero, no folleto.** Quien vuelve quiere seguir: primero "Seguí donde dejaste" con su tapa y su mejor resultado. La presentación (la pieza animada y "Sacale una foto…") queda para la primera vez, cuando todavía no hay nada propio que mostrar.
+- **Progreso solo con datos reales.** Se guarda cada práctica terminada (IndexedDB) y de ahí salen racha, días y mejores resultados. Sin prácticas, un estado vacío que invita a practicar; nada de números de ejemplo. La racha se celebra con poco: un fueguito bermellón, sin medallas ni sonidos.
+- **Colecciones armadas con datos.** Para empezar, Piezas cortas, Un paso más, Desafíos y Por compositor salen del índice del catálogo (nivel, compases, compositor); no hay listas a mano que envejezcan.
+- **Rutas con el hash**, sin librería (unas 150 líneas en `lib/router.ts`): no hace falta configurar el hosting (todavía sin decidir) y el atrás del celular funciona.
+
+### Jerarquía visual
+
+- Cada sección abre con su título en Fraunces (30 px en el celular, 44 px en la compu), una bajada en `--muted` y un **renglón de pentagrama** que se apaga hacia la derecha: la "pauta" de la marca, como firma de todas las secciones.
+- Ritmo: 24 px entre el encabezado y el contenido, 40 px entre secciones en el celular y 56 px en la compu. Títulos de sección en Fraunces 20/24 px con su bajada y, a la derecha, una acción con flecha ("Ver progreso →").
+- Las tarjetas (seguir, abrir, semana, estadísticas) son `--surface` con borde y radio 24; las fichas de piezas no tienen caja: la tapa es la ficha, como un libro en un estante.
+- Navegación: en el celular la sección elegida abre una pastilla `--accent-soft` detrás del ícono; en la compu, fondo `--accent-soft` y la **marca del lápiz bermellón** al costado.
+
+### Tapas generadas
+
+`lib/cover.ts` + `components/Cover.tsx` (SVG de unos 2 KB por tapa, sin OSMD ni imágenes). Cada pieza tiene una tapa como la de una edición de partituras: color de tela de encuadernación (8 tonos fijos: azul tinta, bordó del paño, verde botella, ocre, pizarra, ciruela, petróleo, sepia), marco fino, el apellido del compositor en versalitas, el título en Fraunces y un pentagrama con una melodía corta (un paseo al azar con pasos chicos, como una melodía de verdad) con una nota bermellón. Todo sale de un generador con semilla a partir del título y el compositor: la misma pieza tiene la misma tapa en todas las secciones y visitas, y la versión fácil usa la de su original. En miniaturas (Progreso) va solo la inicial grande. Las tapas tienen colores fijos (no cambian con el tema, como el papel de la partitura); son decorativas (`aria-hidden`): el título va en texto al lado. Lomo con una luz a la izquierda y sombra; con mouse, la tapa sube 4 px y se inclina apenas.
+
+Por qué no una miniatura real del primer sistema: haría falta dibujar con OSMD (más de 2 MB y cientos de ms por pieza) o guardar imágenes, y las del catálogo no están en el dispositivo hasta abrirlas. La tapa generada es instantánea, igual en todas partes y más fácil de reconocer en una grilla.
+
+### Movimiento (D-06)
+
+- Cambio de sección: **View Transition** (el contenido se funde y sube 10 px en 260 ms; la navegación queda quieta). Sin soporte o con reducir movimiento, cambio directo.
+- Fichas: la grilla aparece en cascada corta (30 ms entre fichas); la tapa se hunde al tocar (0,97). Los días de "Tu semana" aparecen con un rebote chico, las barras de mejor resultado se llenan una vez (700 ms), los números de Progreso aparecen con el saltito del resultado de práctica.
+- Carga del catálogo: fichas fantasma con un brillo que pasa. Todo respeta la regla global de reducir movimiento.
+
+### Peso y carga (medido el 2026-12-11, D-06)
+
+- **Librerías nuevas: ninguna.** Rutas, transiciones, tapas y estados vacíos son código propio, CSS y SVG. El JS del inicio pasó de 405,9 a 445,8 KB (gzip 128,8 → 140,7 KB, +11,9 KB) y el CSS de 57,4 a 81,1 KB (gzip 11,2 → 15,1 KB). No hay chunks nuevos.
+- Inicio con el build (`vite preview`), Chromium a 360 px, **CPU 4× más lenta**, caché vacía, primera vez, promedio de 3:
+  - sin límite de red: primer pintado 0,26 s, botones listos 0,32 s, LCP 0,50 s;
+  - Fast 4G: primer pintado 0,55 s, botones listos 0,59 s, LCP 0,96 s;
+  - Slow 4G: primer pintado 1,35 s, botones listos 1,39 s, LCP 1,99 s.
+  - Hilo principal bloqueado menos de 55 ms en total (tareas de más de 50 ms).
+
 ## Librerías para lo que viene
 
-En D-01 y D-02 no se agregó ninguna librería de animación ni 3D: alcanzó con CSS. Si más adelante hace falta:
+En D-01, D-02 y D-06 no se agregó ninguna librería de animación, rutas ni 3D: alcanzó con CSS, SVG y la View Transitions API. Si más adelante hace falta:
 
 - **`motion`** (ex Framer Motion, MIT) para transiciones entre pantallas y microanimaciones, si el CSS no alcanza. Respeta reducir movimiento con `useReducedMotion`.
 - **three.js** (MIT) con **@react-three/fiber** (MIT) solo si la pieza del inicio es 3D (por ejemplo, un teclado o un papel pautado que se curva). Siempre con **import dinámico** y solo en la compu o en celulares que lo aguanten; en el resto, y con reducir movimiento, una imagen SVG quieta.

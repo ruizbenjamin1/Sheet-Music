@@ -18,8 +18,12 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 
 ## Organización
 
-- `src/main.tsx`: arranca React e importa las tipografías (`@fontsource/fraunces` 600 y `@fontsource/atkinson-hyperlegible-next` 400/600/700, solo subconjunto latino; ver `docs/diseno.md`).
-- `src/App.tsx`: la app. Tres pantallas en un estado `screen`: `home` (subir), `reading` (progreso) y `score` (encabezado + partitura + barra del reproductor). Si el backend no responde muestra un aviso, pero igual se puede abrir un MusicXML o el ejemplo. Diseño de cada pantalla: ver "Pantallas (celular primero)".
+- `src/main.tsx`: arranca React e importa las tipografías (`@fontsource/fraunces` 600 y `@fontsource/atkinson-hyperlegible-next` 400/600/700, solo subconjunto latino; ver `docs/diseno.md`) y los estilos: `index.css` (tokens y pantallas de herramienta) y `shell.css` (navegación y secciones, D-06).
+- `src/App.tsx`: la app. Tres pantallas en un estado `screen`: `home` (las secciones, con la navegación), `reading` (progreso de la lectura) y `score` (encabezado + partitura + barra del reproductor). En `home`, la sección sale de la ruta (ver "Secciones y rutas (D-06)"). Si el backend no responde muestra un aviso, pero igual se puede abrir un MusicXML o el ejemplo. Diseño de cada pantalla: ver "Pantallas (celular primero)".
+- `src/lib/router.ts`: rutas con el hash (`#/descubrir`…), `navigate`, `goBack` y la transición entre secciones (D-06). Pruebas en `tests/router.test.ts`.
+- `src/components/AppShell.tsx`: la navegación (pestañas abajo en el celular, barra lateral desde 1024 px) y el contenido de la sección.
+- `src/components/HomeTab.tsx`, `Discover.tsx`, `LibraryTab.tsx`, `ProgressTab.tsx`: las cuatro secciones (D-06). `OpenPanel.tsx`: "Abrir una partitura" (panel y hoja `OpenSheet`). `cards.tsx`: encabezados de sección, fichas del catálogo, filas que se deslizan. `Cover.tsx`: tapas generadas (lógica en `lib/cover.ts`, pruebas en `tests/cover.test.ts`). `Menu.tsx`: el menú ⋯ (partitura y fichas). `icons.tsx`: todos los íconos.
+- `src/lib/progress.ts`: prácticas guardadas y sus cuentas (racha, días, mejor resultado por pieza); `src/lib/shelf.ts`: agrupar versiones fáciles, ordenar y buscar en Mis partituras, últimas abiertas, colecciones y recomendadas; `src/lib/format.ts`: fechas y saludo. Pruebas en `tests/progress.test.ts`, `tests/shelf.test.ts` y `tests/format.test.ts`.
 - `src/components/HeroScore.tsx`: la pieza animada del inicio y de la lectura (SVG + animaciones CSS, sin librerías; D-02). Ver `docs/diseno.md`, "Pantallas (D-02)".
 - `src/components/ScoreView.tsx`: dibuja un MusicXML con OSMD y expone la instancia (ver abajo). Se carga con `React.lazy` para no bajar OSMD hasta que hace falta. En modo corrección, tocar una nota la elige y la marca.
 - `src/components/EditBar.tsx`: barra de corrección (ver "Corrección").
@@ -328,10 +332,12 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.latencia` | entero 0–300 (ms, de fábrica `0`) | Latencia del teclado / adaptador que se compensa al practicar con tempo (E4-04) |
 | `partituras.mejores` | JSON (ver "Resultado al terminar") | Mejor resultado de cada partitura por modo y mano (E4-05) |
 | `partituras.digitacion` | `1` / `0` (de fábrica `0`) | Digitación en la partitura, el teclado y la práctica (E5-05) |
+| `partituras.recientes` | JSON (hasta 8 `RecentEntry`, ver `lib/shelf.ts`) | Últimas partituras abiertas, para "Seguí donde dejaste" (D-06) |
+| `partituras.nivel` | `fácil` / `intermedia` / `difícil` (de fábrica `fácil`) | Nivel de las recomendadas del inicio (D-06) |
 
 ## Guardado en el dispositivo (E2-05)
 
-Sin cuentas: todo queda en el navegador (IndexedDB), en este dispositivo. `lib/library.ts` usa IndexedDB a mano (sin librerías): base `partituras` (versión 2), almacén `scores` con clave `id` (y desde la versión 2, `explanations`: ver "Entender (E5-04)").
+Sin cuentas: todo queda en el navegador (IndexedDB), en este dispositivo. `lib/library.ts` usa IndexedDB a mano (sin librerías): base `partituras` (versión 3), almacén `scores` con clave `id` (desde la versión 2, `explanations`: ver "Entender (E5-04)"; desde la versión 3, `practice`: ver "Progreso (D-06)"). Subir de versión solo crea los almacenes que faltan (`onupgradeneeded`): lo guardado antes no se toca (prueba de la migración 2 → 3 en `tests/library.test.ts`).
 
 ```ts
 type SavedScore = {
@@ -348,7 +354,7 @@ type SavedScore = {
 }
 ```
 
-Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción quedó escrita), `getScore(id)` (o `null`), `listScores()` (resúmenes sin los XML, la más reciente primero, con `doubtfulCount`), `deleteScore(id)`, `musicXmlFilename(título)`, `cleanDoubtful(lista, compases?)` (con la cantidad de compases saca también los que no existen).
+Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción quedó escrita), `getScore(id)` (o `null`), `listScores()` (resúmenes sin los XML, la más reciente primero, con `doubtfulCount`, `originalId`, `easyLevel`, `easyTranspose` y `fromCatalog`), `deleteScore(id)`, `musicXmlFilename(título)`, `cleanDoubtful(lista, compases?)` (con la cantidad de compases saca también los que no existen).
 
 **Conexión perdida** (E2-13): si el navegador cierra la conexión solo (Safari al volver de segundo plano; evento `close`) o otra pestaña pide otra versión (`versionchange`), se olvida y la próxima operación abre una nueva. Si una operación falla porque la conexión estaba cerrada (`InvalidStateError`), se reabre y se prueba **una vez** más.
 
@@ -361,11 +367,11 @@ Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción qued
 - En el encabezado, debajo del título, aparece "Guardando…" / "Guardado" (verde) por 2,5 s en lugar del compositor. Si falla (lleno, modo privado), un aviso rojo arriba de la partitura pide descargar el MusicXML.
 - La primera vez se pide `navigator.storage.persist()` para que el navegador no lo borre si se queda sin espacio.
 
-**Inicio → "Tus partituras"**: solo si hay alguna. Lista (la más reciente primero) con título, compositor, fecha ("hoy, 14:32", "ayer, 9:05", "12 nov.") y, en ámbar, "N compases para revisar". Tocar abre la versión corregida con sus dudosos (sin historial de deshacer). El tacho borra con confirmación (`window.confirm`). Abajo: "Se guardan solo en este dispositivo y navegador." Con lista, el dibujo y el título del inicio se achican y la lista va debajo de los botones.
+**Mis partituras** (sección propia desde D-06): ver "Secciones y rutas (D-06)". Tocar una ficha abre la versión corregida con sus dudosos (sin historial de deshacer); borrar pide confirmación (`window.confirm`).
 
 **Descargar MusicXML**: en el menú **⋯** del encabezado. Nombre = título sin `\ / : * ? " < > |` ni caracteres de control, hasta 80 letras, `.musicxml` (si queda vacío, `partitura.musicxml`). En pantallas táctiles, si el navegador puede compartir archivos (`navigator.canShare({ files })`, el iPhone) abre la hoja de compartir ("Guardar en Archivos", etc.); si no, o en la compu (donde compartir abriría un diálogo en vez de bajarlo), descarga con un link (`<a download>` con un Blob `application/vnd.recordare.musicxml+xml`).
 
-**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado. Después: "Nombres en la partitura", "Notas: Do Re Mi | C D E" (ver "Nombres de notas"), "Digitación" con "Actualizar digitación" / "Quitar digitación sugerida" (ver "Digitación (E5-05)") y "Descargar MusicXML".
+**Menú ⋯** (`components/Menu.tsx`; si no entra en la pantalla se corre hacia adentro): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado. Después: "Nombres en la partitura", "Notas: Do Re Mi | C D E" (ver "Nombres de notas"), "Digitación" con "Actualizar digitación" / "Quitar digitación sugerida" (ver "Digitación (E5-05)") y "Descargar MusicXML".
 
 ## Compases dudosos (E2-06)
 
@@ -397,9 +403,9 @@ El navegador no tira error con un XML mal formado: `DOMParser` devuelve lo que p
 
 Se diseña para el celular (360–430 px) y se agranda para la compu. Probado con capturas a 375 × 812, 390 × 844 (iPhone emulado) y 1280 × 800, en claro y oscuro.
 
-- **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca arriba (`favicon.svg` + "Pauta" en Fraunces), la pieza animada (`components/HeroScore.tsx`, `.home-stage`; ver `docs/diseno.md`, "Pantallas (D-02)"), título "Sacale una foto a la partitura y **escuchala**" (subrayada con el lápiz rojo, `.pencil`) y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En celulares de menos de 700 px de alto la pieza y el título se achican; con "Tus partituras", la pieza baja a 250 px. En la compu (`min-width: 960px` y mouse): grilla de dos columnas, texto y botones a la izquierda, la pieza a la derecha; Descubrir y Tus partituras abajo a todo el ancho (Descubrir en dos columnas).
+- **Secciones** (Inicio, Descubrir, Mis partituras, Progreso): ver "Secciones y rutas (D-06)" y `docs/diseno.md`, "Arquitectura de información (D-06)". Los avisos (error al abrir, lectura cancelada) van arriba de la sección en la que se está (`.app-alerts`).
 - **Leyendo** (`Progress`): centrado, la misma pieza en modo lectura (`<HeroScore reading />`: sin teclado; una franja de luz recorre el papel y las notas aparecen a su paso), "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
-- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento; en el celular, mientras están los tres modos, el título no va en la barra sino grande arriba de la partitura, `.score-heading`, y se va con el scroll: así no se corta y los modos se reparten la barra; D-02), **Entender** (lamparita, E5-04), **Practicar** (notas) y **Corregir** (lápiz; se esconden mientras se corrige, se practica o se entiende; en el celular, el texto va abajo del ícono), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
+- **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (atrás en el historial: vuelve a la sección de la que se vino), título y compositor recortados con "…" (o "Guardado" por un momento; en el celular, mientras están los tres modos, el título no va en la barra sino grande arriba de la partitura, `.score-heading`, y se va con el scroll: así no se corta y los modos se reparten la barra; D-02), **Entender** (lamparita, E5-04), **Practicar** (notas) y **Corregir** (lápiz; se esconden mientras se corrige, se practica o se entiende; en el celular, el texto va abajo del ícono), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 
@@ -434,9 +440,9 @@ Se diseña para el celular (360–430 px) y se agranda para la compu. Probado co
 - Tiene que andar en el celular (ancho de 360 px) y en la compu.
 - Mensajes de error que digan qué pasó y qué hacer.
 
-## Descubrir (E6-03)
+## Descubrir (E6-03, D-06)
 
-Sección del inicio (`components/Discover.tsx`, lógica en `lib/catalog.ts`) con las partituras libres del catálogo (`GET /api/catalog`, ver `docs/omr.md`). Buscador (espera de 250 ms al tipear; el pedido anterior se cancela) y filtros de nivel Todas / Fácil / Intermedia / Difícil (botones de 44 px, `aria-pressed`). Cada pieza muestra título, compositor y años, tonalidad, compás, cantidad de compases, nivel y "Licencia: … · Fuente: …" con enlaces (`target="_blank"`, `rel="noopener noreferrer"`; solo http/https). Tocar una pieza baja el MusicXML (`GET /api/catalog/{id}`) y la abre por el mismo camino que "Probar un ejemplo" (`persist: false`: entra en "Tus partituras" con la primera corrección). Con la partitura abierta, el crédito (compositor, licencia y fuente) se ve arriba de la partitura (`ScoreScreen.credit`). Si el backend no responde: aviso "No pude cargar el catálogo…" y el resto del inicio sigue andando. Pruebas: `tests/catalog.test.ts`.
+Sección propia (`components/Discover.tsx`, lógica en `lib/catalog.ts` y `lib/shelf.ts`) con las partituras libres del catálogo. El catálogo entero se pide **una vez** (`loadCatalog()`, `GET /api/catalog`, ver `docs/omr.md`) y se comparte con las recomendadas del inicio; buscar y filtrar es en el dispositivo (`filterCatalog`: todas las palabras en título o compositor, sin tildes, nivel y compositor exacto; mismo criterio que el backend). Sin filtros: colecciones armadas con los datos (`collections`: Para empezar = fáciles, Piezas cortas = 26 compases o menos, Un paso más = intermedias, Desafíos = difíciles) en filas que se deslizan, y "Por compositor" (los que tienen 2 o más piezas; tocar uno filtra por él). Con búsqueda, nivel o compositor: grilla de resultados con "Ver todo" para limpiar. Cada ficha: tapa, título, compositor, nivel con puntitos y compases; en las intermedias y difíciles, "Versión fácil". Tocar una pieza baja el MusicXML (`GET /api/catalog/{id}`, la tapa muestra "abriendo") y la abre por el mismo camino que "Probar un ejemplo" (`persist: false`: entra en Mis partituras con la primera corrección; queda en "Seguí donde dejaste" con su id del catálogo). Con la partitura abierta, el crédito (compositor, licencia y fuente) se ve arriba de la partitura (`ScoreScreen.credit`). Si el backend no responde: aviso "No pude cargar el catálogo…" y el resto del inicio sigue andando. Pruebas: `tests/catalog.test.ts`.
 
 ## Versión fácil (E7-02)
 
@@ -446,4 +452,53 @@ Guardado (`lib/library.ts`, sin cambiar la versión de la base): `SavedScore` su
 
 ## Escrita a mano (E8-02)
 
-En el inicio, debajo de "Hasta 20 MB…", el interruptor "Está escrita a mano" (`role="switch"`, toda la fila tocable de 44 px o más; desde D-02 se dibuja como un switch de verdad —pista de 52 × 32 y botón— sobre el mismo checkbox, arranca apagado en cada visita, no se recuerda). Prendido avisa que tarda más (varios minutos por página) y que hay que revisar los compases dudosos. `readScore`/`uploadScore` mandan `handwritten=true` solo si está prendido; el 503 sin IA se muestra tal cual. Durante la lectura: "Leyendo escritura a mano: puede tardar varios minutos por página". Con más de 8 dudosos el aviso dice "Revisá N compases marcados en amarillo, de a uno" (la tira usa "N compases para revisar"). Pruebas en `tests/api.test.ts`.
+En el panel "Abrir una partitura" (inicio y hoja), debajo de los botones de foto y PDF, el interruptor "Está escrita a mano" (`role="switch"`, toda la fila tocable de 44 px o más; desde D-02 se dibuja como un switch de verdad —pista de 52 × 32 y botón— sobre el mismo checkbox, arranca apagado en cada visita, no se recuerda). Prendido avisa que tarda más (varios minutos por página) y que hay que revisar los compases dudosos. `readScore`/`uploadScore` mandan `handwritten=true` solo si está prendido; el 503 sin IA se muestra tal cual. Durante la lectura: "Leyendo escritura a mano: puede tardar varios minutos por página". Con más de 8 dudosos el aviso dice "Revisá N compases marcados en amarillo, de a uno" (la tira usa "N compases para revisar"). Pruebas en `tests/api.test.ts`.
+
+## Secciones y rutas (D-06)
+
+La app tiene cuatro secciones con navegación persistente y dos pantallas de herramienta (sin navegación). Mapa y razones: `docs/diseno.md`, "Arquitectura de información (D-06)".
+
+| Ruta | Pantalla |
+| --- | --- |
+| `#/` | Inicio |
+| `#/descubrir` | Descubrir |
+| `#/mis-partituras` | Mis partituras |
+| `#/progreso` | Progreso |
+| `#/partitura` | la partitura abierta (pantalla completa) |
+| `#/leyendo` | la lectura de una foto o un PDF |
+
+- **Rutas con el hash** (`lib/router.ts`, sin librerías): andan en `vite preview`, en desarrollo y en cualquier hosting estático sin configurar nada. `useSyncExternalStore(subscribeRoute, getRoute)`. Lo desconocido va al inicio.
+- **La pantalla manda en la URL** (efecto en `App.tsx`): abrir una partitura hace `navigate('#/partitura')` (deja la sección en el historial); la lectura, `#/leyendo`, y al terminar se **reemplaza** por `#/partitura` (atrás no vuelve a una lectura terminada). Si la partitura no se puede abrir o la lectura falla, `goBack`.
+- **La URL manda en la pantalla**: atrás del celular (o "Volver" del encabezado, que hace `history.back()`) desde la partitura vuelve a la sección y guarda lo pendiente (`leaveScore`); desde la lectura, la cancela. Entrar directo a `#/partitura` sin nada abierto (por ejemplo, al recargar) va al inicio (desde ahí, "Seguí donde dejaste").
+- **Scroll**: cada sección recuerda hasta dónde se bajó (al volver de una partitura se sigue ahí); tocar la sección en la que se está sube arriba de todo.
+- **Transición**: cambiar de sección pasa por `document.startViewTransition` (fundido corto, ver `shell.css`) con `flushSync`; sin View Transitions o con reducir movimiento, cambia directo. Si llega otra navegación antes de terminar, la anterior se saltea sin error.
+- **Navegación** (`AppShell.tsx`): un solo `<nav>` que en el celular es una barra de 4 pestañas abajo (64 px + zona segura; ícono en una pastilla que se abre en la elegida, `aria-current="page"`) y desde 1024 px una barra lateral de 248 px con la marca, "Abrir partitura" (abre la hoja) y las secciones (la elegida con la marca bermellón al costado). Son enlaces `<a href="#/…">` (se pueden abrir en otra pestaña), con la navegación manejada por la app.
+
+### Inicio
+
+- **Primera vez** (nada guardado, abierto ni practicado; mientras se lee la base no se muestra nada, así no salta): marca, la pieza animada (`HeroScore`), "Sacale una foto a la partitura y escuchala", el panel "Abrir una partitura" y "Para empezar a tocar" (recomendadas). En la compu, dos columnas (texto y panel / pieza).
+- **Tablero**: saludo según la hora ("Buen día" / "Buenas tardes" / "Buenas noches") y una línea según la racha. **Seguí donde dejaste** (`partituras.recientes`, se actualiza al abrir una partitura y cuando se guarda por primera vez; se saltean las guardadas que se borraron): tapa, título, compositor, "abierta hoy, 14:32", el mejor resultado con barra y cantidad de prácticas (o "Todavía no la practicaste") y "Seguir". Al lado (compu) o abajo (celular), el panel **Abrir una partitura**; **Tu semana** (los últimos 7 días, hoy con anillo bermellón, racha y "Ver progreso", solo si hay prácticas); **Abiertas hace poco** (las otras recientes) y **Recomendadas para vos** con chips de nivel (`partituras.nivel`; `recommend`: las de ese nivel que no se abrieron ni se guardaron, de la más fácil a la más difícil).
+- **Abrir una partitura** (`OpenPanel`): en pantallas táctiles "Sacar una foto" (64 px) y "Elegir foto o PDF"; en la compu una zona punteada "Elegir una foto o un PDF, o arrastralo hasta acá" (también se puede soltar un archivo sobre todo el panel: `.musicxml`/`.xml`/`.mxl` van como MusicXML, lo demás se lee). Después el interruptor de manuscrita, y "Abrir MusicXML" y "Probar un ejemplo" como baldosas (una abajo de la otra si el panel mide menos de 470 px, con `@container`). El aviso de servidor caído va adentro del panel. `OpenSheet`: el mismo panel en una hoja (abajo en el celular, diálogo centrado en la compu; Esc o tocar afuera la cierra).
+
+### Mis partituras
+
+Grilla de fichas con tapa (`LibraryTab.tsx`): título, compositor · fecha, "N compases para revisar" en ámbar y, abajo, las versiones fáciles como chips ("Fácil 1 · otra tonalidad") que abren esa versión. `groupShelf` pone cada versión bajo su original (si la original se borró, la versión queda sola). Buscar (todas las palabras, sin tildes) y ordenar Recientes / Título (`Intl.Collator('es')`, con números en orden). Menú ⋯ de cada ficha: Abrir, Versión fácil… (el diálogo de siempre, armado desde lo guardado), Borrar la versión fácil N y Borrar (avisa que las versiones quedan guardadas aparte). "Abrir" arriba a la derecha abre la hoja. Sin nada guardado, estado vacío con "Abrir una partitura" y "Ver el catálogo".
+
+## Progreso (D-06)
+
+Cada práctica terminada con algo para contar (Esperar o Con tempo, entera o un rango) se guarda en el almacén `practice` (clave automática, índice `at`; se guardan hasta 2000 y después se borran las más viejas). `PracticeBar` llama a `onResult` una vez por final; `App.tsx` le agrega la pieza:
+
+```ts
+type PracticeRecord = {
+  at: number; key: string             // fecha y scoreKey del MusicXML original (la misma pieza aunque se corrija)
+  title: string; composer: string
+  ref: { kind: 'saved' | 'catalog'; id: string } | { kind: 'sample' } | null  // para volver a abrirla
+  mode: 'wait' | 'tempo'; hands: 'both' | 'right' | 'left'
+  percent: number; correct: number; wrong: number
+  onTime?: number; early?: number; late?: number; missed?: number; speed?: number  // con tempo
+  whole: boolean; first: number; last: number   // compases practicados, desde 1
+}
+```
+
+La sección (`ProgressTab.tsx`, cuentas en `lib/progress.ts`, todo con datos reales): **racha** (días seguidos hasta hoy; si hoy no practicó pero ayer sí, sigue viva y dice "Practicá hoy para seguirla"), días practicados, prácticas y piezas; **Últimas 12 semanas** (calendario de columnas lunes a domingo, más oscuro con más prácticas, hoy con borde bermellón); **Tus piezas** (mejor porcentaje con barra, prácticas, última vez y mejor precisión de tiempo si practicó con tempo; ▶ la abre, o "No está guardada" si no se puede) y **Últimas prácticas** (porcentaje en un círculo verde ≥ 90, azul ≥ 70 o bermellón, modo y mano, entera o "compases 3 a 8", fecha, bien / equivocadas / faltaron y "% a tiempo" = a tiempo sobre tocadas). Sin prácticas: estado vacío con "Elegir algo para practicar" (va a Descubrir). El mejor resultado por modo y mano de la tarjeta del final (E4-05) sigue aparte en `partituras.mejores`.
+

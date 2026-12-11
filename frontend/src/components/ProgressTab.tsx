@@ -167,6 +167,8 @@ function Calendar({ days }: { days: ProgressSummary['calendar'] }) {
   const pad = (first.getDay() + 6) % 7
   const cells: (ProgressSummary['calendar'][number] | null)[] = [...Array(pad).fill(null), ...days]
   const weeks: (typeof cells)[] = []
+  // Y que la última semana tenga sus 7 lugares (los días que faltan, vacíos).
+  while (cells.length % 7 !== 0) cells.push(null)
   for (let i = 0; i < cells.length; i += 7) weeks.push(cells.slice(i, i + 7))
   const practiced = days.filter((d) => d.sessions > 0).length
   return (
@@ -176,7 +178,7 @@ function Calendar({ days }: { days: ProgressSummary['calendar'] }) {
         style={{ gridTemplateColumns: `14px repeat(${weeks.length}, minmax(0, 1fr))` }}
         role="img" aria-label={`${plural(practiced, 'día', 'días')} con práctica en las últimas 12 semanas.`}>
         <div className="calendar-days" aria-hidden="true">
-          {['L', '', 'M', '', 'V', '', 'D'].map((d, i) => (
+          {['', 'L', '', 'M', '', 'V', '', 'D'].map((d, i) => (
             <span key={i}>{d}</span>
           ))}
         </div>

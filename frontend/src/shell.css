@@ -832,7 +832,7 @@
 
 .card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(120px, 40vw), 1fr));
   gap: var(--space-6) var(--space-4);
   margin: 0;
   padding: 0;
@@ -880,6 +880,12 @@
 .card-menu > .icon-btn:focus-visible {
   outline-color: var(--paper);
   box-shadow: 0 0 0 5px var(--accent);
+}
+
+/* La ficha con el menú abierto va arriba de las vecinas (cada ficha anima su entrada y arma su capa). */
+.card-grid > li:has(.menu-pop) {
+  position: relative;
+  z-index: 5;
 }
 
 .card-menu .menu-pop {
@@ -1900,15 +1906,16 @@
 
 .calendar-grid {
   display: grid;
+  grid-auto-flow: column;
+  grid-template-rows: 16px repeat(7, auto);
   gap: 4px;
   max-width: 520px;
 }
 
+/* Semanas y nombres de los días van directo en la grilla del calendario (así las filas coinciden). */
 .calendar-days,
 .calendar-week {
-  display: grid;
-  grid-template-rows: 16px repeat(7, auto);
-  gap: 4px;
+  display: contents;
 }
 
 .calendar-days span {
@@ -1917,10 +1924,6 @@
   color: var(--muted);
   font-size: var(--fs-2xs);
   line-height: 1;
-}
-
-.calendar-days span:first-child {
-  grid-row: 2;
 }
 
 .calendar-month {
@@ -1957,6 +1960,18 @@
 
 .calendar-cell[data-today] {
   box-shadow: 0 0 0 2px var(--brand);
+}
+
+@media (min-width: 720px) {
+  .calendar {
+    width: fit-content;
+    max-width: 100%;
+    padding: var(--space-5) var(--space-6);
+  }
+
+  .calendar-grid {
+    width: min(520px, 100%);
+  }
 }
 
 .calendar-legend {
