@@ -50,3 +50,26 @@ Ver [`docs/pruebas.md`](docs/pruebas.md).
 ## Probar desde el celular
 
 Con el celular en la misma red WiFi que la compu, levantá la app web con `npm run dev -- --host` y abrí en el celular `http://<IP de la compu>:5173` (la IP sale en la consola de Vite). Si Windows pregunta por el firewall, permitilo en redes privadas.
+
+## Probar MIDI y micrófono desde el celular
+
+El teclado MIDI y el micrófono solo andan en una página segura (https). `npm run dev -- --host` es http, así que para eso usá esta otra forma:
+
+1. Levantá el backend como siempre (Terminal 1).
+2. En la Terminal 2:
+
+   ```powershell
+   cd frontend
+   npm run dev:https
+   ```
+
+3. Fijate la IP de la compu: en la consola de Vite, la línea `Network` (por ejemplo `https://192.168.100.6:5173/`). Si no aparece, escribí `ipconfig` en PowerShell y buscá "Dirección IPv4" de tu WiFi o Ethernet.
+4. En el celular (en la misma WiFi), abrí `https://<IP de la compu>:5173`. Ojo: es **https**, no http.
+5. El celular va a avisar que la conexión no es privada. Es normal: el certificado lo hace la compu sola y no lo firma nadie conocido. Para seguir:
+   - **Android (Chrome):** "Configuración avanzada" → "Continuar a … (no seguro)".
+   - **iPhone (Safari):** "Mostrar detalles" → "visitar este sitio web" → confirmá.
+6. Si Windows pregunta por el firewall, permitilo en redes privadas.
+
+Para el teclado MIDI en el celular hace falta Android con Chrome y un adaptador USB-MIDI con cable OTG. **El iPhone no tiene MIDI en el navegador**: ahí usá el micrófono.
+
+`npm run dev` sigue igual que siempre (http, solo en la compu). No corras los dos a la vez: si el puerto 5173 está ocupado, Vite usa el siguiente (5174) y lo muestra en la consola. El certificado se arma solo la primera vez y se guarda en `frontend/node_modules/.vite/basic-ssl/` (no se sube a git; dura 30 días y después se renueva solo, así que el celular puede volver a avisar).

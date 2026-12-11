@@ -44,3 +44,14 @@ test('setPref: sin localStorage, vale en memoria', () => {
   setPref('prueba.sin', '0')
   assert.equal(readPref('prueba.sin'), '0')
 })
+
+test('parseNumberPref: entero entre los límites, y lo de fábrica si no es número (E4-04)', async () => {
+  const { parseNumberPref } = await import('../src/lib/prefs.ts')
+  assert.equal(parseNumberPref(null, 0, 0, 300), 0)
+  assert.equal(parseNumberPref('', 0, 0, 300), 0)
+  assert.equal(parseNumberPref('abc', 40, 0, 300), 40)
+  assert.equal(parseNumberPref('120', 0, 0, 300), 120)
+  assert.equal(parseNumberPref('42.6', 0, 0, 300), 43)
+  assert.equal(parseNumberPref('900', 0, 0, 300), 300)
+  assert.equal(parseNumberPref('-5', 0, 0, 300), 0)
+})

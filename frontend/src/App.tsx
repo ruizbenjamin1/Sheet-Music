@@ -15,6 +15,7 @@ import EditBar from './components/EditBar'
 import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
+import PracticeBar from './components/PracticeBar'
 import { getHealth, readScore, type JobStatus } from './lib/api'
 import { downloadMusicXml } from './lib/download'
 import {
@@ -28,9 +29,20 @@ import {
   type SavedScore,
   type ScoreSummary,
 } from './lib/library'
-import { disposePiano } from './lib/piano'
+import { unlockAppleAudio } from './lib/audioUnlock'
+import { connectMic } from './lib/micInput'
+import { connectMidi } from './lib/noteInput'
+import { disposePiano, ensureRunning, stopAudio, toneIfLoaded } from './lib/piano'
 import { NAME_STYLES } from './lib/noteNames'
-import { KEYBOARD_PREF, NAME_STYLE_PREF, SCORE_NAMES_PREF, useFlagPref, usePref } from './lib/prefs'
+import {
+  KEYBOARD_PREF,
+  NAME_STYLE_PREF,
+  PRACTICE_INPUT_PREF,
+  readPref,
+  SCORE_NAMES_PREF,
+  useFlagPref,
+  usePref,
+} from './lib/prefs'
 import {
   applyEdit,
   checkMusicXml,
@@ -45,6 +57,7 @@ import {
 } from './lib/scoreEdit'
 import { scoreKey, useScorePrefs } from './lib/scorePrefs'
 import { useEditAudio } from './lib/useEditAudio'
+import type { ErrorMeasure } from './components/ScoreView'
 
 // OSMD pesa bastante: se baja recién cuando hay una partitura para mostrar.
 const ScoreView = lazy(() => import('./components/ScoreView'))
@@ -209,6 +222,12 @@ export default function App() {
   const previewRef = useRef<number | null>(null)
   // Fuera de Corregir: se tocó un compás para que el reproductor empiece desde ahí.
   const [startAt, setStartAt] = useState<StartRequest | null>(null)
+  // Desde qué compás empieza ahora el reproductor (lo avisa `Player`); la práctica arranca ahí.
+  const [playerStart, setPlayerStart] = useState<number | null>(null)
+  // Práctica (E4-03): un modo como Corregir. La barra de abajo es la de práctica.
+  const [practicing, setPracticing] = useState(false)
+  const [practiceFrom, setPracticeFrom] = useState(0)
+  const [practiceErrors, setPracticeErrors] = useState<readonly ErrorMeasure[]>([])
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
@@ -310,6 +329,8 @@ export default function App() {
     const cleaned = current.cleaned || (original.ok && original.cleaned) || !original.ok
     setMeta({ title: '', composer: '', loaded: false })
     setEditing(false)
+    setPracticing(false)
+    setPracticeErrors([])
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -571,6 +592,8 @@ export default function App() {
     setDownloadError(null)
     setZoom(1)
     setEditing(false)
+    setPracticing(false)
+    setPracticeErrors([])
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -613,9 +636,55 @@ export default function App() {
     editAudio.playFrom(selectedNote ? selectedNote.measure : 0)
   }
 
-  /** Fuera de Corregir: tocar un compás pone el cursor ahí y el reproductor empieza desde ese compás. */
+  /**
+   * Fuera de Corregir: tocar un compás pone el cursor ahí y el reproductor empieza desde ese compás.
+   * Practicando, se practica desde ese compás.
+   */
   function handleMeasureTap(measure: number) {
+    if (practicing) {
+      // Practicando, la sesión vuelve a empezar desde ahí (en un efecto, ya fuera del toque): el
+      // AudioContext se retoma acá, dentro del toque, por si el celular lo frenó (E4-13).
+      const tone = toneIfLoaded()
+      if (tone && tone.getContext().state !== 'running') {
+        ensureRunning(tone).catch(() => {
+          /* la sesión lo vuelve a intentar y avisa si no anda */
+        })
+      }
+      setPracticeFrom(measure)
+      return
+    }
     setStartAt((s) => ({ measure, seq: (s?.seq ?? 0) + 1 }))
+  }
+
+  // ---------- Práctica (E4-03) ----------
+
+  /** "Practicar": frena el reproductor y cambia la barra de abajo. Desde el compás elegido para reproducir. */
+  function startPracticing() {
+    const tone = toneIfLoaded()
+    if (tone) stopAudio(tone)
+    // Con el teclado MIDI o el micrófono recordado, el permiso se pide en este clic (el micrófono
+    // entra por el AudioContext: se arranca acá también, así el medidor anda en las opciones).
+    const remembered = readPref(PRACTICE_INPUT_PREF)
+    if (remembered === 'midi') void connectMidi()
+    if (remembered === 'mic') {
+      if (tone) {
+        unlockAppleAudio()
+        ensureRunning(tone).catch(() => {
+          /* "Empezar" lo vuelve a intentar y avisa */
+        })
+      }
+      void connectMic()
+    }
+    setMenuOpen(false)
+    setPracticeFrom(playerStart ?? 0)
+    setPracticeErrors([])
+    setStartAt(null)
+    setPracticing(true)
+  }
+
+  function stopPracticing() {
+    setPracticing(false)
+    setPracticeErrors([])
   }
 
   function handleEdit(op: EditOp) {
@@ -796,7 +865,7 @@ export default function App() {
       </>
     )
     return (
-      <div className={`score-screen${editing ? ' is-editing' : ''}`}>
+      <div className={`score-screen${editing ? ' is-editing' : ''}${practicing ? ' is-practicing' : ''}`}>
         <header className="topbar">
           <div className="topbar-inner">
             <button type="button" className="icon-btn" onClick={goHome} aria-label="Volver y abrir otra partitura">
@@ -810,11 +879,27 @@ export default function App() {
                 </p>
               )}
             </div>
-            {!editing && (
-              <button type="button" className="btn btn-quiet topbar-edit" onClick={startEditing} disabled={!osmd}>
-                <PencilIcon />
-                <span>Corregir</span>
-              </button>
+            {!editing && !practicing && (
+              <>
+                <button
+                  type="button"
+                  className="btn btn-quiet topbar-mode"
+                  onClick={startPracticing}
+                  disabled={!osmd}
+                >
+                  <PracticeIcon />
+                  <span>Practicar</span>
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-quiet topbar-mode topbar-edit"
+                  onClick={startEditing}
+                  disabled={!osmd}
+                >
+                  <PencilIcon />
+                  <span>Corregir</span>
+                </button>
+              </>
             )}
             <div className="zoom zoom-inline" role="group" aria-label="Tamaño de la partitura">
               {zoomButtons}
@@ -867,7 +952,7 @@ export default function App() {
               {downloadError}
             </p>
           )}
-          {!editing && doubtful.length > 0 && (
+          {!editing && !practicing && doubtful.length > 0 && (
             <div className="alert alert-doubt" role="status">
               <p>
                 <strong>
@@ -875,7 +960,7 @@ export default function App() {
                     ? 'La lectura no está segura de 1 compás.'
                     : `La lectura no está segura de ${doubtful.length} compases.`}
                 </strong>{' '}
-                {doubtful.length === 1 ? 'Revisalo: está' : 'Revisalos: están'} marcados en amarillo.
+                {doubtful.length === 1 ? 'Revisalo: está marcado en amarillo.' : 'Revisalos: están marcados en amarillo.'}
               </p>
               <div className="doubt-actions">
                 <button
@@ -928,12 +1013,19 @@ export default function App() {
               selected={selected}
               onSelect={handleSelect}
               doubtful={doubtfulMeasures}
+              errorMeasures={practicing ? practiceErrors : undefined}
               onMeasureTap={editing ? undefined : handleMeasureTap}
               noteNames={scoreNames ? nameStyle : null}
             />
           </Suspense>
 
-          {!editing && osmd && <p className="score-hint">Tocá un compás para que el reproductor empiece desde ahí.</p>}
+          {!editing && osmd && (
+            <p className="score-hint">
+              {practicing
+                ? 'Tocá un compás para practicar desde ahí.'
+                : 'Tocá un compás para que el reproductor empiece desde ahí.'}
+            </p>
+          )}
           <PianoCredits />
         </main>
 
@@ -1012,6 +1104,23 @@ export default function App() {
               )
             }
           />
+        ) : practicing ? (
+          <PlayerBar className="practice-bar" label="Práctica">
+            <PracticeBar
+              osmd={osmd}
+              notes={piece.notes}
+              fifths={piece.fifths}
+              nameStyle={nameStyle}
+              initialHands={scorePrefs.hands}
+              speed={scorePrefs.speed}
+              fromMeasure={practiceFrom}
+              onFromMeasureChange={setPracticeFrom}
+              onErrorMeasures={setPracticeErrors}
+              scoreKey={prefsKey}
+              touch={touch}
+              onDone={stopPracticing}
+            />
+          </PlayerBar>
         ) : (
           <PlayerBar>
             <div className="player-tools">
@@ -1033,6 +1142,7 @@ export default function App() {
               hands={scorePrefs.hands}
               speed={scorePrefs.speed}
               onSpeedChange={(speed) => updateScorePrefs({ speed })}
+              onStartChange={setPlayerStart}
             />
           </PlayerBar>
         )}
@@ -1146,10 +1256,18 @@ export default function App() {
 }
 
 /**
- * Barra fija de abajo con el teclado y el reproductor. Mide su alto y lo pone en `--bar-h`
- * (la partitura deja ese lugar abajo; el teclado y la velocidad la agrandan).
+ * Barra fija de abajo con el teclado y el reproductor (o la de práctica, E4-03). Mide su alto y lo
+ * pone en `--bar-h` (la partitura deja ese lugar abajo; el teclado y la velocidad la agrandan).
  */
-function PlayerBar({ children }: { children: ReactNode }) {
+function PlayerBar({
+  children,
+  className = '',
+  label = 'Reproducción',
+}: {
+  children: ReactNode
+  className?: string
+  label?: string
+}) {
   const ref = useRef<HTMLElement>(null)
   useEffect(() => {
     const el = ref.current
@@ -1165,7 +1283,7 @@ function PlayerBar({ children }: { children: ReactNode }) {
     }
   }, [])
   return (
-    <section className="player-bar" aria-label="Reproducción" ref={ref}>
+    <section className={`player-bar ${className}`.trim()} aria-label={label} ref={ref}>
       {children}
     </section>
   )
@@ -1339,6 +1457,16 @@ function PencilIcon() {
     <Icon>
       <path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16Z" />
       <path d="M13.5 6.5l4 4" />
+    </Icon>
+  )
+}
+
+function PracticeIcon() {
+  return (
+    <Icon>
+      <path d="M9 17.5V5.5l10-2v12" />
+      <circle cx="6.5" cy="17.5" r="2.5" />
+      <circle cx="16.5" cy="15.5" r="2.5" />
     </Icon>
   )
 }

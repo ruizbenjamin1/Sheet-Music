@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "dev:https": "vite --mode https --host",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
     "test": "node --test \"tests/**/*.test.ts\"",
@@ -14,12 +15,13 @@
     "opensheetmusicdisplay": "^2.3.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tone": "^15.1.22"
+    "tone": "15.1.22"
   },
   "devDependencies": {
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-basic-ssl": "2.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "@xmldom/xmldom": "0.9.12",
     "fake-indexeddb": "6.2.8",

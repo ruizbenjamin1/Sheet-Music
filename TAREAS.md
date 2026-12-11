@@ -12,7 +12,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 1 | MVP: subir, leer, ver y tocar | 25 | 24 | Cerrada (E1-13 se decide antes de publicar) |
 | 2 | Corregir (adelantada por pedido de Benjamin) | 13 | 12 | Cerrada (falta la prueba de Benjamin, E2-07) |
 | 3 | Aprender | 11 | 10 | Cerrada (falta la prueba de Benjamin, E3-08) |
-| 4 | Practicar (MIDI) | — | — | Pendiente |
+| 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
 | 5 | Entender (IA) | — | — | Pendiente |
 | 6 | Descubrir (catálogo) | — | — | Pendiente |
 | 7 | Simplificar | — | — | Pendiente |
@@ -110,7 +110,26 @@ Decisiones tomadas por defecto (2026-12-03, Benjamin puede cambiarlas): mano der
 - [ ] **E3-08** `[yo]` (no bloquea el cierre) Benjamin prueba en el celular (http://192.168.100.6:5173) con el ejemplo y una partitura suya y cuenta si se entiende.
 
 ## Etapa 4 — Practicar (MIDI)
-Modo práctica con el teclado por Web MIDI: la app espera la nota correcta, marca errores y mide el tempo. El Casio CT-670 necesita un adaptador USB-MIDI (DIN de 5 pines). Se puede adelantar si Benjamin consigue el adaptador.
+
+Objetivo: tocar la pieza con el teclado de verdad y que la app escuche: espera la nota correcta, marca los errores y mide el tempo.
+
+Datos (2026-12-10): el Casio CT-670 sale por MIDI DIN de 5 pines, así que necesita un adaptador USB-MIDI. Web MIDI anda en Chrome y Edge (compu y Android) pero **no en Safari ni en el iPhone**; en el iPhone la entrada es el micrófono. Web MIDI y el micrófono solo andan en `localhost` o con HTTPS: para el celular en la red de casa hace falta HTTPS en desarrollo.
+
+Decisiones tomadas por defecto (2026-12-10, Benjamin puede cambiarlas): dos modos, **Esperar** (la app no avanza hasta que tocás la nota o el acorde entero de la mano elegida; una nota equivocada se marca pero no frena) y **Con tempo** (el cursor avanza solo, con cuenta de entrada y metrónomo, y cada nota se califica: a tiempo, temprano, tarde, faltó o equivocada). Con micrófono, en los acordes alcanza con cualquier nota del paso (cambió en E4-11; antes era la más aguda). Con el teclado MIDI la app no hace sonar el piano (suena el Casio); con el teclado en pantalla, sí.
+
+- [x] **E4-01** `[audio]` Entrada de notas (`lib/noteInput.ts`): una sola interfaz de "nota apretada / soltada" con tres fuentes: teclado MIDI (Web MIDI, pedir permiso, elegir el dispositivo, enchufar y desenchufar sin recargar, ignorar canal 10 y velocity 0 = soltar), teclado en pantalla y teclado de la compu (para probar sin el Casio). Mensajes claros en español si el navegador no tiene MIDI (iPhone, Safari) o si no hay nada enchufado. Pruebas con un MIDI simulado.
+- [x] **E4-02** `[audio]` Modo Esperar (lógica pura con pruebas): recorre los pasos de `extractScore` de la mano elegida (Las dos / Derecha / Izquierda), espera las notas del paso (acorde: todas apretadas a la vez, sin importar el orden), avanza el cursor, cuenta aciertos y notas equivocadas por compás, y la mano que no se practica puede sonar sola de acompañamiento (opcional). Desde un compás elegido y repetir un rango de compases.
+- [x] **E4-03** `[ui]` Pantalla de práctica: botón "Practicar" en la partitura; elegir entrada, mano y modo; el teclado animado muestra la(s) próxima(s) tecla(s) a tocar, lo que se aprieta (verde bien, rojo mal) y se puede tocar con el dedo (es el teclado en pantalla de E4-01). Las notas equivocadas se marcan en la partitura. Entra en 360 px.
+- [x] **E4-04** `[audio]` Modo Con tempo: cuenta de entrada de un compás, metrónomo que se puede apagar, el cursor avanza a la velocidad elegida y cada nota se califica (ventana de tiempo que se agranda a velocidades lentas). Mide el tempo real al que tocaste. La latencia del teclado/adaptador se puede compensar.
+- [x] **E4-05** `[ui]` Resultado al terminar: porcentaje de notas bien, a tiempo / temprano / tarde / faltaron, tempo medido, compases con más errores pintados en la partitura y botón "Practicar estos compases". Se guarda el mejor resultado por partitura (en el dispositivo).
+- [x] **E4-06** `[audio]` Micrófono como entrada: detectar la altura de lo que suena (una nota por vez, algoritmo propio sin librerías de licencia dudosa), con aviso de que los acordes no se detectan bien (se pide la nota más aguda). Probado con grabaciones de piano generadas con el sampler.
+- [x] **E4-07** `[ui]` HTTPS en desarrollo para probar MIDI y micrófono desde el celular (`npm run dev:https`, certificado propio) y los pasos en `README.md`.
+- [x] **E4-11** `[audio]` Con micrófono un paso cuenta con cualquier nota del paso de la(s) mano(s) practicada(s) (el detector no da la más aguda de un acorde y con "Las dos" el modo Esperar se trababa); equivocada = una altura que no está en el paso. Con tempo, lo mismo por momento. Sacar el aviso de "Las dos" si deja de hacer falta.
+- [x] **E4-12** `[audio]` Corrección de pruebas y auditoría: (1) Con tempo y "Las dos", la misma altura en las dos manos sale como "faltó" (una sola nota esperada por altura en cada paso); (2) Con tempo, tocar un compás mientras se practica a veces saltea la cuenta y marca faltantes falsos (un evento viejo del Transport cae en la sesión nueva); (3) carrera con la sesión de audio del iPhone al cambiar rápido de entrada con micrófono, y `unlockAppleAudio` que pisa `play-and-record`; (4) "Otra vez" / tocar un compás sin `ensureRunning`; (5) prueba del respaldo sin `_nativeAudioContext`; (6) detector sin NaN con bloques vacíos; (7) código muerto de las sesiones.
+- [x] **E4-13** `[ui]` Corrección de pruebas y auditoría: "Empezar" usa opciones viejas si se cambian mientras carga; "Toda la pieza" y "Desde el principio" a 44 px; barra de opciones con scroll en pantallas bajas (360 × 600); cambiar de entrada deja de escuchar el MIDI; esconder el aviso de dudosos mientras se practica y "está marcado(s)"; mensaje de MIDI sin HTTPS que diga qué hacer; código muerto de la pantalla.
+- [x] **E4-08** `[test]` Pruebas de la etapa (automáticas + práctica completa con MIDI simulado, teclado en pantalla y micrófono simulado, a 360/390/1280 px).
+- [x] **E4-09** `[test]` Auditoría de la etapa.
+- [ ] **E4-10** `[yo]` (no bloquea el cierre; todavía no tiene el adaptador) Benjamin consigue el adaptador USB-MIDI, enchufa el Casio a la compu y practica en Chrome; y prueba el micrófono en el celular.
 
 ## Etapa 5 — Entender (IA)
 Explicación con IA a partir del MusicXML y digitación sugerida (pianoplayer). Falta definir qué LLM y presupuesto.

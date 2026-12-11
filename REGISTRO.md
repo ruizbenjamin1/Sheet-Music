@@ -13,12 +13,66 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
 | 3 | 2026-12-03 | OK: pytest 154/154, npm test 87/87, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada con correcciones: 0 bloqueantes, 4 a corregir | E3-09 a E3-11 | Sin PR: fusión local en `main` |
 | 2 | 2026-11-21 | OK: pytest 154/154, npm test 45/45, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con espía de audio | Aprobada: 0 bloqueantes, 3 a corregir | E2-11 a E2-13 | Sin PR: fusión local en `main` |
 | 1 | 2026-11-20 | OK: pytest 140/140, lint, build, humo, manual a 360/390/1280 px claro y oscuro; lectura real con IA 16/16 compases | Aprobada: 0 bloqueantes; 1 de seguridad a corregir (lectura de archivos de la IA) | E1-14 a E1-16, E1-26, E1-27 | Sin PR: fusión local en `main` |
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E4-12 y E4-13 — Correcciones de las pruebas y la auditoría de la Etapa 4  (2026-12-10)
+- Audio: misma altura en las dos manos con tempo = una sola nota esperada; eventos viejos del Transport ignorados al volver a empezar (0 fallas en 24 corridas, antes 4 de 16); sesión de audio del iPhone sin carreras con el micrófono; `restart` reanuda el audio y avisa si queda frenado; respaldo sin `_nativeAudioContext` con pruebas; `tone` fijado en 15.1.22; detector sin NaN; base común `PracticeSession` y código muerto borrado.
+- Pantalla: opciones apagadas mientras carga; "Toda la pieza" y "Desde el principio" a 44 px; barra de opciones con scroll en pantallas bajas; cambiar de entrada suelta el MIDI; aviso de dudosos escondido al practicar y en singular/plural; mensajes sin HTTPS que dicen qué hacer; aviso "El sonido se frenó" con "Seguir".
+- Pruebas otra vez: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas (4 moderadas de workbox-build, como antes).
+
+### E4-08 y E4-09 — Pruebas y auditoría de la Etapa 4  (2026-12-10)
+- Pruebas: pytest 154/154, npm test 199/199, lint, build, npm audit sin altas (4 moderadas de workbox-build, como antes); humo por http y https (también por la IP). Manual en Chromium a 360/390/1280 px claro y oscuro: las tres entradas, los dos modos, las tres manos, resultado, mejor resultado, salidas limpias y casos de error OK. Fallas: Con tempo, tocar un compás practicando a veces saltea la cuenta (6 de 16); a 360 × 600 la barra de opciones no entra.
+- Auditoría: aprobada con correcciones, 0 bloqueantes; 4 a corregir (misma altura en las dos manos con tempo, opciones viejas al empezar, sesión de audio del iPhone con micrófono, botones de 36 px) y sugerencias. → E4-12 y E4-13.
+
+### E4-11 — Micrófono: una nota por momento  (2026-12-10)
+- `chordMode: 'top'` pasa a `'any'`: con micrófono un paso cuenta con cualquier nota del paso de las manos practicadas (también con "Las dos"); equivocada = altura que no está en el paso (incluida la octava de una nota del paso). Con tempo, cada momento es una nota esperada con sus alturas posibles; con micrófono el resultado cuenta momentos.
+- npm test 199/199, lint y build OK; con micrófono simulado y una Oda con acordes en "Las dos": Esperar 30/30 y Con tempo 30/30 a tiempo.
+
+### E4-06 — Micrófono como entrada  (2026-12-10)
+- `lib/micPitch.ts`: detector propio McLeod (MPM), bloques de 2048 cada 512, claridad ≥ 0,8, volumen sobre el ruido de fondo, ataque por subida de 6 dB, 3 análisis coincidentes, notas repetidas y saltos de octava sin ataque ignorados. `lib/micInput.ts`: getUserMedia sin eco/ruido/ganancia, AudioWorklet, notas con fuente `'mic'`, mensajes en español, libera el micrófono al salir.
+- En la práctica: entrada "Micrófono" con medidor y "Escucho: Sol4", aviso de acordes y de auriculares, acompañamiento con micrófono apagado de fábrica (preferencia aparte); la app no hace sonar lo detectado.
+- Medido: Salamander Do2–Do7 119/122 (fallan repeticiones suaves de graves), demora 45–73 ms; con micrófono simulado, Esperar 30/30 y Con tempo 30/30 a tiempo. Límites: de La1 a Re7; acordes no dan la nota más aguda.
+- npm test 197/197, lint y build OK.
+
+### E4-05 — Resultado al terminar  (2026-12-10)
+- Tarjeta de resultado: porcentaje (Esperar: bien / (bien + equivocadas); Con tempo: tocadas / (esperadas + equivocadas), redondeado hacia abajo), desglose, tempo medido, los 3 compases con más errores y compases pintados con rojo más fuerte según errores. "Practicar estos compases" (hasta 8 compases, la ventana con más errores) con Repetir.
+- Mejor resultado por partitura, modo y mano en el dispositivo (`partituras.mejores`, solo con la pieza entera). Opciones de Con tempo compactadas con "Ajustes ▾" (375 px a 360 px de ancho, antes ~550).
+- npm test 168/168, lint y build OK; probado en Chromium a 360 y 1280 px claro y oscuro con MIDI simulado y recarga.
+- Pendiente: con Repetir la práctica no termina y no muestra resultado del rango; "Toda la pieza" mide 36 px; no se pueden borrar los mejores.
+
+### E4-07 — HTTPS en desarrollo  (2026-12-10)
+- `npm run dev:https` (`vite --mode https --host`, puerto 5173) con `@vitejs/plugin-basic-ssl` 2.3.0 (MIT, sin dependencias), solo en ese modo: `npm run dev` y `vite preview` no cambian. El certificado se arma solo en `node_modules/.vite/basic-ssl/` (ignorado por git). Sin service worker en desarrollo.
+- README: "Probar MIDI y micrófono desde el celular" (IP con `ipconfig`, advertencia del certificado en Android e iPhone, iPhone sin MIDI).
+- Probado en Chromium por `https://192.168.100.6`: `isSecureContext` true, Web MIDI y micrófono disponibles, proxy `/api` andando. lint y build OK.
+
+### E4-04 — Modo Con tempo  (2026-12-10)
+- `lib/tempo.ts` (pura) y `lib/tempoPractice.ts`: cuenta de entrada de un compás (4, 3, 2, 1 a la vista), metrónomo con `MembraneSynth` (se puede apagar, se recuerda), cursor, acompañamiento y clics con el reloj de Tone. Cada nota: a tiempo (± max(120 ms, 12 % de negra)), temprano / tarde (± max(250 ms, 30 % de negra)), faltó o equivocada. Tempo medido por regresión ("♩ = N"). Latencia 0–300 ms (se recuerda) y velocidad propia 25–150 %.
+- npm test 158/158, lint y build OK; en Chromium con MIDI simulado a tiempo / tarde / temprano / faltantes las calificaciones salieron exactas, clics cada 0,600 s a ♩ = 100 y cursor dentro de un cuadro.
+- Decisiones por defecto: la cuenta suena siempre; lo tocado durante la cuenta no cuenta; "mal" = equivocadas + faltaron; el metrónomo sigue el compás del inicio.
+- Pendiente: las opciones de Con tempo miden ~550 px a 360 px (compactar en E4-05); usa un campo privado de Tone para `getOutputTimestamp` (con respaldo).
+
+### E4-03 — Pantalla de práctica  (2026-12-10)
+- Botón "Practicar" (modo como Corregir, frena el reproductor). Opciones: tocás con En pantalla o Teclado MIDI (conectar, elegir teclado, mensajes), teclado de la compu siempre activo con ayuda, mano, modo (Con tempo deshabilitado hasta E4-04), acompañamiento, repetir y desde qué compás (el tocado antes, o tocar uno mientras se practica).
+- Teclado: próximas teclas con borde y punto del color de la mano, apretadas verde/rojo (≥ 3,4:1), tocable con varios dedos sin mover la página; a 360 px entran las dos manos de la Oda. Suena el piano para pantalla y compu, no para MIDI. Compases con errores en rojo suave. Al terminar "¡Terminaste! X de Y notas bien."
+- npm test 134/134, lint y build OK; probado en Chromium a 360 y 1280 px claro y oscuro con MIDI simulado y espía de audio.
+- Decisiones por defecto: acompañamiento prendido; repetir va del compás elegido al final; la práctica usa la velocidad del reproductor.
+
+### E4-02 — Modo Esperar  (2026-12-10)
+- `lib/practice.ts` (lógica pura): pide las notas de la mano elegida en cada paso, avanza cuando están todas apretadas a la vez (cada una apretada después de que el paso empezó: una nota sostenida del paso anterior hay que volver a tocarla; legato vale), cuenta aciertos y equivocadas por compás, salta pasos sin notas de esa mano, rango de compases y repetir. `chordMode: 'top'` para el micrófono.
+- `lib/waitPractice.ts`: conecta con la entrada de notas, mueve el cursor y hace sonar el acompañamiento de la otra mano (opcional) con las teclas sincronizadas.
+- npm test 123/123 (19 nuevas), lint y build OK. Docs: `docs/audio.md` "Modo Esperar (E4-02)".
+- Decisiones por defecto: suena la introducción de la otra mano; si tocás más rápido que el tempo se pierde acompañamiento; una nota de la mano no practicada cuenta como error; con repetir los contadores suman.
+
+### E4-01 — Entrada de notas  (2026-12-10)
+- `lib/noteInput.ts`: una sola interfaz de "nota apretada / soltada" con fuentes teclado MIDI (Web MIDI: permiso, elegir teclado y recordarlo, enchufar y desenchufar sin recargar, canal 10 ignorado, velocity 0 = soltar, tiempo del `timeStamp` del mensaje), teclado en pantalla y teclado de la compu (A…K = Do a Do, Z/X octava). Mensajes en español para sin MIDI (iPhone/Safari), página no segura, permiso negado y nada enchufado. No hace sonar nada: la pantalla de práctica hará sonar el piano solo para pantalla y compu.
+- npm test 104/104 (17 nuevas con MIDI simulado), lint y build OK. Docs: `docs/audio.md` "Entrada de notas (E4-01)".
+- Decisión por defecto: con varios teclados enchufados y ninguno elegido, escucha a todos. Pedal de sustain ignorado por ahora.
 
 ### E3-09 a E3-11 — Correcciones de la auditoría y las pruebas de la Etapa 3  (2026-12-03)
 - Preferencias que cambian aunque localStorage esté lleno; menú "Do Re Mi | C D E" a 44 px; colores de mano con contraste ≥ 3:1 (claro azul #2563eb / naranja #d9650a; oscuro #3366e6 / #c2570c); nombres con la mano de la primera clave; gris de los Do a #55515c. `npm audit fix` (cross-spawn 7.1.2; quedan 4 moderadas de workbox-build, como en la Etapa 2).

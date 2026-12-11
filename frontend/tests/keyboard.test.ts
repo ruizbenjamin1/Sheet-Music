@@ -91,3 +91,46 @@ test('followScroll: no se mueve si ya se ve; si no, centra sin pasarse', () => {
   assert.equal(followScroll(860, 900, 0, 300, 900), 600)
   assert.equal(followScroll(0, 30, 400, 300, 900), 0)
 })
+
+test('whiteKeyWidth: el teclado de practicar acepta teclas más angostas', async () => {
+  const { PLAY_MIN_WHITE_PX } = await import('../src/lib/keyboard.ts')
+  // Oda a la alegría con las dos manos y una blanca de aire: 17 blancas en 336 px.
+  assert.equal(whiteKeyWidth(336, 17), MIN_WHITE_PX)
+  assert.equal(whiteKeyWidth(336, 17, PLAY_MIN_WHITE_PX), 19.7)
+  assert.equal(whiteKeyWidth(100, 17, PLAY_MIN_WHITE_PX), PLAY_MIN_WHITE_PX)
+})
+
+test('PointerKeys: cada dedo aprieta una tecla; deslizar pasa a la otra; salir suelta', async () => {
+  const { PointerKeys } = await import('../src/lib/keyboard.ts')
+  const log: string[] = []
+  const keys = new PointerKeys(
+    (m) => log.push(`+${m}`),
+    (m) => log.push(`-${m}`),
+  )
+  keys.down(1, 60)
+  keys.move(1, 60) // misma tecla: nada
+  keys.move(1, 62) // glissando
+  keys.move(2, 64) // un puntero que no apretó (mouse pasando por arriba): nada
+  assert.equal(keys.isDown(2), false)
+  keys.down(2, 64) // otro dedo: acorde
+  keys.move(1, null) // salió de las teclas
+  keys.up(2)
+  keys.up(2) // dos veces: nada
+  assert.deepEqual(log, ['+60', '-60', '+62', '+64', '-62', '-64'])
+})
+
+test('PointerKeys: dos dedos en la misma tecla suenan una vez y se suelta con el último', async () => {
+  const { PointerKeys } = await import('../src/lib/keyboard.ts')
+  const log: string[] = []
+  const keys = new PointerKeys(
+    (m) => log.push(`+${m}`),
+    (m) => log.push(`-${m}`),
+  )
+  keys.down(1, 60)
+  keys.down(2, 60)
+  keys.up(1)
+  assert.deepEqual(log, ['+60'])
+  keys.down(3, 67)
+  keys.releaseAll()
+  assert.deepEqual(log, ['+60', '+67', '-60', '-67'])
+})

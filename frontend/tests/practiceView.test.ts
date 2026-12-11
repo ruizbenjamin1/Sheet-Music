@@ -1,0 +1,102 @@
+// Pruebas de src/lib/practiceView.ts (textos y cuentas de la pantalla de práctica, E4-03). `npm test`.
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import type { PlayScore } from '../src/lib/playback.ts'
+import { createWaitSession, waitNoteEvent } from '../src/lib/practice.ts'
+import {
+  emptyText,
+  gradeText,
+  INPUT_OPTIONS,
+  practiceMidis,
+  PRACTICE_MODES,
+  progressOf,
+  tempoMistakes,
+  tempoText,
+} from '../src/lib/practiceView.ts'
+import { measureHeat } from '../src/lib/practiceResult.ts'
+import { createTempoSession, tempoNoteEvent, tempoTick } from '../src/lib/tempo.ts'
+
+/** Dos compases: derecha Mi Fa | Sol, izquierda Do en el primer paso de cada compás. */
+const score: PlayScore = {
+  bpm: 60,
+  totalLength: 1,
+  steps: [
+    { time: 0, measure: 0, notes: [{ midi: 64, length: 0.25, hand: 'right' }, { midi: 48, length: 0.5, hand: 'left' }] },
+    { time: 0.25, measure: 0, notes: [{ midi: 65, length: 0.25, hand: 'right' }] },
+    { time: 0.5, measure: 1, notes: [{ midi: 67, length: 0.5, hand: 'right' }, { midi: 43, length: 0.5, hand: 'left' }] },
+  ],
+}
+
+test('practiceMidis: las alturas de la mano que se practica (o todas si no tiene)', () => {
+  assert.deepEqual(practiceMidis(score, 'right'), [64, 65, 67])
+  assert.deepEqual(practiceMidis(score, 'left'), [48, 43])
+  assert.deepEqual(practiceMidis(score, 'both'), [64, 48, 65, 67, 43])
+  const onlyRight: PlayScore = { ...score, steps: [score.steps[1]] }
+  assert.deepEqual(practiceMidis(onlyRight, 'left'), [65])
+  assert.deepEqual(practiceMidis(null, 'both'), [])
+})
+
+test('progreso, compases con errores y vuelta', () => {
+  let s = createWaitSession(score, { hands: 'right', loop: true })
+  assert.deepEqual(progressOf(s), { position: 1, total: 3, measure: 1, round: 1, percent: 0 })
+  s = waitNoteEvent(s, { type: 'on', midi: 64, source: 'screen' })
+  s = waitNoteEvent(s, { type: 'off', midi: 64, source: 'screen' })
+  s = waitNoteEvent(s, { type: 'on', midi: 70, source: 'screen' }) // equivocada en el compás 1
+  s = waitNoteEvent(s, { type: 'off', midi: 70, source: 'screen' })
+  assert.deepEqual(measureHeat(s.measures), [{ measure: 1, errors: 1, level: 1 }])
+  assert.deepEqual(progressOf(s), { position: 2, total: 3, measure: 1, round: 1, percent: 33 })
+  for (const m of [65, 67]) {
+    s = waitNoteEvent(s, { type: 'on', midi: m, source: 'screen' })
+    s = waitNoteEvent(s, { type: 'off', midi: m, source: 'screen' })
+  }
+  assert.equal(progressOf(s).round, 2)
+  assert.equal(progressOf(s).position, 1)
+  assert.deepEqual(measureHeat(null), [])
+})
+
+test('progreso al terminar: todo hecho', () => {
+  let s = createWaitSession(score, { hands: 'right', fromMeasure: 1 })
+  s = waitNoteEvent(s, { type: 'on', midi: 67, source: 'midi' })
+  assert.equal(s.finished, true)
+  assert.deepEqual(progressOf(s), { position: 1, total: 1, measure: null, round: 1, percent: 100 })
+})
+
+test('textos', () => {
+  assert.equal(
+    emptyText('left', 4),
+    'No hay notas de la mano izquierda desde el compás 5. Elegí otra mano o empezá desde otro compás.',
+  )
+  assert.match(emptyText('right', 0), /en esta partitura/)
+})
+
+test('opciones: los dos modos y las tres entradas', () => {
+  assert.deepEqual(
+    PRACTICE_MODES.map((m) => m.value),
+    ['wait', 'tempo'],
+  )
+  assert.deepEqual(
+    INPUT_OPTIONS.map((o) => o.value),
+    ['screen', 'midi', 'mic'],
+  )
+})
+
+test('con tempo (E4-04): textos, faltantes en rojo y progreso', () => {
+  // derecha Mi Fa | Sol a 60 bpm: cuenta de 4 s, notas a los 4, 5 y 6 s
+  let s = createTempoSession(score, { hands: 'right' })
+  assert.deepEqual(progressOf(s), { position: 1, total: 3, measure: 1, round: 1, percent: 0 })
+  s = tempoNoteEvent(s, { type: 'on', midi: 64, time: 4.2, source: 'midi' })
+  assert.equal(gradeText(s.lastGrade), 'tarde (+200 ms)')
+  s = tempoTick(s, 20)
+  assert.equal(s.finished, true)
+  assert.equal(tempoMistakes(s), 2)
+  assert.deepEqual(
+    measureHeat(s.measures).map((h) => h.measure),
+    [1, 2],
+    'los compases con notas que faltaron también se marcan',
+  )
+
+  assert.equal(tempoText(null), '♩ = –')
+  assert.equal(tempoText(96), '♩ = 96')
+  assert.equal(gradeText({ grade: 'early', midi: 60, seq: 1, offsetMs: -80 }), 'temprano (−80 ms)')
+  assert.equal(gradeText({ grade: 'missed', midi: 60, seq: 1, offsetMs: null }), 'faltó')
+})

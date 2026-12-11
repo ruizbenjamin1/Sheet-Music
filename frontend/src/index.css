@@ -1039,7 +1039,9 @@ summary:focus-visible {
 
 /* ---------- Corrección (barra de edición abajo, en lugar del reproductor) ---------- */
 
-.topbar-edit {
+/* "Practicar" y "Corregir" en el encabezado. En el celular, el texto va abajo del ícono (así entran
+   los dos y el título sigue teniendo lugar). */
+.topbar-mode {
   flex: none;
   gap: 6px;
   min-height: 44px;
@@ -1048,9 +1050,20 @@ summary:focus-visible {
   font-size: 0.9rem;
 }
 
-.topbar-edit .icon {
+.topbar-mode .icon {
   width: 18px;
   height: 18px;
+}
+
+@media (max-width: 599px) {
+  .topbar-mode {
+    flex-direction: column;
+    gap: 1px;
+    min-width: 54px;
+    padding: 4px 6px;
+    border-radius: 12px;
+    font-size: 0.68rem;
+  }
 }
 
 /* En modo corrección, tocar la partitura elige notas. */
@@ -1689,6 +1702,837 @@ summary:focus-visible {
   }
 }
 
+/* ---------- Práctica (E4-03): barra de abajo en lugar del reproductor ---------- */
+
+:root {
+  /* Teclas apretadas al practicar: verde bien, rojo mal. Contra la tecla apagada (≥ 3:1), claro:
+     verde 5,0 / 3,4 y rojo 4,8 / 3,5 (blanca / negra); oscuro: verde 4,0 / 3,9 y rojo 3,8 / 4,1. */
+  --kb-ok: #15803d;
+  --kb-bad: #dc2626;
+}
+
+.practice {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.practice-setup {
+  max-width: 560px;
+}
+
+/*
+ * En pantallas bajas (360 × 600 con el micrófono, Con tempo y "Ajustes" abierto) la barra no tapa
+ * el encabezado: llega hasta 8 px debajo y lo demás se ve con scroll.
+ */
+.practice-bar {
+  max-height: calc(100vh - var(--safe-top) - 65px);
+  max-height: calc(100dvh - var(--safe-top) - 65px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.practice-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+}
+
+.practice-head.is-finished {
+  flex-wrap: wrap;
+}
+
+.practice-btn {
+  flex: none;
+  min-height: 44px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 0.92rem;
+}
+
+.practice-status {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.practice-wide {
+  flex-basis: 100%;
+  font-size: 0.95rem;
+  font-weight: 600;
+}
+
+.practice-done {
+  color: var(--ok);
+  font-size: 1.05rem;
+}
+
+.practice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.practice-where {
+  overflow: hidden;
+  font-size: 0.95rem;
+  font-weight: 700;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-score {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-ok {
+  color: var(--ok);
+  font-weight: 600;
+}
+
+.practice-bad {
+  color: var(--bad);
+  font-weight: 600;
+}
+
+.practice-progress {
+  height: 4px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--surface-2);
+}
+
+.practice-progress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.2s ease;
+}
+
+.practice-msg {
+  padding: 6px 10px;
+  border-radius: 10px;
+  background: var(--bad-bg);
+  color: var(--bad);
+  font-size: 0.82rem;
+  line-height: 1.35;
+}
+
+/* "El sonido se frenó" con "Seguir" al lado (abajo si no entra). */
+.practice-audio-blocked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.practice-audio-blocked p {
+  flex: 1 1 180px;
+}
+
+.practice-opts {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.practice-label {
+  color: var(--muted);
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.practice-opts > .segmented,
+.practice-opts > .hand-picker,
+.practice-mode,
+.practice-toggles {
+  justify-self: start;
+  max-width: 100%;
+  margin-left: 0;
+}
+
+.practice-opts .segmented button {
+  font-size: 0.84rem;
+}
+
+/* Las opciones se apagan mientras carga el piano antes de empezar ("Empezar" usa las del clic). */
+.practice-opts .segmented button:disabled,
+.practice-opts .hand-opt:disabled,
+.practice-opts input:disabled,
+.practice-from .link-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.practice-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  gap: 6px;
+}
+
+.practice-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 12px 0 10px;
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--text);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.practice-toggle:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.practice-toggle:focus-visible,
+.practice-opts .segmented button:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.practice-check {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  border: 1.5px solid var(--muted);
+  border-radius: 6px;
+  color: transparent;
+}
+
+.practice-check .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.practice-toggle[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+}
+
+.practice-toggle[aria-pressed='true'] .practice-check {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.practice-midi {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  grid-column: 1 / -1;
+}
+
+.practice-midi > p {
+  flex: 1 1 220px;
+}
+
+.practice-midi-ok {
+  color: var(--ok);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.practice-midi-wait {
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.practice-midi-pick {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.practice-midi-pick select {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+/* "Tocás con": en el celular, nombres cortos (Pantalla · MIDI · Micrófono) para que entren los tres. */
+.seg-short {
+  display: none;
+}
+
+@media (max-width: 439px) {
+  .seg-long {
+    display: none;
+  }
+
+  .seg-short {
+    display: inline;
+  }
+}
+
+/* Micrófono (E4-06): medidor de nivel chico y la nota que escucha. */
+.practice-mic > .practice-mic-help {
+  flex: 1 1 100%;
+}
+
+.mic-meter {
+  display: flex;
+  flex: 1 1 100%;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.mic-meter .icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+.mic-meter-bar {
+  flex: 1 1 auto;
+  max-width: 160px;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.mic-meter-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ok);
+  transition: width 0.06s linear;
+}
+
+.mic-meter-note {
+  flex: none;
+  min-width: 7.5em;
+  white-space: nowrap;
+}
+
+.mic-meter-note strong {
+  color: var(--text);
+}
+
+/* Practicando: una línea finita arriba del teclado. */
+.mic-meter.is-compact {
+  min-height: 20px;
+  font-size: 0.8rem;
+}
+
+.mic-meter.is-compact .mic-meter-bar {
+  height: 6px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mic-meter-bar > span {
+    transition: none;
+  }
+}
+
+/* Con tempo (E4-04): velocidad propia, latencia, cuenta de entrada y la última calificación. */
+.practice-speed,
+.practice-latency {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.practice-speed .icon-btn {
+  border: 1.5px solid var(--border);
+  border-radius: 999px;
+}
+
+.practice-speed .icon-btn:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.practice-speed-value {
+  min-width: 7.5em;
+  font-size: 0.9rem;
+  font-weight: 700;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-speed-tempo {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.practice-latency input[type='range'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  accent-color: var(--accent);
+}
+
+.practice-latency-value {
+  min-width: 4.2em;
+  font-size: 0.88rem;
+  font-weight: 700;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-latency-help {
+  flex-basis: 100%;
+  margin-top: -4px;
+}
+
+/* Con tempo (E4-05): metrónomo y latencia plegados en "Más opciones" (al lado del modo), así las
+   opciones no tapan la partitura en el celular. */
+.practice-mode {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.practice-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  min-height: 44px;
+  padding: 0 6px 0 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  font-size: 0.84rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.practice-more .icon {
+  width: 18px;
+  height: 18px;
+  transition: transform 0.15s ease;
+}
+
+.practice-more[aria-expanded='true'] .icon {
+  transform: rotate(180deg);
+}
+
+.practice-more:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.practice-more-panel {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 1 / -1;
+  align-items: center;
+  gap: 6px 12px;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--surface-2);
+}
+
+.practice-tempo-help-in {
+  display: none;
+  flex-basis: 100%;
+}
+
+@media (max-width: 599px) {
+  .practice-opts {
+    row-gap: 4px;
+  }
+
+  .practice-tempo-help {
+    display: none;
+  }
+
+  .practice-tempo-help-in {
+    display: block;
+  }
+}
+
+.practice-more-panel .practice-latency {
+  flex: 1 1 200px;
+  gap: 8px;
+}
+
+/* ---------- Resultado al terminar (E4-05) ---------- */
+
+.practice-result {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.practice-result-top {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.practice-percent {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: center;
+  min-width: 84px;
+  line-height: 1;
+}
+
+.practice-percent strong {
+  color: var(--text);
+  font-size: 2.1rem;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.practice-percent span {
+  margin-top: 3px;
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.practice-result-info {
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.practice-result-title {
+  color: var(--ok);
+  font-size: 1.05rem;
+  font-weight: 700;
+}
+
+.practice-result-range {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.practice-best {
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.practice-best.is-best {
+  color: var(--accent);
+}
+
+.practice-breakdown {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.82rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.practice-breakdown li {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.practice-breakdown li.is-ok {
+  color: var(--ok);
+}
+
+.practice-breakdown li.is-warn {
+  color: var(--warn);
+}
+
+.practice-breakdown li.is-bad {
+  color: var(--bad);
+}
+
+.practice-result-line {
+  color: var(--text);
+  font-size: 0.85rem;
+  line-height: 1.35;
+}
+
+.practice-again-range {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.practice-again-range .icon {
+  width: 18px;
+  height: 18px;
+}
+
+.practice-again-which {
+  font-weight: 500;
+}
+
+.practice-result .practice-actions {
+  justify-content: flex-end;
+}
+
+@media (min-width: 600px) {
+  .practice-again-range {
+    width: auto;
+    align-self: flex-start;
+  }
+}
+
+.practice-countin {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.practice-countdown {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--accent);
+  color: var(--on-accent);
+  font-size: 1.3rem;
+  font-weight: 800;
+  animation: practice-beat 0.25s ease-out;
+}
+
+@keyframes practice-beat {
+  from {
+    transform: scale(1.25);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .practice-countdown {
+    animation: none;
+  }
+}
+
+.practice-grade {
+  font-weight: 700;
+}
+
+.practice-grade.is-on-time {
+  color: var(--ok);
+}
+
+.practice-grade.is-early,
+.practice-grade.is-late {
+  color: var(--warn);
+}
+
+.practice-grade.is-wrong,
+.practice-grade.is-missed {
+  color: var(--bad);
+}
+
+.practice-grade-ms {
+  font-weight: 500;
+}
+
+@media (max-width: 599px) {
+  .practice-grade-ms {
+    display: none;
+  }
+}
+
+.practice-tempo {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.practice-from {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  color: var(--muted);
+  font-size: 0.82rem;
+  line-height: 1.3;
+}
+
+.practice-from .link-btn {
+  /* 44 px para el dedo, pero la línea ocupa 36 (el margen negativo se come lo que sobra). */
+  min-height: 44px;
+  margin-block: -4px;
+  padding: 0 6px;
+  font-size: 0.85rem;
+}
+
+.practice-help,
+.practice-keys-hint {
+  color: var(--muted);
+  font-size: 0.78rem;
+  line-height: 1.35;
+}
+
+.practice-keys-hint {
+  text-align: center;
+}
+
+.practice-setup .practice-keys-hint {
+  text-align: left;
+}
+
+.practice-keys-hint kbd {
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 600;
+}
+
+.practice-go {
+  display: flex;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.practice-exit {
+  min-height: 52px;
+  padding-inline: 18px;
+}
+
+.practice-start {
+  flex: 1;
+  min-height: 52px;
+  border-radius: 999px;
+}
+
+.practice .kb {
+  width: 100%;
+  margin-bottom: 0;
+}
+
+/* Teclado tocable: el dedo toca, no desliza la página ni hace zoom. */
+.kb.is-playable .kb-keys {
+  height: 104px;
+  touch-action: none;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+
+@media (min-width: 600px) {
+  .kb.is-playable .kb-keys {
+    height: 124px;
+  }
+}
+
+/* Lo que apretás: verde si está bien, rojo si no (cada equivocada nueva vuelve a animarse). */
+.kb-press {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  animation: kb-hit 0.12s ease-out;
+}
+
+.kb-press.is-ok {
+  background: var(--kb-ok);
+}
+
+.kb-press.is-bad {
+  background: var(--kb-bad);
+}
+
+/* Próxima tecla: borde grueso y un punto del color de la mano (no relleno: eso es "suena"). */
+.kb-next {
+  position: absolute;
+  inset: 0;
+  border: 3px solid var(--hand-right);
+  border-top-width: 0;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.kb-next.is-left {
+  border-color: var(--hand-left);
+}
+
+.kb-next::after {
+  position: absolute;
+  bottom: 22px;
+  left: 50%;
+  width: min(10px, 70%);
+  aspect-ratio: 1;
+  transform: translateX(-50%);
+  border-radius: 50%;
+  background: var(--hand-right);
+  content: '';
+}
+
+.kb-next.is-left::after {
+  background: var(--hand-left);
+}
+
+.kb-key.is-black .kb-next::after {
+  bottom: 18px;
+}
+
+.kb-next.half.is-left {
+  right: 50%;
+  border-right-width: 0;
+}
+
+.kb-next.half.is-right {
+  left: 50%;
+  border-left-width: 0;
+}
+
+/* Sobre una tecla apretada, el borde lleva una rayita clara para verse contra el verde o el rojo. */
+.kb-press + .kb-next {
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -1699,7 +2543,8 @@ summary:focus-visible {
   }
 
   /* El cambio de brillo de cada ataque no es un movimiento: se deja (si no, no se ven las notas repetidas). */
-  .kb-lit {
+  .kb-lit,
+  .kb-press {
     animation-duration: 0.16s !important;
   }
 }

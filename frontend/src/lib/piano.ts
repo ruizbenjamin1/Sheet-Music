@@ -5,9 +5,9 @@
  * de Corregir. `disposePiano()` lo libera al salir de la pantalla.
  */
 import type { Sampler } from 'tone'
-import { clearActiveKeys } from './activeKeys'
-import { isAppleMobile } from './audioUnlock'
-import { SALAMANDER_BASE_URL, salamanderUrls, stopTransport } from './playback'
+import { clearActiveKeys } from './activeKeys.ts'
+import { isAppleMobile } from './audioUnlock.ts'
+import { SALAMANDER_BASE_URL, salamanderUrls, stopTransport } from './playback.ts'
 
 export type ToneModule = typeof import('tone')
 export type SamplesState = 'sin pedir' | 'cargando' | 'cargados' | 'error'
@@ -44,6 +44,15 @@ export function loadTone(): Promise<ToneModule> {
 /** Tone.js si ya terminó de bajar (para usarlo dentro de un toque, sin esperar). */
 export function toneIfLoaded(): ToneModule | null {
   return toneModule
+}
+
+/**
+ * El AudioContext del navegador que usa Tone: su `rawContext` es de standardized-audio-context, que
+ * envuelve al nativo (`_nativeAudioContext`, no expone `getOutputTimestamp` ni `outputLatency`).
+ * Si no está (otra versión de Tone), el mismo `rawContext`.
+ */
+export function nativeAudioContext<T extends object>(raw: T): T | AudioContext {
+  return (raw as { _nativeAudioContext?: AudioContext })._nativeAudioContext ?? raw
 }
 
 /**

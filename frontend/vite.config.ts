@@ -1,11 +1,17 @@
+import basicSsl from '@vitejs/plugin-basic-ssl'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
 import { VitePWA } from 'vite-plugin-pwa'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    // `npm run dev:https` (modo "https"): certificado autofirmado para probar
+    // Web MIDI y micrófono desde el celular, que solo andan en https. Se genera
+    // solo en node_modules/.vite/basic-ssl (ignorado por git). `npm run dev`
+    // sigue en http.
+    mode === 'https' && basicSsl({ name: 'partituras-dev' }),
     VitePWA({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
@@ -56,4 +62,4 @@ export default defineConfig({
       '/api': 'http://127.0.0.1:8000',
     },
   },
-})
+}))

@@ -109,15 +109,21 @@ export function keyLayout({ low, high }: KeyRange): KeyBox[] {
 /** Límites del ancho de una tecla blanca, en px. */
 export const MIN_WHITE_PX = 28
 export const MAX_WHITE_PX = 46
+/**
+ * Mínimo para el teclado de practicar (E4-03): ahí las teclas no se pueden deslizar (el dedo toca),
+ * así que se prefiere achicarlas un poco antes que esconder teclas. Con 18 px entran unas 2½ octavas
+ * a 360 px (las dos manos de la Oda a la alegría enteras).
+ */
+export const PLAY_MIN_WHITE_PX = 18
 
 /**
  * Ancho de cada tecla blanca para que el teclado ocupe `available` px. Nunca menos de
  * `MIN_WHITE_PX` (más angosto no se ve ni se puede seguir con el ojo: en ese caso hay scroll)
  * ni más de `MAX_WHITE_PX` (en la compu no hace falta un teclado gigante).
  */
-export function whiteKeyWidth(available: number, whites: number): number {
-  if (whites <= 0 || !(available > 0)) return MIN_WHITE_PX
-  return Math.min(MAX_WHITE_PX, Math.max(MIN_WHITE_PX, Math.floor((available / whites) * 10) / 10))
+export function whiteKeyWidth(available: number, whites: number, min = MIN_WHITE_PX): number {
+  if (whites <= 0 || !(available > 0)) return min
+  return Math.min(MAX_WHITE_PX, Math.max(min, Math.floor((available / whites) * 10) / 10))
 }
 
 /**
@@ -131,4 +137,64 @@ export function followScroll(left: number, right: number, scrollLeft: number, vi
   const max = Math.max(0, total - viewWidth)
   const target = (left + right) / 2 - viewWidth / 2
   return Math.round(Math.min(max, Math.max(0, target)))
+}
+
+/**
+ * Lo que se toca con el dedo o el mouse en el teclado en pantalla (E4-03): qué tecla tiene apretada
+ * cada puntero (cada dedo es uno). Deslizar el dedo a otra tecla suelta la anterior y aprieta la
+ * nueva (glissando); salir del teclado, levantar el dedo o un toque cancelado (`pointercancel`)
+ * sueltan. Sin DOM: el componente le pasa qué tecla hay bajo el puntero y hace lo que devuelve.
+ */
+export class PointerKeys {
+  private readonly byPointer = new Map<number, number>()
+  private readonly press: (midi: number) => void
+  private readonly release: (midi: number) => void
+
+  constructor(press: (midi: number) => void, release: (midi: number) => void) {
+    this.press = press
+    this.release = release
+  }
+
+  /** Se apoyó un puntero sobre una tecla. */
+  down(pointer: number, midi: number) {
+    this.up(pointer)
+    this.byPointer.set(pointer, midi)
+    // Si otro dedo ya la tenía apretada, la nota sigue (no se vuelve a atacar dos veces a la vez).
+    if (this.count(midi) === 1) this.press(midi)
+  }
+
+  /** El puntero pasó sobre otra tecla (o fuera de las teclas: `null`). Solo si estaba apretando. */
+  move(pointer: number, midi: number | null) {
+    const current = this.byPointer.get(pointer)
+    if (current === undefined || current === midi) return
+    if (midi === null) {
+      this.up(pointer)
+      return
+    }
+    this.down(pointer, midi)
+  }
+
+  /** Se levantó, se canceló o salió del teclado. */
+  up(pointer: number) {
+    const midi = this.byPointer.get(pointer)
+    if (midi === undefined) return
+    this.byPointer.delete(pointer)
+    if (this.count(midi) === 0) this.release(midi)
+  }
+
+  /** Suelta todo (al desmontar el teclado). */
+  releaseAll() {
+    for (const pointer of [...this.byPointer.keys()]) this.up(pointer)
+  }
+
+  /** Si este puntero está apretando una tecla. */
+  isDown(pointer: number): boolean {
+    return this.byPointer.has(pointer)
+  }
+
+  private count(midi: number): number {
+    let n = 0
+    for (const m of this.byPointer.values()) if (m === midi) n++
+    return n
+  }
 }

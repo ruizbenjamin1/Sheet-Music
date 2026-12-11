@@ -12,6 +12,21 @@ export const NAME_STYLE_PREF = 'partituras.nombresNotas'
 export const SCORE_NAMES_PREF = 'partituras.nombresEnPartitura'
 /** Velocidad y mano de cada partitura (JSON; ver `lib/scorePrefs.ts`) (E3-05). */
 export const SCORE_PREFS_PREF = 'partituras.porPartitura'
+/** Con qué se practica: 'screen' teclado en pantalla, 'midi' teclado MIDI (E4-03), 'mic' micrófono (E4-06). */
+export const PRACTICE_INPUT_PREF = 'partituras.entradaPractica'
+/** Al practicar una mano, la otra suena de acompañamiento: '1' sí, '0' no (E4-03). */
+export const ACCOMPANIMENT_PREF = 'partituras.acompanamiento'
+/**
+ * Acompañamiento cuando se practica con el micrófono (E4-06): aparte, y apagado de fábrica,
+ * porque sin auriculares el micrófono lo escucha. '1' sí, '0' no.
+ */
+export const ACCOMPANIMENT_MIC_PREF = 'partituras.acompanamientoMic'
+/** Metrónomo al practicar con tempo: '1' sí, '0' no (E4-04). */
+export const METRONOME_PREF = 'partituras.metronomo'
+/** Latencia del teclado / adaptador a compensar al practicar con tempo, en ms (E4-04). */
+export const LATENCY_PREF = 'partituras.latencia'
+/** Mejor resultado de cada partitura por modo y mano (JSON; ver `lib/practiceResult.ts`) (E4-05). */
+export const BEST_RESULTS_PREF = 'partituras.mejores'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()
@@ -67,4 +82,22 @@ export function usePref<T extends string>(key: string, allowed: readonly T[]): [
 export function useFlagPref(key: string, fallback: boolean): [boolean, (on: boolean) => void] {
   const [value, set] = usePref(key, fallback ? (['1', '0'] as const) : (['0', '1'] as const))
   return [value === '1', (on: boolean) => set(on ? '1' : '0')]
+}
+
+/** Un número entero entre `min` y `max` (lo que no es número o está fuera vale `fallback` / se limita). */
+export function parseNumberPref(raw: string | null, fallback: number, min: number, max: number): number {
+  if (raw === null || raw.trim() === '') return fallback
+  const n = Number(raw)
+  if (!Number.isFinite(n)) return fallback
+  return Math.min(max, Math.max(min, Math.round(n)))
+}
+
+/** Una preferencia numérica (entero entre `min` y `max`). */
+export function useNumberPref(key: string, fallback: number, min: number, max: number): [number, (value: number) => void] {
+  const raw = useSyncExternalStore(
+    subscribePrefs,
+    () => readPref(key),
+    () => null,
+  )
+  return [parseNumberPref(raw, fallback, min, max), (v: number) => setPref(key, String(parseNumberPref(String(v), fallback, min, max)))]
 }

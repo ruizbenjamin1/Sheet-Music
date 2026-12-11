@@ -23,13 +23,22 @@ export function audioSessionType(): string | undefined {
   return (navigator as AudioSessionNavigator).audioSession?.type
 }
 
-/** Llamar en el mismo clic que `Tone.start()`, antes de cualquier `await`. Solo actúa la primera vez. */
+/** Si ya se desbloqueó el audio del iPhone (para volver a "playback" al dejar el micrófono). */
+export function appleAudioUnlocked(): boolean {
+  return unlocked
+}
+
+/**
+ * Llamar en el mismo clic que `Tone.start()`, antes de cualquier `await`. Solo actúa la primera vez.
+ * Si el micrófono está escuchando ("play-and-record"), no cambia la sesión: el micrófono vuelve a
+ * "playback" cuando deja de escuchar (ver `micInput.ts`).
+ */
 export function unlockAppleAudio(): void {
   if (unlocked || !isAppleMobile()) return
   unlocked = true
 
   const session = (navigator as AudioSessionNavigator).audioSession
-  if (session) {
+  if (session && session.type !== 'play-and-record') {
     try {
       session.type = 'playback'
     } catch (e) {
