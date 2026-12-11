@@ -16,6 +16,7 @@ import ExplainPanel, { type MeasureTap } from './components/ExplainPanel'
 import Discover, { CreditLinks } from './components/Discover'
 import EasyDialog, { type EasyLevel } from './components/EasyDialog'
 import HandPicker from './components/HandPicker'
+import HeroScore from './components/HeroScore'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import PracticeBar from './components/PracticeBar'
@@ -1169,7 +1170,7 @@ export default function App() {
       <div
         className={`score-screen${editing ? ' is-editing' : ''}${practicing ? ' is-practicing' : ''}${explaining ? ' is-explaining' : ''}`}
       >
-        <header className="topbar">
+        <header className={`topbar${!editing && !practicing && !explaining ? ' has-modes' : ''}`}>
           <div className="topbar-inner">
             <button type="button" className="icon-btn" onClick={goHome} aria-label="Volver y abrir otra partitura">
               <BackIcon />
@@ -1292,6 +1293,18 @@ export default function App() {
         </header>
 
         <main className="score-main">
+          {/* En el celular, con Entender / Practicar / Corregir arriba, el título no entra en la barra:
+              va acá, grande, y se va con el scroll (D-02). */}
+          {!editing && !practicing && !explaining && (
+            <div className="score-heading">
+              <h2>{title}</h2>
+              {subtitle && (
+                <p className={saveState === 'saved' || saveState === 'saving' ? 'topbar-saved' : undefined}>
+                  {subtitle}
+                </p>
+              )}
+            </div>
+          )}
           {screen.credit && (
             <p className="score-credit">
               {screen.credit.composer && `${screen.credit.composer} · `}
@@ -1602,9 +1615,20 @@ export default function App() {
         <span>Pauta</span>
       </header>
 
+      <div className="home-stage">
+        <HeroScore />
+      </div>
+
       <section className="home-hero">
-        <StaffArt />
-        <h1>Sacale una foto a la partitura y escuchala</h1>
+        <h1>
+          Sacale una foto a la partitura y{' '}
+          <span className="pencil">
+            escuchala
+            <svg className="pencil-line" viewBox="0 0 120 12" preserveAspectRatio="none" aria-hidden="true">
+              <path pathLength={1} d="M2 8.5C22 4.5 46 3.2 70 4.6c16 .9 31 2.6 48 1.2" />
+            </svg>
+          </span>
+        </h1>
         <p>La leemos, te la mostramos y la tocamos con sonido de piano.</p>
       </section>
 
@@ -1827,7 +1851,9 @@ function Progress({
   return (
     <main className="reading" aria-live="polite">
       <div className="reading-card">
-        <StaffArt animated />
+        <div className="reading-stage">
+          <HeroScore reading />
+        </div>
         <h1>Leyendo la partitura…</h1>
         <p className="reading-sub">
           {handwritten
@@ -1851,29 +1877,6 @@ function Progress({
         </button>
       </div>
     </main>
-  )
-}
-
-/** Dibujo propio: un pentagrama con cuatro notas (sin derechos de terceros). */
-function StaffArt({ animated = false }: { animated?: boolean }) {
-  const notes = [
-    { x: 38, y: 40 },
-    { x: 70, y: 32 },
-    { x: 102, y: 24 },
-    { x: 134, y: 36 },
-  ]
-  return (
-    <svg className={`staff-art${animated ? ' is-animated' : ''}`} viewBox="0 0 160 56" aria-hidden="true">
-      {[12, 20, 28, 36, 44].map((y) => (
-        <line key={y} x1="4" x2="156" y1={y} y2={y} />
-      ))}
-      {notes.map(({ x, y }, i) => (
-        <g key={x} className="staff-note" style={{ animationDelay: `${i * 0.25}s` }}>
-          <ellipse cx={x} cy={y} rx="6" ry="4.5" transform={`rotate(-20 ${x} ${y})`} />
-          <rect x={x + 4.6} y={y - 26} width="2" height="25" rx="1" />
-        </g>
-      ))}
-    </svg>
   )
 }
 

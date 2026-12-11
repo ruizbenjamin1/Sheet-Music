@@ -377,39 +377,253 @@ summary:focus-visible {
   border-color: color-mix(in srgb, currentColor 40%, transparent);
 }
 
-/* ---------- Dibujo del pentagrama (inicio y lectura) ---------- */
+/* ---------- Pieza del inicio y de la lectura (HeroScore, D-02) ---------- */
 
-.staff-art {
+/* El papel y el teclado son siempre claros (como la partitura): colores fijos, no del tema. */
+.hero-score {
+  --hero-ink: #23202b;
+  --hero-lit: #f0532f;
+  --hero-key: #fbf8f1;
+  --hero-key-lip: #d8cfbe;
+  --hero-felt: #8a2a2d;
+  --hero-shadow: rgb(27 24 36 / 0.14);
   display: block;
-  width: 168px;
+  width: 100%;
   height: auto;
-  color: var(--accent);
+  overflow: visible;
 }
 
-.staff-art line {
-  stroke: currentColor;
-  stroke-width: 1.2;
-  opacity: 0.35;
-}
-
-.staff-note {
-  fill: currentColor;
-}
-
-.staff-art.is-animated .staff-note {
-  animation: note-pulse 1.4s ease-in-out infinite;
-}
-
-@keyframes note-pulse {
-  0%,
-  100% {
-    opacity: 0.25;
-    transform: translateY(0);
+@media (prefers-color-scheme: dark) {
+  .hero-score {
+    --hero-key: #ece6d9;
+    --hero-key-lip: #a49a88;
+    --hero-shadow: rgb(0 0 0 / 0.55);
   }
-  40% {
+}
+
+.hero-sheet {
+  transform: rotate(-1.4deg);
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+
+.hero-paper {
+  fill: var(--paper);
+  stroke: rgb(27 24 36 / 0.08);
+  stroke-width: 0.6;
+}
+
+.hero-paper-shadow {
+  fill: var(--hero-shadow);
+}
+
+.hero-staff line,
+.hero-ledger {
+  stroke: var(--hero-ink);
+  stroke-width: 0.8;
+}
+
+.hero-staff rect {
+  fill: var(--hero-ink);
+}
+
+.hero-time {
+  fill: var(--hero-ink);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: 27px;
+  text-anchor: middle;
+}
+
+.hero-ink {
+  fill: var(--hero-ink);
+}
+
+.hero-lit,
+.hero-key-lit,
+.hero-ripple,
+.hero-head {
+  opacity: 0;
+  animation: var(--hero-loop) linear infinite;
+}
+
+.hero-lit {
+  fill: var(--hero-lit);
+  animation-name: hero-lit;
+}
+
+.hero-key-lit {
+  fill: var(--hand-right);
+  animation-name: hero-key;
+}
+
+.hero-ripple {
+  fill: none;
+  stroke: var(--hero-lit);
+  stroke-width: 1.4;
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+  animation-name: hero-ripple;
+}
+
+
+.hero-head {
+  animation-name: hero-head;
+}
+
+.hero-head line {
+  stroke: var(--hero-lit);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+}
+
+.hero-key-top {
+  fill: var(--hero-key);
+  stroke: rgb(27 24 36 / 0.16);
+  stroke-width: 0.6;
+}
+
+.hero-key-lip {
+  fill: var(--hero-key-lip);
+}
+
+.hero-key-black {
+  fill: var(--hero-ink);
+}
+
+.hero-key-felt {
+  fill: var(--hero-felt);
+}
+
+/* La lectura: una franja de luz recorre el papel y las notas aparecen a su paso. */
+.hero-scan {
+  fill: var(--accent);
+  opacity: 0;
+  animation: hero-scan var(--hero-loop) var(--ease-in-out) infinite;
+}
+
+
+.hero-score.is-reading .hero-ink {
+  opacity: 0;
+  animation: hero-appear var(--hero-loop) linear infinite;
+}
+
+.hero-score.is-reading .hero-lit {
+  display: none;
+}
+
+@keyframes hero-lit {
+  0% {
     opacity: 1;
-    transform: translateY(-3px);
   }
+  9% {
+    opacity: 1;
+  }
+  16%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-key {
+  0% {
+    opacity: 0.9;
+  }
+  8% {
+    opacity: 0.9;
+  }
+  13%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes hero-ripple {
+  0% {
+    opacity: 0.9;
+    transform: scale(0.5);
+  }
+  10%,
+  100% {
+    opacity: 0;
+    transform: scale(1.9);
+  }
+}
+
+
+@keyframes hero-head {
+  0% {
+    opacity: 0;
+    transform: translateX(0);
+  }
+  2% {
+    opacity: 1;
+  }
+  80% {
+    opacity: 1;
+    transform: translateX(230px);
+  }
+  85%,
+  100% {
+    opacity: 0;
+    transform: translateX(230px);
+  }
+}
+
+@keyframes hero-scan {
+  0% {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  4% {
+    opacity: 0.16;
+  }
+  50% {
+    opacity: 0.16;
+    transform: translateX(240px);
+  }
+  56%,
+  100% {
+    opacity: 0;
+    transform: translateX(240px);
+  }
+}
+
+@keyframes hero-appear {
+  0% {
+    opacity: 0;
+  }
+  3%,
+  70% {
+    opacity: 1;
+  }
+  80%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Quieta: reducir movimiento, equipos chicos. Queda una nota prendida con su tecla. */
+.hero-score.is-still * {
+  animation: none !important;
+}
+
+.hero-score.is-still .is-now .hero-lit,
+.hero-score.is-still .hero-key-lit.is-now {
+  opacity: 1;
+}
+
+.hero-score.is-still .hero-head {
+  opacity: 1;
+  transform: translateX(70px);
+}
+
+.hero-score.is-still.is-reading .hero-ink {
+  opacity: 1;
+}
+
+.hero-score.is-paused * {
+  animation-play-state: paused !important;
 }
 
 /* ---------- Inicio ---------- */
@@ -422,10 +636,11 @@ summary:focus-visible {
   min-height: 100dvh;
   margin: 0 auto;
   padding: calc(14px + var(--safe-top)) calc(var(--space-5) + var(--safe-right)) calc(var(--space-5) + var(--safe-bottom))
-    calc(20px + var(--safe-left));
+    calc(var(--space-5) + var(--safe-left));
 }
 
 .home-brand {
+  grid-area: brand;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -442,22 +657,47 @@ summary:focus-visible {
   display: block;
 }
 
-.home-hero {
+/* La pieza animada, con una luz suave detrás (como un atril iluminado). */
+.home-stage {
+  grid-area: stage;
+  position: relative;
   display: flex;
   flex: 1;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 14px;
-  padding: var(--space-6) 0 28px;
+  min-height: 0;
+  padding: var(--space-4) 0 var(--space-2);
+}
+
+.home-stage::before {
+  content: '';
+  position: absolute;
+  inset: 4% -6% 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--accent) 16%, transparent), transparent);
+  pointer-events: none;
+}
+
+.home-stage .hero-score {
+  width: min(100%, 320px, 34dvh * 320 / 212);
+}
+
+.home-hero {
+  grid-area: hero;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: var(--space-3) 0 var(--space-6);
   text-align: center;
 }
 
 .home-hero h1 {
   max-width: 17ch;
   font-size: var(--fs-2xl);
-  line-height: 1.18;
-  letter-spacing: -0.01em;
+  line-height: var(--lh-tight);
+  letter-spacing: -0.015em;
   text-wrap: balance;
 }
 
@@ -467,7 +707,43 @@ summary:focus-visible {
   text-wrap: balance;
 }
 
+/* "escuchala" subrayado con el lápiz rojo del profe (se dibuja una vez al entrar). */
+.pencil {
+  position: relative;
+  display: inline-block;
+  color: var(--brand-ink);
+  white-space: nowrap;
+}
+
+.pencil-line {
+  position: absolute;
+  left: -2%;
+  bottom: -0.16em;
+  width: 104%;
+  height: 0.32em;
+  overflow: visible;
+}
+
+.pencil-line path {
+  fill: none;
+  stroke: var(--brand);
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  vector-effect: non-scaling-stroke;
+  /* pathLength = 1: la cuenta del trazo no depende del ancho de la palabra. */
+  stroke-dasharray: 1;
+  stroke-dashoffset: 1;
+  animation: pencil-draw 700ms var(--ease-out) 350ms forwards;
+}
+
+@keyframes pencil-draw {
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
 .home-actions {
+  grid-area: actions;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
@@ -491,26 +767,79 @@ summary:focus-visible {
   color: var(--muted);
 }
 
-/* En la compu la pantalla de inicio no necesita ocupar todo el alto. */
-@media (min-width: 720px) and (pointer: fine) {
-  .home {
-    justify-content: center;
-    gap: var(--space-2);
-  }
-
-  .home-brand {
-    position: absolute;
-    top: 20px;
-    left: 24px;
+/* Celulares bajitos: la pieza se achica para que los botones sigan a mano. */
+@media (max-height: 700px) {
+  .home-stage {
+    padding-top: var(--space-2);
   }
 
   .home-hero {
-    flex: none;
-    padding-top: 0;
+    padding-bottom: var(--space-4);
   }
 
   .home-hero h1 {
-    font-size: var(--fs-3xl);
+    font-size: var(--fs-xl);
+  }
+}
+
+/* En la compu: dos columnas, el texto y los botones a la izquierda y la pieza a la derecha. */
+@media (min-width: 960px) and (pointer: fine) {
+  .home {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr);
+    grid-template-areas:
+      'brand brand'
+      'hero stage'
+      'actions stage'
+      'discover discover'
+      'library library';
+    align-content: start;
+    column-gap: var(--space-9);
+    max-width: 1120px;
+    padding-inline: calc(var(--space-8) + var(--safe-left)) calc(var(--space-8) + var(--safe-right));
+  }
+
+  .home-brand {
+    margin-bottom: var(--space-6);
+  }
+
+  .home-stage {
+    align-self: center;
+    padding: 0;
+  }
+
+  .home-stage .hero-score {
+    width: min(100%, 520px);
+  }
+
+  .home-hero {
+    align-items: flex-start;
+    align-self: end;
+    padding: var(--space-7) 0 var(--space-6);
+    text-align: left;
+  }
+
+  .home-hero h1 {
+    max-width: 14ch;
+    font-size: 3rem;
+  }
+
+  .home-hero p {
+    font-size: var(--fs-lg);
+  }
+
+  .home-actions {
+    align-self: start;
+    max-width: 440px;
+    padding-bottom: var(--space-7);
+  }
+
+  .home .discover {
+    grid-area: discover;
+  }
+
+  .home .library {
+    grid-area: library;
   }
 }
 
@@ -534,8 +863,9 @@ summary:focus-visible {
   text-align: center;
 }
 
-.reading-card .staff-art {
-  margin-bottom: var(--space-5);
+.reading-stage {
+  width: min(100%, 300px);
+  margin-bottom: var(--space-6);
 }
 
 .reading-card h1 {
@@ -1419,8 +1749,55 @@ summary:focus-visible {
 
 /* ---------- Guardado y menú ⋯ (E2-05) ---------- */
 
-.topbar-title p.topbar-saved {
+.topbar-title p.topbar-saved,
+.score-heading p.topbar-saved {
   color: var(--ok);
+}
+
+/* Título grande arriba de la partitura: solo en el celular y con los modos en la barra. */
+.score-heading {
+  display: none;
+}
+
+@media (max-width: 599px) {
+  .topbar.has-modes .topbar-title {
+    display: none;
+  }
+
+  /* Sin el título, los tres modos se reparten la barra entre volver y el menú. */
+  .topbar.has-modes .topbar-mode {
+    flex: 1 1 0;
+    max-width: 104px;
+    font-size: var(--fs-xs);
+  }
+
+  .topbar.has-modes .topbar-inner {
+    justify-content: space-between;
+  }
+
+  .topbar.has-modes .topbar-mode .icon {
+    width: 20px;
+    height: 20px;
+  }
+
+  .score-heading {
+    display: block;
+    padding: var(--space-4) calc(var(--space-4) + var(--safe-right)) var(--space-1) calc(var(--space-4) + var(--safe-left));
+    animation: rise-in var(--dur-slow) var(--ease-out) both;
+  }
+
+  .score-heading h2 {
+    font-size: var(--fs-xl);
+    line-height: var(--lh-tight);
+    letter-spacing: -0.01em;
+    text-wrap: balance;
+  }
+
+  .score-heading p {
+    margin-top: 2px;
+    color: var(--muted);
+    font-size: var(--fs-md);
+  }
 }
 
 .menu {
@@ -1774,19 +2151,23 @@ summary:focus-visible {
   text-align: center;
 }
 
-/* Con partituras guardadas, el dibujo y el título se achican para que entre la lista. */
-.home.has-library .home-hero {
-  flex: none;
-  gap: var(--space-2);
-  padding: var(--space-5) 0 22px;
-}
+/* Con partituras guardadas (en el celular), la pieza y el título se achican para que entre la lista. */
+@media not ((min-width: 960px) and (pointer: fine)) {
+  .home.has-library .home-stage {
+    flex: none;
+  }
 
-.home.has-library .home-hero .staff-art {
-  width: 120px;
-}
+  .home.has-library .home-stage .hero-score {
+    width: min(100%, 250px);
+  }
 
-.home.has-library .home-hero h1 {
-  font-size: var(--fs-xl);
+  .home.has-library .home-hero {
+    padding: var(--space-2) 0 var(--space-5);
+  }
+
+  .home.has-library .home-hero h1 {
+    font-size: var(--fs-xl);
+  }
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1795,12 +2176,6 @@ summary:focus-visible {
   }
 }
 
-@media (min-width: 720px) and (pointer: fine) {
-  .home.has-library {
-    justify-content: flex-start;
-    padding-top: 72px;
-  }
-}
 
 /* ---------- Práctica (E4-03): barra de abajo en lugar del reproductor ---------- */
 
@@ -3058,14 +3433,19 @@ p.fingering-note {
 
 .discover-levels {
   display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2);
+  gap: 6px;
+  /* En una sola fila: a 360 px entran justo; si no, se desliza de costado. */
+  margin-inline: -2px;
+  padding: 2px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
 .discover-levels button {
+  flex: none;
   min-height: 44px;
   min-width: 44px;
-  padding: 0 14px;
+  padding: 0 var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-pill);
   background: var(--surface);
@@ -3082,17 +3462,63 @@ p.fingering-note {
 }
 
 .discover-list {
+  display: grid;
+  gap: 10px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* Cada pieza, una ficha de papel con el borde izquierdo del color de su nivel. */
+.discover-item {
+  position: relative;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  overflow: hidden;
+  animation: rise-in var(--dur-slow) var(--ease-out) both;
 }
 
-.discover-item + .discover-item {
-  border-top: 1px solid var(--border);
+.discover-item:nth-child(2) {
+  animation-delay: 50ms;
+}
+
+.discover-item:nth-child(3) {
+  animation-delay: 100ms;
+}
+
+.discover-item:nth-child(n + 4) {
+  animation-delay: 150ms;
+}
+
+.discover-item::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 4px;
+  background: var(--level-color, var(--border));
+}
+
+.discover-item:has([data-level='fácil']) {
+  --level-color: var(--ok);
+}
+
+.discover-item:has([data-level='intermedia']) {
+  --level-color: var(--accent);
+}
+
+.discover-item:has([data-level='difícil']) {
+  --level-color: var(--brand);
+}
+
+.discover-open .library-meta {
+  white-space: normal;
+}
+
+@media (min-width: 960px) and (pointer: fine) {
+  .discover-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .discover-open {
@@ -3115,7 +3541,30 @@ p.fingering-note {
 }
 
 .discover-level {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
   font-weight: var(--fw-semibold);
+}
+
+/* Nivel con puntitos: ● ○ ○ fácil, ● ● ○ intermedia, ● ● ● difícil. */
+.discover-level::before {
+  content: '';
+  width: 22px;
+  height: 6px;
+  background:
+    radial-gradient(circle 3px, var(--level-color, currentColor) 98%, transparent) 0 0 / 8px 6px repeat-x;
+  -webkit-mask: linear-gradient(90deg, #000 var(--level-fill, 33%), rgb(0 0 0 / 0.25) 0);
+  mask: linear-gradient(90deg, #000 var(--level-fill, 33%), rgb(0 0 0 / 0.25) 0);
+}
+
+.discover-level[data-level='intermedia'] {
+  --level-fill: 66%;
+}
+
+.discover-level[data-level='difícil'] {
+  --level-fill: 100%;
 }
 
 .discover-credit {
@@ -3288,24 +3737,63 @@ p.fingering-note {
   font-size: var(--fs-md);
 }
 
-/* Interruptor "Está escrita a mano" (E8-02) */
+/* Interruptor "Está escrita a mano" (E8-02). Un switch de verdad (D-02): el input sigue siendo
+   un checkbox con role="switch"; se dibuja la pista y el botón. Toda la fila es tocable. */
 .hand-switch {
   display: flex;
   align-items: center;
   gap: var(--space-3);
   min-height: 44px;
-  padding: var(--space-2) var(--space-3);
+  padding: var(--space-3) var(--space-4);
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
   cursor: pointer;
+  transition: border-color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.hand-switch:has(input:checked) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: color-mix(in srgb, var(--accent-soft) 60%, var(--surface));
+}
+.hand-switch:has(input:focus-visible) {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
 }
 .hand-switch input {
+  order: 2;
+  position: relative;
   flex: none;
-  width: 44px;
-  height: 44px;
-  margin: 0;
-  accent-color: var(--accent);
+  width: 52px;
+  height: 32px;
+  margin: 0 0 0 auto;
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--muted) 38%, var(--surface-2));
+  appearance: none;
+  -webkit-appearance: none;
   cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+.hand-switch input::before {
+  content: '';
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background: #ffffff;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-base) var(--ease-spring);
+}
+.hand-switch input:checked {
+  background: var(--accent);
+}
+.hand-switch input:checked::before {
+  background: var(--on-accent);
+  transform: translateX(20px);
+}
+.hand-switch input:focus-visible {
+  outline: none;
 }
 .hand-switch-text {
   display: flex;
@@ -3317,4 +3805,20 @@ p.fingering-note {
   color: var(--muted);
   font-size: var(--fs-md);
   line-height: 1.3;
+}
+
+/* ---------- Movimiento compartido (D-02) ---------- */
+
+/* Aparecer subiendo un poco: pantallas, fichas y avisos. */
+@keyframes rise-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
 }

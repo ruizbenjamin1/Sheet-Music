@@ -142,7 +142,7 @@ export default function Discover({ onOpen, onOpenError, onEasy }: Props) {
                   {[p.composer, p.years].filter(Boolean).join(' · ')}
                 </span>
                 <span className="library-meta">
-                  {pieceDetails(p)} · <span className="discover-level">{p.difficulty.level}</span>
+                  {pieceDetails(p)} · <span className="discover-level" data-level={p.difficulty.level}>{p.difficulty.level}</span>
                   {opening === p.id && ' · abriendo…'}
                 </span>
               </button>

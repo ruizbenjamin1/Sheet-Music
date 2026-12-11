@@ -373,6 +373,9 @@ export default function ScoreView({
         // y la app no usaría el nombre del archivo.
         await osmd.load(drawXml, '')
         if (cancelled) return
+        // Con dedos, los números de compás solo al principio de cada renglón (como en las
+        // ediciones impresas): en el medio quedaban pegados a los dedos de arriba (D-02).
+        osmd.EngravingRules.RenderMeasureNumbersOnlyAtSystemStart = drawXml.includes('<fingering')
         drawnXmlRef.current = drawXml
         osmdRef.current = osmd
         layout(osmd, true)
