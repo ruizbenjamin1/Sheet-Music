@@ -23,6 +23,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### E7-01 — Simplificar en el servidor  (2026-12-11)
+- `app/simplify.py` + `POST /api/simplify` (`{musicxml, level, transpose}` → `{musicxml}`): nivel 1 sin adornos ni acordes (nota de arriba / de abajo, una voz por mano), nivel 2 bajo en la fundamental en tiempos fuertes y nada más corto que corchea, nivel 3 melodía a negras y un bajo por compás; `transpose` lleva a Do/Sol/Fa o La m/Mi m/Re m. Mismo compás y número de compases, título "(versión fácil N)".
+- 36 pruebas (la Oda, 4 del catálogo, casos armados), pytest 262/262. La pieza más larga del catálogo en ~1 s.
+- Se pierden a propósito articulaciones, letras, ligaduras de expresión y 8va. Falta abrirla en OSMD (E7-02).
+
 ### E6-04 y E6-06 — Pruebas, auditoría y corrección del catálogo  (2026-12-11)
 - Primera pasada: pruebas automáticas OK y las 40 piezas abren y suenan, pero 15 no eran de piano (una tablatura de guitarra y 14 de un solo instrumento) y había títulos y tonalidades que no coincidían con el archivo → E6-06.
 - E6-06: el importador solo acepta una parte de teclado con 2 pentagramas, sin TAB; 25 piezas reemplazadas; tonalidad desde la armadura; título y compositor del catálogo escritos en el MusicXML; tope de 5 MB al descomprimir y sin entidades; enlaces de licencia y fuente a 44 px.
