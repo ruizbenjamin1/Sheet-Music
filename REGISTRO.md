@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| 7 | 2026-12-11 | OK: pytest 265/265, npm test 234/234, lint, build, npm audit sin altas; 246 simplificaciones verificadas y 5 versiones en Chromium | Aprobada con una corrección (armadura con tonalidad fácil) | E7-05 | Sin PR: fusión local en `main` |
 | 6 | 2026-12-11 | OK: pytest 232/232, npm test 230/230, lint, build, npm audit sin altas; las 40 piezas abiertas y tocadas en Chromium | Aprobada después de corregir el catálogo (piezas que no eran de piano) | E6-06 | Sin PR: fusión local en `main` |
 | 5 | 2026-12-11 | OK: pytest 227/227, npm test 225/225, lint, build, npm audit sin altas; manual con backend real a 360/1280 px claro y oscuro | Aprobada con sugerencias: 0 bloqueantes, 0 a corregir | E5-09 (sugerencias) | Sin PR: fusión local en `main` |
 | 4 | 2026-12-10 | OK: pytest 154/154, npm test 207/207, lint, build, npm audit sin altas; manual a 360/390/1280 px claro y oscuro con MIDI, teclado en pantalla y micrófono simulados | Aprobada con correcciones: 0 bloqueantes, 4 a corregir + 2 fallas de pruebas | E4-11 a E4-13 | Sin PR: fusión local en `main` |
@@ -22,6 +23,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### E7-03 y E7-05 — Pruebas, auditoría y corrección  (2026-12-11)
+- Calidad musical: las 40 piezas del catálogo y la Oda simplificadas en los 3 niveles, con y sin tonalidad fácil (246 corridas): mismo número de compases, sin errores. En Chromium, 5 versiones (la más larga, 75 compases) se dibujan y suenan; practicar, entender y digitación andan sobre una versión fácil. ~1–2 s por versión.
+- Hallazgo: el Canon de Pachelbel declara mal su armadura y con tonalidad fácil salía con 2 bemoles → E7-05: la armadura sale de la tonalidad detectada; `level` solo acepta 1, 2 o 3.
+- Final: pytest 265/265, npm test 234/234, lint, build y npm audit sin altas. Aprobada.
+- Para después: `listEasyVersions` lee toda la biblioteca al abrir una partitura (pesado con muchas partituras).
 
 ### E7-02 — Versión fácil en la app  (2026-12-11)
 - Diálogo "Versión fácil" (nivel 1/2/3 explicado, tonalidad fácil, espera y errores) desde el menú ⋯ y desde las piezas intermedias y difíciles de Descubrir. La versión se guarda aparte con `originalId`, "Versión fácil N · Ver la original" y en la original "Versiones fáciles: 1 · 3". La original se guarda si hacía falta; el crédito del catálogo ahora se guarda.

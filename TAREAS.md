@@ -15,7 +15,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 4 | Practicar (MIDI) | 13 | 12 | Cerrada (falta la prueba de Benjamin con el Casio, E4-10) |
 | 5 | Entender (IA) | 9 | 8 | Cerrada (falta la prueba de Benjamin, E5-08) |
 | 6 | Descubrir (catálogo) | 6 | 5 | Cerrada (falta la prueba de Benjamin, E6-05) |
-| 7 | Simplificar | 5 | 2 | Abierta |
+| 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
 | 8 | Manuscritas | — | — | Pendiente |
 | 9 | Escalar | — | — | Pendiente |
 | D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | — | — | Pendiente |
@@ -170,8 +170,8 @@ Decisiones tomadas por defecto (2026-12-11, Benjamin puede cambiarlas): tres niv
 
 - [x] **E7-01** `[omr]` `POST /api/simplify` (`{musicxml, level: 1|2|3, transpose: bool}`) con music21 y el análisis de E5-01: devuelve el MusicXML simplificado (compases completos, mismo compás y número de compases, título con "(versión fácil N)"), con pytest.
 - [x] **E7-02** `[ui]` "Versión fácil" en el menú ⋯ y en las piezas difíciles de Descubrir: elegir nivel y si se pasa a una tonalidad fácil; abre la versión como partitura aparte guardada en "Tus partituras" con un enlace "Ver la original" (y desde la original, a sus versiones). Funciona con todo lo demás (tocar, practicar, entender, digitación).
-- [ ] **E7-05** `[omr]` Corrección de la auditoría: con tonalidad fácil, la armadura sale de la tonalidad detectada (el Canon declara mal la suya y salía con 2 bemoles); `level` solo acepta 1, 2 o 3.
-- [ ] **E7-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada).
+- [x] **E7-05** `[omr]` Corrección de la auditoría: con tonalidad fácil, la armadura sale de la tonalidad detectada (el Canon declara mal la suya y salía con 2 bemoles); `level` solo acepta 1, 2 o 3.
+- [x] **E7-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada).
 - [ ] **E7-04** `[yo]` (no bloquea el cierre) Benjamin prueba una versión fácil de una pieza del catálogo y cuenta si le sirve.
 
 ## Etapa 8 — Manuscritas
