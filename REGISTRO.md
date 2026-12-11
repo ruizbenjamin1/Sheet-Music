@@ -13,6 +13,7 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 | Etapa | Fecha | Pruebas | Auditoría | Correcciones | PR |
 | --- | --- | --- | --- | --- | --- |
+| D (rediseño) | 2026-12-11 | OK: pytest 268/268, npm test 273/273, lint, build, npm audit sin altas; migración v2→v3 y regresión completa en Chromium | Aprobada con correcciones menores (desborde a 320 px, contraste de tapas) | D-08 | Sin PR: fusión local en `main` |
 | D | 2026-12-11 | OK: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; regresión completa en Chromium | Aprobada con correcciones menores de contraste y foco | D-05 | Sin PR: fusión local en `main` |
 | 8 | 2026-12-11 | OK: pytest 268/268, npm test 236/236, lint, build, npm audit sin altas; lectura manuscrita real de punta a punta | Aprobada con una corrección (interruptor recordado) | E8-05 | Sin PR: fusión local en `main` |
 | 7 | 2026-12-11 | OK: pytest 265/265, npm test 234/234, lint, build, npm audit sin altas; 246 simplificaciones verificadas y 5 versiones en Chromium | Aprobada con una corrección (armadura con tonalidad fácil) | E7-05 | Sin PR: fusión local en `main` |
@@ -25,6 +26,11 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 | 0 | 2026-11-20 | OK (pytest 3/3, lint, build, humo, 360 px) | Aprobada: 0 bloqueantes, 2 a corregir | E0-09, E0-10 | Sin PR: fusión local en `main` |
 
 ---
+
+### D-07 y D-08 — Pruebas, auditoría y corrección del rediseño  (2026-12-11)
+- Migración real v2 → v3 sin perder partituras ni explicaciones; navegación, atrás y recargar en todas las rutas (incluidas rutas raras); práctica completa que aparece en Progreso y "Seguí donde dejaste"; versión fácil agrupada; borrar; hoja "Abrir partitura". 0 errores de consola, texto AA, reducir movimiento sin transiciones.
+- D-08: ficha que desbordaba a 320 px, contraste del compositor en las tapas, avisos si no se puede guardar o leer una práctica, prueba del tope de 2000 prácticas, "Saltar al contenido".
+- Final: pytest 268/268, npm test 273/273, lint, build, npm audit sin altas. Aprobada.
 
 ### D-06 — Rediseño de la organización  (2026-12-11)
 - Pedido de Benjamin: "medio básico, le falta hasta organización". La app deja de ser una página larga: navegación fija (pestañas abajo en el celular, barra lateral en la compu) con Inicio, Descubrir, Mis partituras y Progreso; la partitura abierta ocupa la pantalla entera. Rutas en el hash (`lib/router.ts`); recargar con una partitura guardada la reabre (`#/partitura/<id>`).

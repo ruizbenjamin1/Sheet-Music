@@ -18,7 +18,7 @@ Toda etapa termina con dos tareas `[test]`: **pruebas** y **auditoría** (ver `d
 | 7 | Simplificar | 5 | 4 | Cerrada (falta la prueba de Benjamin, E7-04) |
 | 8 | Manuscritas | 5 | 4 | Cerrada (falta la prueba de Benjamin, E8-04) |
 | 9 | Escalar | — | — | Pendiente (espera decisiones de hosting y presupuesto) |
-| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 8 | 3 | Reabierta: rediseño de la organización (D-06) |
+| D | Diseño e identidad (al final, antes de publicar: pedido de Benjamin) | 8 | 7 | Cerrada (falta que Benjamin la mire, D-04) |
 
 Las etapas 2 a 9 se detallan en tareas cuando se abre cada una.
 
@@ -198,6 +198,6 @@ Pedido de Benjamin (2026-12-11): trabajar como un diseñador profesional, con li
 - [x] **D-05** `[ui]` Corrección de la auditoría: color del texto de ejemplo en los buscadores (no llegaba a AA en oscuro), contraste de los interruptores apagados, foco visible en el menú ⋯, aviso de la partitura cortado en el celular, enlaces de crédito más fáciles de tocar y estilos que ya no se usan.
 - [x] **D-03** `[test]` Pruebas y auditoría de la etapa (una sola pasada): todo lo anterior sigue andando, contraste, 44 px, 360 px, claro y oscuro, reducir movimiento, peso del build y tiempo de carga, licencias.
 - [x] **D-06** `[ui]` Rediseño de la organización (Benjamin, 2026-12-11: "medio básico, le falta hasta organización"): la app pasa de una página larga a una app con navegación (barra de pestañas abajo en el celular, lateral en la compu): **Inicio** (seguir donde dejaste, abrir una partitura, recomendadas), **Descubrir** (colecciones, compositores, niveles), **Mis partituras** (grilla con miniaturas, buscar, ordenar, versiones agrupadas) y **Progreso** si hay datos reales de práctica. Portadas y miniaturas generadas de cada pieza, jerarquía visual clara y transiciones entre secciones.
-- [ ] **D-08** `[ui]` Corrección de la auditoría del rediseño: ficha que desbordaba a 320 px, contraste del compositor en las tapas, avisos si no se puede guardar o leer una práctica, prueba del tope de prácticas y "Saltar al contenido".
-- [ ] **D-07** `[test]` Pruebas y auditoría del rediseño (una sola pasada).
+- [x] **D-08** `[ui]` Corrección de la auditoría del rediseño: ficha que desbordaba a 320 px, contraste del compositor en las tapas, avisos si no se puede guardar o leer una práctica, prueba del tope de prácticas y "Saltar al contenido".
+- [x] **D-07** `[test]` Pruebas y auditoría del rediseño (una sola pasada).
 - [ ] **D-04** `[yo]` (no bloquea el cierre) Benjamin mira el diseño y dice qué cambiar, incluido el nombre.
