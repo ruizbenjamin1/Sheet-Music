@@ -25,6 +25,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### D-02 — Pasada por todas las pantallas  (2026-12-11)
+- Inicio: pieza protagonista propia en SVG + CSS (una partitura en el atril que "suena": una línea bermellón la recorre y aprieta las teclas de un teclado chico); quieta con reducir movimiento, equipos lentos, ahorro de datos o fuera de pantalla. En la compu, dos columnas. Switch real para "Está escrita a mano".
+- Leyendo, Descubrir (fichas por nivel), partitura (título que ya no se corta a 360 px, números de compás solo al principio del renglón con digitación, barras opacas), Entender, Práctica y versión fácil con la nueva identidad y animaciones cortas; nada nuevo se mueve mientras se toca.
+- Sin librerías nuevas (three.js descartado por peso: queda propuesto en docs/diseno.md). JS gzip 127,5 → 128,8 KB. Inicio con CPU 4× más lenta: primer pintado 0,41 s; LCP 1,86 s en Slow 4G.
+- npm test 236/236, lint y build OK.
+
 ### D-01 — Identidad  (2026-12-11)
 - Concepto "Tinta sobre papel pautado": papel marfil, azul tinta y bermellón de lápiz bicolor; en oscuro, laca negra de piano con texto marfil; la partitura siempre en papel claro. Todo en `docs/diseno.md`.
 - Nombre provisional **Pauta** (alternativas: Atril, Corchea; antes de publicar, buscar en INPI, EUIPO y USPTO). Logo SVG, favicon, íconos PWA y manifiesto nuevos.
