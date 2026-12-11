@@ -100,7 +100,7 @@ Escala (1rem = 17 px, el tamaño base de `:root`):
 | `--fs-2xl` | 1,75 | 30 | titular del inicio (celular) |
 | `--fs-3xl` | 2,1 | 36 | titular del inicio (compu), porcentaje del resultado |
 
-Pesos: `--fw-regular` 400, `--fw-semibold` 600, `--fw-bold` 700. Interlineados: `--lh-tight` 1,18 (titulares), `--lh-snug` 1,35, `--lh-body` 1,5. El tamaño de 0,62rem de los nombres en las teclas queda suelto a propósito (está medido contra el ancho de la tecla).
+Pesos: 400 (el de base, sin token), `--fw-semibold` 600, `--fw-bold` 700; no se usa 500 (no hay archivo y caería en 400). Interlineados: `--lh-tight` 1,18 (titulares), `--lh-body` 1,5. Los placeholders usan `--muted` (4,5:1 o más); las pistas apagadas de los interruptores llevan un borde `--muted` (≥ 3:1). El tamaño de 0,62rem de los nombres en las teclas queda suelto a propósito (está medido contra el ancho de la tecla).
 
 ## Espacio, radios y sombras
 

@@ -51,11 +51,9 @@
   --fs-xl: 1.4rem; /* ~24 px */
   --fs-2xl: 1.75rem; /* ~30 px: título del inicio en el celular */
   --fs-3xl: 2.1rem; /* ~36 px: título del inicio en la compu, números grandes */
-  --fw-regular: 400;
   --fw-semibold: 600;
   --fw-bold: 700;
   --lh-tight: 1.18;
-  --lh-snug: 1.35;
   --lh-body: 1.5;
 
   /* --- Espacio (base 4 px) --- */
@@ -171,6 +169,13 @@ h1,
 h2,
 p {
   margin: 0;
+}
+
+/* El gris del navegador no llega a 4,5:1 (3,76:1 en oscuro): el de texto secundario sí. */
+input::placeholder,
+textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
 }
 
 /* Los inputs con letra de menos de 16 px hacen que el iPhone haga zoom al tocarlos. */
@@ -1053,6 +1058,9 @@ summary:focus-visible {
 }
 
 .credits a {
+  /* Un poco más de alto para tocarlo (el texto es chico). */
+  display: inline-block;
+  padding-block: var(--space-2);
   color: inherit;
 }
 
@@ -1644,6 +1652,11 @@ summary:focus-visible {
   cursor: not-allowed;
 }
 
+/* Con leyenda abajo ("sin sonido", "½ tono"), un poco menos apagado para que se lea. */
+.edit-tool.has-caption:disabled {
+  opacity: 0.55;
+}
+
 .edit-tool:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
@@ -1725,8 +1738,16 @@ summary:focus-visible {
 }
 
 @media (max-width: 599px) {
+  /* En el celular la pista va arriba de la partitura: abajo quedaba cortada por la barra (D-05). */
+  .score-heading {
+    order: -2;
+  }
+
   .score-main > .score-hint {
-    margin-inline: calc(var(--space-3) + var(--safe-left)) calc(var(--space-3) + var(--safe-right));
+    order: -1;
+    /* Alineada con el título grande de arriba. */
+    text-align: left;
+    margin-inline: calc(var(--space-4) + var(--safe-left)) calc(var(--space-4) + var(--safe-right));
   }
 }
 
@@ -1841,6 +1862,11 @@ summary:focus-visible {
 .menu-item:focus-visible {
   background: var(--surface-2);
   outline: none;
+}
+
+.menu-item:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: -3px;
 }
 
 /* Nombres de notas (E3-03): interruptor y Do Re Mi / C D E. */
@@ -2238,11 +2264,6 @@ summary:focus-visible {
   flex-basis: 100%;
   font-size: var(--fs-body-sm);
   font-weight: var(--fw-semibold);
-}
-
-.practice-done {
-  color: var(--ok);
-  font-size: var(--fs-lg);
 }
 
 .practice-actions {
@@ -2783,7 +2804,7 @@ summary:focus-visible {
 }
 
 .practice-again-which {
-  font-weight: 500;
+  font-weight: var(--fw-semibold);
 }
 
 .practice-result .practice-actions {
@@ -2850,7 +2871,7 @@ summary:focus-visible {
 }
 
 .practice-grade-ms {
-  font-weight: 500;
+  font-weight: 400;
 }
 
 @media (max-width: 599px) {
@@ -3583,6 +3604,7 @@ p.fingering-note {
   min-height: 44px;
   min-width: 44px;
   justify-content: center;
+  padding-block: var(--space-1);
   color: inherit;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -3692,6 +3714,8 @@ p.fingering-note {
   padding: 3px;
   border-radius: var(--radius-md);
   background: var(--border);
+  /* Apagada, el borde de la pista da ≥ 3:1 contra el diálogo (D-05). */
+  box-shadow: inset 0 0 0 1.5px var(--muted);
 }
 
 .easy-thumb {
@@ -3769,6 +3793,8 @@ p.fingering-note {
   margin: 0 0 0 auto;
   border-radius: var(--radius-pill);
   background: color-mix(in srgb, var(--muted) 38%, var(--surface-2));
+  /* Apagada, el borde de la pista da ≥ 3:1 contra la fila (D-05). */
+  box-shadow: inset 0 0 0 1.5px var(--muted);
   appearance: none;
   -webkit-appearance: none;
   cursor: pointer;
@@ -3788,6 +3814,7 @@ p.fingering-note {
 }
 .hand-switch input:checked {
   background: var(--accent);
+  box-shadow: none;
 }
 .hand-switch input:checked::before {
   background: var(--on-accent);
