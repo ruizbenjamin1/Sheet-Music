@@ -17,7 +17,7 @@ py -3.12 -m venv .venv
 | Archivo | Qué hace |
 | --- | --- |
 | `app/main.py` | Rutas de la API (ver `docs/arquitectura.md`). Lee la subida por partes y revisa los primeros bytes |
-| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes) |
+| `app/upload_limit.py` | Middleware que corta `POST /api/jobs` apenas pasa los 20 MB (por `Content-Length` o contando bytes). Otra instancia corta `POST /api/analysis` a los 3 MB (MusicXML de hasta 2 MB dentro de un JSON) |
 | `app/pages.py` | Valida el tipo (nombre/content-type y primeros bytes: `%PDF`, PNG, JPEG, WEBP) y convierte PDF a PNG en gris a 300 ppp (PyMuPDF), bajando los ppp si la página es tan grande que el lado mayor pasaría de 5000 px (`PDF_MAX_SIDE_PX`). Máximo 10 páginas. Rechaza PDF dañados o con contraseña. Las imágenes se revisan leyendo solo el encabezado (PNG, JPEG, WEBP), sin decodificarlas: más de 60 megapíxeles (`MAX_IMAGE_PIXELS`) o tamaño ilegible es error. Ver "Tope de píxeles" |
 | `app/omr/__init__.py` | `default_engine()`: si encuentra Audiveris, `FallbackEngine(AudiverisEngine, OemerEngine)` (nombre `audiveris+oemer`); si no, solo `OemerEngine`. Con `OMR_USE_CLAUDE=1` y el CLI de Claude Code instalado, le pone delante el lector con IA: `claude+audiveris+oemer` (ver "Lector con IA"). Lo usa `main.py`, que deja en el log qué motor quedó |
 | `app/omr/claude_engine.py` | Lector con IA, solo desarrollo (E1-23). Corre Claude Code CLI y lee su salida JSON. Ver "Lector con IA" |
@@ -30,6 +30,7 @@ py -3.12 -m venv .venv
 | `app/jobs.py` | Cola en memoria con un solo worker y hasta 5 trabajos pendientes (si no, 503). El archivo temporal se llama `upload.pdf/.png/.jpg/.webp` según el formato real, nunca según el nombre del usuario. Borra trabajos terminados (o cancelados) a la hora. `cancel(id)` cancela uno (ver "Cancelar una lectura"). Un trabajo nuevo arranca con el mensaje "En la fila, esperando turno…". Si se subió una imagen (foto), antes del OMR la pasa por `preprocess_file` con el mensaje "Enderezando la foto" y le da al motor `photo_preprocessed.png`; si no encontró hoja o el preprocesado falla, sigue con la imagen original y lo deja en el log. Las páginas que vienen de un PDF no se preprocesan |
 | `app/preprocess.py` | Se usa solo con fotos subidas (ver `jobs.py`). Prepara una foto para el OMR: busca la hoja (zona clara respecto del fondo y de lo que la rodea, que deja afuera anillado y teclado), corrige la perspectiva, recorta un 1,5 % de borde, normaliza la luz dividiendo por el fondo (sin binarizar, para no perder líneas finas) y la lleva a ~3,7 MP. Si no encuentra una hoja clara (escaneo, sin contraste), devuelve la imagen original sin tocar |
 | `app/merge.py` | Une el MusicXML de las páginas (y, con Audiveris, los movimientos de una página) con music21 y renumera los compases siempre, aunque sea una sola página (oemer repite números). Saca el título y el compositor inventados (ver abajo). Si una página tiene otra cantidad de pentagramas que la primera, la saltea y deja un aviso en `warnings`. Exporta sin `makeNotation`: si no, music21 "arregla" los compases que no cierran (oemer deja muchos), mueve notas entre compases y agrega compases vacíos. `merge_score` además junta los compases dudosos (ver "Compases dudosos"); `merge_pages` devuelve solo `(musicxml, avisos)` |
+| `app/analysis.py` | Análisis musical de un MusicXML (E5-01): tonalidad, compás, tempo, rango por mano, acordes con cifrado y grados, cadencias, secciones y dificultad. Ver "Análisis (E5-01)" |
 
 ### Título y compositor
 
@@ -327,6 +328,110 @@ Mensaje: "Cancelaste la lectura." (en `message`; `error` queda en `null`). Una v
 cambios del trabajo pasan por `Job.update`, que no hace nada si está cancelado). Un motor nuevo tiene que correr sus
 procesos con `run_process` para que se pueda cancelar.
 
+## Análisis (E5-01)
+
+`app/analysis.py`, función `analyze_musicxml(texto) -> dict`, y la ruta `POST /api/analysis` (ver
+`docs/arquitectura.md`). Lógica pura con music21 (ya estaba; sin dependencias nuevas) y reglas simples que se pueden
+explicar. Es la base de la explicación con IA (E5-02): la IA no tiene que adivinar la armonía.
+
+**Entrada.** El texto MusicXML (sin comprimir, `score-partwise`). Hasta 2 MB (`MAX_MUSICXML_BYTES`); tiene que ser XML
+que se pueda leer y no puede declarar entidades (`<!ENTITY`, para evitar trucos de expansión). Se abre con
+`converter.parseData` (nunca como ruta o URL). Errores (`AnalysisError`, mensaje en español): "No llegó ninguna
+partitura para analizar.", "No pude leer la partitura: no parece un MusicXML válido.", "La partitura no tiene notas
+para analizar.", "La partitura es demasiado grande para analizarla (el máximo es 2 MB)." (`MusicXmlTooLarge`).
+
+**Compases.** Todo `measure`, `start` y `end` es la **posición del compás desde 1** (el primero de la partitura es 1,
+aunque sea una anacrusa numerada 0 en el XML). El índice desde 0 que usa el frontend (`PlayStep.measure`,
+`onMeasureTap`) es `measure - 1`. Las lecturas del backend ya vienen renumeradas desde 1, así que coincide con el número
+que se ve.
+
+**Manos.** Igual que el frontend (`docs/audio.md`, "Mano de cada nota"): en una parte de varios pentagramas (music21 la
+separa en `PartStaff` `P1-Staff1`, `P1-Staff2`…), el de arriba es la derecha y los demás la izquierda; una parte de
+un solo pentagrama va por su primera clave (fa = izquierda, otra = derecha).
+
+**Salida** (ejemplo: la Oda del frontend, acordes recortados):
+
+```json
+{
+  "key": {"tonic": "C", "tonic_es": "Do", "mode": "major", "name_es": "Do mayor", "fifths": 0,
+          "confidence": 1.0, "from_signature": true},
+  "key_changes": [],
+  "time_signature": "4/4", "time_changes": [],
+  "tempo_bpm": 100,
+  "measures": 8,
+  "hands": {"right": {"lowest": {"name_es": "Do4", "midi": 60}, "highest": {"name_es": "Sol4", "midi": 67}},
+            "left":  {"lowest": {"name_es": "Sol2", "midi": 43}, "highest": {"name_es": "Do3", "midi": 48}}},
+  "chords": [
+    {"measure": 1, "beat": 1.0, "duration": 4.0, "symbol": "C", "name_es": "Do", "roman": "I",
+     "notes": ["Do", "Mi", "Sol"], "uncertain": false},
+    {"measure": 8, "beat": 1.0, "duration": 2.0, "symbol": "G", "name_es": "Sol", "roman": "V",
+     "notes": ["Sol", "Si", "Re"], "uncertain": true},
+    {"measure": 8, "beat": 3.0, "duration": 2.0, "symbol": "C", "name_es": "Do", "roman": "I",
+     "notes": ["Do", "Mi", "Sol"], "uncertain": true}
+  ],
+  "cadences": [{"measure": 4, "type": "semicadencia", "chords": ["I", "V"], "uncertain": true},
+               {"measure": 8, "type": "auténtica", "chords": ["V", "I"], "uncertain": true}],
+  "sections": [{"start": 1, "end": 4, "label": "A", "kind": "nueva", "repeats_of": null, "transposed": 0,
+                "similarity": 0.0},
+               {"start": 5, "end": 8, "label": "A'", "kind": "variación", "repeats_of": 1, "transposed": 0,
+                "similarity": 0.75}],
+  "difficulty": {"score": 1, "level": "fácil", "reasons": ["Notas lentas, pocas alteraciones y manos simples."],
+                 "details": {"notes_per_second": 2.03, "peak_notes_per_second": 2.08, "range_semitones": 24,
+                             "chord_share": 0.0, "leap_share": 0.0, "chromatic_share": 0.0,
+                             "hand_independence": 0.12, "tempo_assumed": false}}
+}
+```
+
+| Campo | Qué es |
+| --- | --- |
+| `key` | Tonalidad del principio. `tonic` en cifrado americano (`C`, `F#`, `Bb`), `tonic_es` (`Do`, `Fa♯`, `Si♭`), `mode` `major`/`minor`, `name_es` ("La menor"), `fifths` (armadura, −7 a 7), `confidence` (0–1, correlación con el perfil de la tonalidad) y `from_signature` (si sale de la armadura escrita) |
+| `key_changes` | `[{measure, tonic, tonic_es, mode, name_es, fifths}]`: solo donde **cambia la armadura** y la tonalidad resultante es otra. Las modulaciones sin cambio de armadura no se detectan (a propósito: con ventanas cortas da muchos falsos cambios) |
+| `time_signature`, `time_changes` | Primer compás escrito (`"3/4"`) o `null` si no hay (oemer no lo escribe); cambios `[{measure, time_signature}]` |
+| `tempo_bpm` | Negras por minuto de la primera marca de metrónomo, o `null`. Sin tempo, la dificultad usa 100 (el del reproductor) y lo dice en `details.tempo_assumed` |
+| `hands` | Nota más grave y más aguda de cada mano (`name_es` con octava científica: Do4 es el Do central; `midi`). `null` si la mano no toca |
+| `chords` | Ver "Acordes". `symbol` cifrado americano (`G7`, `Am`, `F#m7b5`, `C/E`), `name_es` (`Sol7`, `Lam`, `Fa♯m7♭5`, `Do/Mi`), `roman` (grado en la tonalidad vigente: `I`, `ii`, `V7`, `vii°`, `viiø7`, `♭VII`), `notes` (notas del acorde en español, desde la fundamental), `beat` (tiempo donde empieza, desde 1; puede ser 2.5) y `duration` (en tiempos del compás) |
+| `cadences` | `[{measure, type, chords, uncertain}]`: `type` es `auténtica` (V o vii° → I), `plagal` (IV → I), `rota` (V → vi; en menor V → VI) o `semicadencia` (termina en V). Se miran solo los finales de cada sección/frase. `chords` son los dos grados. `uncertain` si alguno de los dos acordes es dudoso |
+| `sections` | Frases de 4 compases (de 2 si la pieza tiene menos de 8; la última puede ser más corta). `label` `A`, `B`… igual a una anterior = misma letra (`kind: "repetición"`), parecida (la mitad o más) = letra con prima `A'`, `A''` (`kind: "variación"`), si no letra nueva (`kind: "nueva"`). `repeats_of`: compás donde empieza la sección que repite o varía. `transposed`: semitonos si es la misma música transportada. `similarity`: parecido (0–1) con la sección anterior más parecida |
+| `difficulty` | `score` 1–10, `level` (`fácil` 1–3, `intermedia` 4–6, `difícil` 7–10), `reasons` en español, `details` con los números que se usaron |
+
+### Cómo se calcula
+
+- **Tonalidad:** histograma de alturas pesado por duración, correlación con los perfiles de Krumhansl–Kessler. Si hay
+  armadura, se elige entre la mayor y la relativa menor (la última nota del bajo en la tónica suma). Si la armadura no
+  cuadra para nada con las notas (el lector la leyó mal: diferencia de correlación > 0,25), manda el análisis y
+  `from_signature` es `false`. Si el XML trae `<mode>`, se respeta.
+- **Acordes:** por compás se pesa cada clase de altura por lo que suena. Se prueban las 12 fundamentales con tríadas
+  (mayor, menor, disminuida) y cuatríadas (7, maj7, m7, m7♭5, dim7): puntaje = notas del acorde − notas de afuera, más
+  un extra si el bajo es la fundamental (o está en el acorde). La fundamental tiene que sonar. Una cuatríada paga un
+  poco más, su séptima tiene que sonar al menos 15 % (o cubrir todas las notas) y, si le falta una nota, solo puede ser
+  la quinta con la fundamental en el bajo. El compás se parte en mitades (y así hasta un tiempo) si sobran más de 30 %
+  de notas de afuera, o si cambia el bajo y cada mitad tiene su propio acorde limpio. Los segmentos seguidos con el
+  mismo acorde se juntan.
+- **Dudoso (`uncertain`):** falta la tercera (no se sabe si es mayor o menor: se usa la de la tonalidad), más de 30 %
+  de notas de afuera, o una tríada con otra fundamental queda a menos de 10 % del mejor puntaje. No se borra: se marca.
+- **Grados:** se calculan a mano (los de music21 traen cifras de inversión que confunden, como `viiob753`). En menor,
+  el sexto y séptimo grado ascendentes no llevan alteración (`V`, `vii°`).
+- **Secciones:** cada compás se resume por mano (momento, alturas y duración de cada ataque). Dos frases se comparan
+  compás por compás (derecha 70 %, izquierda 30 %), tal cual o transportadas (lo que separa sus primeras notas).
+- **Dificultad:** suma puntos a partir de 1: notas por segundo al tempo (cada momento en que una mano ataca cuenta una
+  vez; ≥ 2,5: +1, ≥ 4: +2, ≥ 6: +3), algún compás con ≥ 8 por segundo (+1), registro de más de 3 octavas (+1) o 4
+  (+2), acordes de 3 notas o más (> 25 %: +1, > 50 %: +2), acordes de más de una octava en una mano (+1), saltos de más
+  de una octava (> 10 % de los ataques: +1), armadura con 4 o más alteraciones (+1), más de 10 % de notas fuera de la
+  tonalidad (+1) y manos con ritmos distintos en más de la mitad de los compases (+1). Tope 10.
+
+### Tiempos (PC de desarrollo, CPU)
+
+| MusicXML | Tamaño | Compases | Tiempo |
+| --- | --- | --- | --- |
+| Oda (frontend) | 7 KB | 8 | 0,02–0,1 s |
+| Coral de Bach (corpus de music21) | 50 KB | 10 | 0,05 s |
+| Maple Leaf Rag (corpus, piano) | 606 KB | 85 | 0,5 s |
+| Concertino de Weber (corpus, orquesta) | 1,99 MB | 241 | 1,7 s |
+| Cuarteto op. 18 n.º 1, IV (corpus) | 2,03 MB | 381 | 2,2 s |
+
+Un tercio a la mitad del tiempo es abrir el XML con music21. Una lectura del OMR de varias páginas pesa bastante menos
+de 1 MB, así que la ruta es sincrónica. Cerca del tope de 2 MB puede pasar de 2 s.
+
 ## Cambiar de motor
 
 Crear otra clase con `name` y `recognize(...)` en `app/omr/` y armarla en `default_engine()` (`app/omr/__init__.py`).
@@ -354,6 +459,7 @@ Se puede encadenar con `FallbackEngine`. Otro candidato: homr (se instala desde 
 | `tests/test_preprocess.py` | Preprocesado con fotos sintéticas (hoja con pentagramas en perspectiva sobre fondo oscuro, sombra): encuentra las esquinas, recorta sin fondo, conserva las 15 líneas, saca la sombra, y devuelve la original si no hay hoja o es un escaneo |
 | `tests/test_doubtful.py` | Compases dudosos (E2-06) sin CLI real: `uncertain`/`note` opcionales en el schema y en el pedido; compás `uncertain` de la IA (con y sin `note`); salida sin el campo da lista vacía; compases que la conversión completó, recortó o les faltaba un pentagrama; compás de Audiveris que no cierra (corto o largo, una mano o las dos); anacrusa; sin `<time>` (oemer); renumeración con varias páginas y una salteada; por la API, `doubtful_measures` con dos páginas y vacía |
 | `tests/test_merge.py` | Unir dos páginas de piano (2 pentagramas), el caso de distinta cantidad de pentagramas, que una página "tipo oemer" (compases que no cierran) no se reacomode, renumerar con una sola página y sacar título/compositor inventados |
+| `tests/test_analysis.py` | Análisis (E5-01) con la Oda del frontend y MusicXML de piano armados en la prueba: tonalidad, compás, tempo, rango por mano, acordes (V7, inversión, sin tercera = dudoso), menor con sensible y cadencia auténtica, semicadencia, cambio de armadura, secciones repetidas y transportadas, dificultad (fácil contra rápida con acordes), sin tempo ni compás, partes de un pentagrama, errores en español (no XML, HTML, entidades, sin notas, más de 2 MB) y la ruta `POST /api/analysis` (200, 400, 413 por la ruta y por el middleware) |
 
 ## Copia de lo subido (solo desarrollo)
 

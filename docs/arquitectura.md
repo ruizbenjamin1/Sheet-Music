@@ -23,6 +23,7 @@ Todas las rutas empiezan con `/api`. Los errores vienen como `{"detail": "<mensa
 | `GET /api/jobs/{id}` | Estado del trabajo | el trabajo |
 | `GET /api/jobs/{id}/musicxml` | Resultado | MusicXML (`409` si no está listo) |
 | `DELETE /api/jobs/{id}` | Cancela la lectura (E1-27). En cola: se saca sin llegar al motor. Leyendo: se mata el proceso del motor (CLI de Claude, Audiveris u oemer, con sus hijos) y no se pasa al motor de respaldo. Ya terminado (`done`, `error` o `cancelled`): no cambia nada | `200` con el trabajo (`status: "cancelled"`, `message: "Cancelaste la lectura."`, `error: null`; o como estaba si ya había terminado). `404` si no existe |
+| `POST /api/analysis` | Análisis musical de un MusicXML (E5-01). Cuerpo JSON `{"musicxml": "<texto del MusicXML>"}` (hasta 2 MB de MusicXML). Sincrónico | `200` con el análisis (formato en `docs/omr.md`, "Análisis (E5-01)"). `400` si falta `musicxml`, no es un MusicXML válido o no tiene notas; `413` si pasa los 2 MB (si el cuerpo pasa los 3 MB se corta antes de leerlo); `500` si el análisis falla por otra cosa |
 
 Trabajo (recién creado viene con `status: "queued"` y `message: "En la fila, esperando turno…"`):
 
@@ -53,6 +54,11 @@ trabajo termina (y si no hay dudas, o si se canceló):
 - Se marcan los compases en los que el lector con IA dice que no está segura, los que hubo que completar o recortar
   al convertir, y los que después de unir tienen alguna voz que no suma lo que dura el compás (Audiveris, oemer).
   Detalle en `docs/omr.md`, "Compases dudosos". El MusicXML no trae la marca.
+
+`POST /api/analysis` (E5-01) devuelve tonalidad (`key`, `key_changes`), compás (`time_signature`, `time_changes`),
+`tempo_bpm`, `measures`, rango por mano (`hands`), acordes (`chords`, con cifrado, nombre en español y grado),
+`cadences`, `sections` y `difficulty` (1 a 10 con razones). Los compases van **desde 1 por posición**; el índice desde
+0 del frontend es `measure - 1`. Detalle y ejemplo en `docs/omr.md`, "Análisis (E5-01)".
 
 Errores:
 

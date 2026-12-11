@@ -5,6 +5,7 @@ Flujo:
   GET  /api/jobs/{id}      -> estado y progreso
   GET  /api/jobs/{id}/musicxml -> resultado cuando está listo
   DELETE /api/jobs/{id}    -> cancela la lectura (en cola o leyendo)
+  POST /api/analysis       -> análisis musical de un MusicXML (tonalidad, acordes, secciones, dificultad)
 """
 
 from __future__ import annotations
@@ -16,7 +17,10 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
+from pydantic import BaseModel
 
+from .analysis import TOO_LARGE as ANALYSIS_TOO_LARGE
+from .analysis import AnalysisError, MusicXmlTooLarge, analyze_musicxml
 from .jobs import JobManager, QueueFullError
 from .omr import default_engine
 from .pages import InputError, check_upload, kind_of
@@ -40,6 +44,11 @@ app.add_middleware(
     UploadLimitMiddleware, path="/api/jobs", max_bytes=MAX_UPLOAD_BYTES + 1024 * 1024, detail=TOO_BIG
 )
 
+# Lo mismo para el análisis: el MusicXML llega dentro de un JSON (2 MB de partitura, con margen para el JSON).
+app.add_middleware(
+    UploadLimitMiddleware, path="/api/analysis", max_bytes=3 * 1024 * 1024, detail=ANALYSIS_TOO_LARGE
+)
+
 allowed_origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 app.add_middleware(
     CORSMiddleware,
@@ -57,6 +66,8 @@ logging.getLogger(__name__).info("Motor de lectura: %s", app.state.jobs.engine.n
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     # Los errores de validación de FastAPI vienen en inglés: al usuario le damos uno en español.
     logging.getLogger(__name__).info("Solicitud inválida en %s: %s", request.url.path, exc.errors())
+    if request.url.path == "/api/analysis":
+        return JSONResponse(status_code=400, content={"detail": "Falta la partitura o la solicitud está mal armada."})
     return JSONResponse(status_code=400, content={"detail": "Falta el archivo o la solicitud está mal armada."})
 
 
@@ -131,3 +142,21 @@ def cancel_job(job_id: str) -> dict:
     if job is None:
         raise HTTPException(status_code=404, detail="No encuentro ese trabajo (puede haber vencido).")
     return job.public()
+
+
+class AnalysisRequest(BaseModel):
+    musicxml: str
+
+
+@app.post("/api/analysis")
+def analyze(body: AnalysisRequest) -> dict:
+    """Análisis musical del MusicXML (E5-01). Sincrónico: tarda menos de un segundo con una lectura normal."""
+    try:
+        return analyze_musicxml(body.musicxml)
+    except MusicXmlTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except AnalysisError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - al usuario no le llega el detalle técnico
+        logging.getLogger(__name__).exception("Falló el análisis de la partitura")
+        raise HTTPException(status_code=500, detail="No pude analizar esta partitura. Probá de nuevo.") from exc
