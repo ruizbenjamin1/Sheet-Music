@@ -21,7 +21,9 @@ from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse, Response
-from pydantic import BaseModel
+from typing import Literal
+
+from pydantic import BaseModel, ConfigDict, field_validator
 
 from .analysis import TOO_LARGE as ANALYSIS_TOO_LARGE
 from .analysis import AnalysisError, MusicXmlTooLarge, analyze_musicxml, check_musicxml
@@ -191,16 +193,22 @@ def analyze(body: AnalysisRequest) -> dict:
 
 
 class SimplifyRequest(BaseModel):
+    model_config = ConfigDict(strict=True)
     musicxml: str
-    level: int
+    level: Literal[1, 2, 3]
     transpose: bool = False
+
+    @field_validator("level", mode="before")
+    @classmethod
+    def _level_is_int(cls, v):
+        if type(v) is not int:  # Literal acepta true y 2.0 como 1 y 2
+            raise ValueError("level tiene que ser un entero")
+        return v
 
 
 @app.post("/api/simplify")
 def simplify(body: SimplifyRequest) -> dict:
     """Versión fácil del MusicXML (E7-01). Sincrónico: tarda un par de segundos como mucho."""
-    if body.level not in (1, 2, 3):
-        raise HTTPException(status_code=400, detail="El nivel tiene que ser 1, 2 o 3.")
     try:
         return {"musicxml": simplify_musicxml(body.musicxml, body.level, body.transpose)}
     except MusicXmlTooLarge as exc:

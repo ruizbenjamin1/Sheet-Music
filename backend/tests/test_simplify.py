@@ -290,10 +290,22 @@ def test_api_simplify():
 def test_api_errores_en_espanol():
     ok = ODA.read_text(encoding="utf-8")
     r = client.post("/api/simplify", json={"musicxml": ok, "level": 9})
-    assert r.status_code == 400 and "nivel" in r.json()["detail"]
+    assert r.status_code == 400
+    for bad in (True, 2.0, "2", 0):
+        assert client.post("/api/simplify", json={"musicxml": ok, "level": bad}).status_code == 400
+    assert client.post("/api/simplify", json={"musicxml": ok, "level": 1, "transpose": "true"}).status_code == 400
     r = client.post("/api/simplify", json={"musicxml": "<hola/>", "level": 1})
     assert r.status_code == 400 and "MusicXML" in r.json()["detail"]
     r = client.post("/api/simplify", json={"level": 1})
     assert r.status_code == 400
     r = client.post("/api/simplify", json={"musicxml": "x" * (2 * 1024 * 1024 + 1), "level": 1})
     assert r.status_code == 413
+
+
+@pytest.mark.parametrize("level", [1, 2, 3])
+def test_pachelbel_armadura_mal_declarada(level):
+    src = get_catalog().read("pachelbel-canon-en-re").decode("utf-8")  # declara Do (0) pero está en Re
+    out = simplify_musicxml(src, level, transpose=True)
+    sigs = {k.sharps for k in converter.parseData(out, format="musicxml").recurse().getElementsByClass(key.KeySignature)}
+    assert sigs == {0}
+    check_same_shape(src, out, level)

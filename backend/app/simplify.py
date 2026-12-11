@@ -228,8 +228,8 @@ def _bass_line(
 
 # --------------------------------------------------------------------------- tonalidad fácil
 
-def _easy_interval(k: key.Key) -> tuple[m21interval.Interval | None, int]:
-    """Intervalo (el de menos semitonos) hacia la tonalidad fácil más cercana y cuánto cambia la armadura."""
+def _easy_interval(k: key.Key) -> m21interval.Interval | None:
+    """Intervalo (el de menos semitonos) hacia la tonalidad fácil más cercana."""
     src = pitch.Pitch(k.tonic.name + "4")
     best = None
     for name in EASY_KEYS[k.mode]:
@@ -238,29 +238,33 @@ def _easy_interval(k: key.Key) -> tuple[m21interval.Interval | None, int]:
             if best is None or abs(dst.ps - src.ps) < abs(best.ps - src.ps):
                 best = dst
     if best is None or best.ps == src.ps:
-        return None, 0
-    shift = key.Key(best.name, k.mode).sharps - key.Key(k.tonic.name, k.mode).sharps
-    return m21interval.Interval(src, best), shift
+        return None
+    return m21interval.Interval(src, best)
 
 
-def _shift_key_signatures(part: stream.Stream, shift: int) -> None:
-    first = True
-    for m in part.getElementsByClass(stream.Measure):
+def _destination_signatures(keyed: list[tuple[int, key.Key]], intv) -> list[tuple[int, key.KeySignature]]:
+    """Armadura de cada tramo según su tonalidad detectada, ya transportada (no la declarada más un corrimiento:
+    si la fuente declara mal la armadura, esa cuenta sale mal)."""
+    out = []
+    for start, k in keyed:
+        tonic = pitch.Pitch(k.tonic.name + "4").transpose(intv)
+        sharps = key.Key(tonic.name, k.mode).sharps
+        if sharps > 7:
+            sharps -= 12
+        elif sharps < -7:
+            sharps += 12
+        out.append((start, key.KeySignature(sharps).asKey(k.mode)))
+    return out
+
+
+def _set_key_signatures(part: stream.Stream, signatures: list[tuple[int, key.KeySignature]]) -> None:
+    measures = list(part.getElementsByClass(stream.Measure))
+    for m in measures:
         for ks in list(m.getElementsByClass(key.KeySignature)):
-            sharps = ks.sharps + shift
-            if sharps > 7:
-                sharps -= 12
-            elif sharps < -7:
-                sharps += 12
-            new = key.KeySignature(sharps)
-            if isinstance(ks, key.Key):
-                new = new.asKey(ks.mode)
-            off = ks.getOffsetBySite(m)
             m.remove(ks)
-            m.insert(off, new)
-        if first and shift and not m.getElementsByClass(key.KeySignature):
-            m.insert(0, key.KeySignature(shift if abs(shift) <= 7 else shift + (-12 if shift > 0 else 12)))
-        first = False
+    for start, ks in signatures:
+        if start < len(measures):
+            measures[start].insert(0, copy.deepcopy(ks))
 
 
 # --------------------------------------------------------------------------- armar la partitura nueva
@@ -372,9 +376,11 @@ def _simplify(piece, level: int, transpose: bool) -> stream.Score:
             off = (c["beat"] - 1) * piece.beat_length(m)
             chords_by_measure.setdefault(m, []).append((off, c))
 
-    intv, shift = (None, 0)
+    intv, signatures = None, []
     if transpose:
-        intv, shift = _easy_interval(keyed[0][1])
+        intv = _easy_interval(keyed[0][1])
+        if intv is not None:
+            signatures = _destination_signatures(keyed, intv)
 
     lens = _measure_lengths(parts, piece.time_sigs, count)
     for sp in list(score.recurse().getElementsByClass(spanner.Spanner)):
@@ -410,8 +416,8 @@ def _simplify(piece, level: int, transpose: bool) -> stream.Score:
             except Exception:  # noqa: BLE001 - sin barras se lee igual
                 log.info("No pude armar las barras del compás %s", i + 1)
         _link_ties(built)
-        if shift or intv is not None:
-            _shift_key_signatures(part, shift)
+        if intv is not None:
+            _set_key_signatures(part, signatures)
         part.makeAccidentals(inPlace=True)
     _title(score, level)
     return score
