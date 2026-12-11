@@ -44,7 +44,6 @@ import { NAME_STYLES } from './lib/noteNames'
 import {
   FINGERING_PREF,
   KEYBOARD_PREF,
-  HANDWRITTEN_PREF,
   NAME_STYLE_PREF,
   PRACTICE_INPUT_PREF,
   readPref,
@@ -279,7 +278,15 @@ export default function App() {
   // Teclado animado (E3-02) y nombres de notas (E3-03). Las notas de la pieza dan el rango del
   // teclado y cómo se escribe cada altura (Fa♯ o Sol♭). Solo fuera de Corregir.
   const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
-  const [handwritten, setHandwritten] = useFlagPref(HANDWRITTEN_PREF, false)
+  // Arranca apagado en cada visita (E8-05): no se recuerda. Borra la clave de la versión anterior.
+  const [handwritten, setHandwritten] = useState(false)
+  useEffect(() => {
+    try {
+      localStorage.removeItem('partituras.escritaAMano')
+    } catch {
+      /* sin localStorage */
+    }
+  }, [])
   const [nameStyle, setNameStyle] = usePref(NAME_STYLE_PREF, NAME_STYLES)
   const [scoreNames, setScoreNames] = useFlagPref(SCORE_NAMES_PREF, false)
   // Manos separadas (E3-04) y velocidad (E3-05): se recuerdan por partitura, con una clave
@@ -1652,7 +1659,7 @@ export default function App() {
             <strong>Está escrita a mano</strong>
             <small>
               {handwritten
-                ? 'Tarda más (1 a 2 minutos por página) y se equivoca más: revisá los compases marcados como dudosos.'
+                ? 'Tarda más (varios minutos por página) y se equivoca más: revisá los compases marcados como dudosos.'
                 : 'Prendelo si no es una partitura impresa.'}
             </small>
           </span>
@@ -1823,7 +1830,7 @@ function Progress({
         <h1>Leyendo la partitura…</h1>
         <p className="reading-sub">
           {handwritten
-            ? 'Leyendo escritura a mano: puede tardar hasta 2 minutos por página.'
+            ? 'Leyendo escritura a mano: puede tardar varios minutos por página.'
             : 'Suele tardar uno o dos minutos (más si hay que usar el lector de respaldo).'}
         </p>
         <div
