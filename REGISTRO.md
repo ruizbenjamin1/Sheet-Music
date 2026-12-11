@@ -25,6 +25,12 @@ Una entrada por tarea terminada, **la más nueva arriba de todo**. Formato:
 
 ---
 
+### D-01 — Identidad  (2026-12-11)
+- Concepto "Tinta sobre papel pautado": papel marfil, azul tinta y bermellón de lápiz bicolor; en oscuro, laca negra de piano con texto marfil; la partitura siempre en papel claro. Todo en `docs/diseno.md`.
+- Nombre provisional **Pauta** (alternativas: Atril, Corchea; antes de publicar, buscar en INPI, EUIPO y USPTO). Logo SVG, favicon, íconos PWA y manifiesto nuevos.
+- Fraunces + Atkinson Hyperlegible Next (OFL, @fontsource, ~56 KB). ~470 valores sueltos pasados a tokens; todo el texto AA en claro y oscuro (se corrigió un botón con contraste 2,3:1).
+- npm test 236/236, lint y build OK; revisado a 360 y 1280 px en claro y oscuro.
+
 ### E8-03 y E8-05 — Pruebas, auditoría y corrección  (2026-12-11)
 - Lectura manuscrita real de punta a punta (autógrafo del preludio de Bach, backend real con IA): termina, 2 compases dudosos, sin pasar por Audiveris. Sin IA, 503 en español; dato inválido, 400; impresa, sigue el camino de siempre.
 - Auditoría sin bloqueantes. E8-05: el interruptor arranca apagado en cada subida (si quedaba prendido, las impresas iban por el lector lento) y el aviso dice "varios minutos por página"; prueba en navegador con la lectura real: se dibuja, marca los dudosos y suena.
