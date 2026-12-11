@@ -30,6 +30,8 @@ export const BEST_RESULTS_PREF = 'partituras.mejores'
 
 /** Digitación en la partitura, el teclado y la práctica: '1' sí, '0' no (E5-05). */
 export const FINGERING_PREF = 'partituras.digitacion'
+/** Interruptor "Está escrita a mano" al subir una partitura: '1' sí, '0' no (E8-02). */
+export const HANDWRITTEN_PREF = 'partituras.escritaAMano'
 
 const memory = new Map<string, string>()
 const listeners = new Set<() => void>()

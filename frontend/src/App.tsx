@@ -44,6 +44,7 @@ import { NAME_STYLES } from './lib/noteNames'
 import {
   FINGERING_PREF,
   KEYBOARD_PREF,
+  HANDWRITTEN_PREF,
   NAME_STYLE_PREF,
   PRACTICE_INPUT_PREF,
   readPref,
@@ -99,7 +100,7 @@ type Backend = 'checking' | 'ok' | 'down'
 
 type Screen =
   | { name: 'home' }
-  | { name: 'reading'; filename: string; job: JobStatus | null }
+  | { name: 'reading'; filename: string; job: JobStatus | null; handwritten?: boolean }
   | ScoreScreen
 
 /**
@@ -278,6 +279,7 @@ export default function App() {
   // Teclado animado (E3-02) y nombres de notas (E3-03). Las notas de la pieza dan el rango del
   // teclado y cómo se escribe cada altura (Fa♯ o Sol♭). Solo fuera de Corregir.
   const [keyboardOn, setKeyboardOn] = useFlagPref(KEYBOARD_PREF, true)
+  const [handwritten, setHandwritten] = useFlagPref(HANDWRITTEN_PREF, false)
   const [nameStyle, setNameStyle] = usePref(NAME_STYLE_PREF, NAME_STYLES)
   const [scoreNames, setScoreNames] = useFlagPref(SCORE_NAMES_PREF, false)
   // Manos separadas (E3-04) y velocidad (E3-05): se recuerdan por partitura, con una clave
@@ -640,14 +642,15 @@ export default function App() {
 
     const controller = new AbortController()
     abortRef.current = controller
-    setScreen({ name: 'reading', filename: file.name, job: null })
+    setScreen({ name: 'reading', filename: file.name, job: null, handwritten })
     try {
       const result = await readScore(
         file,
         (job) => {
-          if (!controller.signal.aborted) setScreen({ name: 'reading', filename: file.name, job })
+          if (!controller.signal.aborted) setScreen({ name: 'reading', filename: file.name, job, handwritten })
         },
         controller.signal,
+        handwritten,
       )
       openScore({
         musicxml: result.musicxml,
@@ -1122,7 +1125,7 @@ export default function App() {
   }
 
   if (screen.name === 'reading') {
-    return <Progress filename={screen.filename} job={screen.job} onCancel={handleCancel} />
+    return <Progress filename={screen.filename} job={screen.job} handwritten={screen.handwritten ?? false} onCancel={handleCancel} />
   }
 
   if (screen.name === 'score') {
@@ -1330,7 +1333,11 @@ export default function App() {
                     ? 'La lectura no está segura de 1 compás.'
                     : `La lectura no está segura de ${doubtful.length} compases.`}
                 </strong>{' '}
-                {doubtful.length === 1 ? 'Revisalo: está marcado en amarillo.' : 'Revisalos: están marcados en amarillo.'}
+                {doubtful.length === 1
+                  ? 'Revisalo: está marcado en amarillo.'
+                  : doubtful.length > 8
+                    ? `Revisá ${doubtful.length} compases marcados en amarillo, de a uno.`
+                    : 'Revisalos: están marcados en amarillo.'}
               </p>
               <div className="doubt-actions">
                 <button
@@ -1634,6 +1641,22 @@ export default function App() {
           {touch ? 'Elegir foto o PDF' : 'Elegir una foto o un PDF'}
         </label>
         <p className="home-fineprint">Hasta {MAX_UPLOAD_MB} MB y 10 páginas.</p>
+        <label className="hand-switch">
+          <input
+            type="checkbox"
+            role="switch"
+            checked={handwritten}
+            onChange={(e) => setHandwritten(e.target.checked)}
+          />
+          <span className="hand-switch-text">
+            <strong>Está escrita a mano</strong>
+            <small>
+              {handwritten
+                ? 'Tarda más (1 a 2 minutos por página) y se equivoca más: revisá los compases marcados como dudosos.'
+                : 'Prendelo si no es una partitura impresa.'}
+            </small>
+          </span>
+        </label>
 
         <div className="home-more">
           <label className="link-btn">
@@ -1771,7 +1794,17 @@ function ScoreMenu({
   )
 }
 
-function Progress({ filename, job, onCancel }: { filename: string; job: JobStatus | null; onCancel: () => void }) {
+function Progress({
+  filename,
+  job,
+  handwritten,
+  onCancel,
+}: {
+  filename: string
+  job: JobStatus | null
+  handwritten: boolean
+  onCancel: () => void
+}) {
   const known = job !== null && job.pages > 1
   // Mientras lee la página N, cuenta las N-1 anteriores como hechas.
   const percent = known ? Math.round((Math.max(job.page - 1, 0) / job.pages) * 100) : null
@@ -1788,7 +1821,11 @@ function Progress({ filename, job, onCancel }: { filename: string; job: JobStatu
       <div className="reading-card">
         <StaffArt animated />
         <h1>Leyendo la partitura…</h1>
-        <p className="reading-sub">Suele tardar uno o dos minutos (más si hay que usar el lector de respaldo).</p>
+        <p className="reading-sub">
+          {handwritten
+            ? 'Leyendo escritura a mano: puede tardar hasta 2 minutos por página.'
+            : 'Suele tardar uno o dos minutos (más si hay que usar el lector de respaldo).'}
+        </p>
         <div
           className={`bar${percent === null ? ' bar-indeterminate' : ''}`}
           role="progressbar"

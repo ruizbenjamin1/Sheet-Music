@@ -3187,3 +3187,34 @@ p.fingering-note {
   color: var(--muted);
   font-size: 0.85rem;
 }
+
+/* Interruptor "Está escrita a mano" (E8-02) */
+.hand-switch {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  cursor: pointer;
+}
+.hand-switch input {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  accent-color: var(--accent, #6d4fd1);
+  cursor: pointer;
+}
+.hand-switch-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.hand-switch-text small {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.3;
+}

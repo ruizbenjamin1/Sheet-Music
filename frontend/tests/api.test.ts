@@ -63,3 +63,28 @@ test('requestSimplify: manda el pedido y devuelve el MusicXML; el error del serv
   t.mock.method(globalThis, 'fetch', async () => new Response(JSON.stringify({ detail: 'La partitura pesa mucho.' }), { status: 413 }))
   await assert.rejects(requestSimplify('<x/>', 1, false), /pesa mucho/)
 })
+
+test('subir con handwritten manda el campo; sin él no lo manda (E8-02)', async (t) => {
+  const bodies: FormData[] = []
+  t.mock.method(globalThis, 'fetch', async (_u: string, init?: RequestInit) => {
+    bodies.push(init?.body as FormData)
+    return new Response(JSON.stringify({ id: 'j1', status: 'queued' }), { status: 202 })
+  })
+  const { uploadScore } = await import('../src/lib/api.ts')
+  const file = new File(['x'], 'a.png', { type: 'image/png' })
+  await uploadScore(file, undefined, true)
+  await uploadScore(file)
+  assert.equal(bodies[0].get('handwritten'), 'true')
+  assert.equal(bodies[1].get('handwritten'), null)
+})
+
+test('sin IA: el 503 muestra el mensaje del servidor (E8-02)', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    new Response(JSON.stringify({ detail: 'Para leer partituras escritas a mano hace falta el lector con IA, que no está prendido.' }), {
+      status: 503,
+      headers: { 'Content-Type': 'application/json' },
+    }),
+  )
+  const { uploadScore } = await import('../src/lib/api.ts')
+  await assert.rejects(uploadScore(new File(['x'], 'a.png'), undefined, true), /lector con IA/)
+})

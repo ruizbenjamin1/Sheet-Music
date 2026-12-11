@@ -17,6 +17,8 @@ export type JobStatus = {
   warnings: string[]
   /** Compases que conviene revisar (E2-06). Vacía hasta que termina. */
   doubtful_measures?: Doubtful[]
+  /** Se leyó como escritura a mano (E8-01). */
+  handwritten?: boolean
   error: string | null
   has_result: boolean
 }
@@ -80,9 +82,10 @@ export async function getHealth(): Promise<{ ok: boolean; engine: string }> {
   return res.json()
 }
 
-export async function uploadScore(file: File, signal?: AbortSignal): Promise<JobStatus> {
+export async function uploadScore(file: File, signal?: AbortSignal, handwritten = false): Promise<JobStatus> {
   const form = new FormData()
   form.append('file', file)
+  if (handwritten) form.append('handwritten', 'true')
   const res = await request('/api/jobs', { method: 'POST', body: form, signal })
   return res.json()
 }
@@ -116,8 +119,9 @@ export async function readScore(
   file: File,
   onProgress: (job: JobStatus) => void,
   signal?: AbortSignal,
+  handwritten = false,
 ): Promise<{ musicxml: string; warnings: string[]; doubtful: Doubtful[] }> {
-  let job = await uploadScore(file, signal)
+  let job = await uploadScore(file, signal, handwritten)
   try {
     onProgress(job)
     while (job.status === 'queued' || job.status === 'running') {
