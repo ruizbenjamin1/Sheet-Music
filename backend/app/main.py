@@ -25,6 +25,7 @@ from pydantic import BaseModel
 
 from .analysis import TOO_LARGE as ANALYSIS_TOO_LARGE
 from .analysis import AnalysisError, MusicXmlTooLarge, analyze_musicxml, check_musicxml
+from .catalog import get_catalog
 from .explain import default_explainer
 from .explain_jobs import ExplainJobManager
 from .explain_jobs import QueueFullError as ExplainQueueFull
@@ -80,6 +81,21 @@ async def validation_error(request: Request, exc: RequestValidationError) -> JSO
     if request.url.path in ("/api/analysis", "/api/explain", "/api/fingering"):
         return JSONResponse(status_code=400, content={"detail": "Falta la partitura o la solicitud está mal armada."})
     return JSONResponse(status_code=400, content={"detail": "Falta el archivo o la solicitud está mal armada."})
+
+
+@app.get("/api/catalog")
+def catalog_list(q: str = "", level: str = "", composer: str = "") -> dict:
+    """Catálogo de partituras libres: busca por texto y filtra por nivel y compositor (E6-02)."""
+    pieces = get_catalog().search(q[:100], level[:20], composer[:100])
+    return {"pieces": pieces, "total": len(pieces)}
+
+
+@app.get("/api/catalog/{piece_id}")
+def catalog_piece(piece_id: str) -> Response:
+    found = get_catalog().read(piece_id)
+    if found is None:
+        raise HTTPException(status_code=404, detail="No encontré esa partitura en el catálogo.")
+    return Response(content=found, media_type="application/xml")
 
 
 @app.get("/api/health")
