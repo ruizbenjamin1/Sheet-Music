@@ -438,6 +438,19 @@ auditoría de E5 un MusicXML cerca del tope de 2 MB con **2605 compases** tardó
 la digitación, ver abajo). Son pedidos sincrónicos que ocupan un worker todo ese tiempo: ver la nota "Antes de
 publicar" en `docs/arquitectura.md`.
 
+## Simplificar (E7-01)
+
+`app/simplify.py`, `simplify_musicxml(texto, nivel, transponer) -> str` y `POST /api/simplify` (ver `docs/arquitectura.md`). Sin dependencias nuevas (music21). Misma validación que el análisis (2 MB, sin entidades, MusicXML real; errores `AnalysisError` en español) y la misma mano: pentagrama de arriba = derecha, de abajo = izquierda. Cada pentagrama se reconstruye compás por compás y el resultado se vuelve a leer para comprobar que tiene los mismos compases.
+
+- **Nivel 1:** sin adornos (grace, trinos, ligaduras de expresión, voces). Una sola voz por mano: la nota más aguda (derecha) o la más grave (izquierda) de lo que suena; con dos voces manda la de arriba (derecha) o la de abajo (izquierda), y cuando calla sigue la otra. Los silencios rellenan para que el compás cierre. Se conservan ligaduras de unión, tonalidad, compás, tempo, anacrusa, título y compositor.
+- **Nivel 2:** lo del 1 y la izquierda toca solo la fundamental del acorde (`chords` del análisis; si es `uncertain`, la nota más grave) en los tiempos fuertes: 4/4 dos blancas, 6/8 dos negras con puntillo, el resto (3/4, 2/4, 3/8...) una nota por compás. Derecha en grilla de corcheas: nada más corto, sin tresillos; en cada corchea se queda la nota que cae en el tiempo fuerte y absorbe el largo de las fusionadas.
+- **Nivel 3:** derecha = la nota que suena en cada tiempo, a negras (si el tiempo empieza con silencio, la primera nota que entra); izquierda = una nota de bajo por compás (fundamental del acorde o nota más grave) de duración el compás, en Do2-Do4.
+- **`transpose`:** lleva toda la pieza a la tonalidad fácil más cercana por el camino de menos semitonos (mayor: Do, Sol o Fa; menor: La m, Mi m o Re m) usando la tonalidad principal del análisis, y mueve todas las armaduras la misma cantidad. Sin `transpose` no se toca la tonalidad.
+- **Compases:** miden lo que pide el compás; la anacrusa y un último compás cortado quedan como en el original. Un compás de más (mal leído, por ejemplo uno de 23 negras en 12/8) se corta al largo del compás, y se pierden los tempos o textos que caían fuera.
+- **Título:** `título (versión fácil N)` (en `work-title` y `movement-title`). Si ya la traía, se reemplaza.
+- **Se pierde (a propósito):** articulaciones, letras, ligaduras de expresión y 8va; se conservan dinámicas, compases, repeticiones y cifrados.
+- **Tiempos** (`tests/test_simplify.py`): la pieza más larga del catálogo (Chopin, Op. 9 n.º 2, 35 compases, 575 KB) tarda 1,3 s en el nivel 1 y 1 s en el 2 y el 3; el resto, menos de 1 s.
+
 ## Explicación (E5-02)
 
 `app/explain.py` (explicadores) y `app/explain_jobs.py` (trabajos en segundo plano). Rutas `POST /api/explain`,

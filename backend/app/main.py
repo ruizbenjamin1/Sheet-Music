@@ -32,6 +32,7 @@ from .explain_jobs import QueueFullError as ExplainQueueFull
 from .fingering import add_fingering
 from .jobs import JobManager, QueueFullError
 from .omr import default_engine
+from .simplify import simplify_musicxml
 from .pages import InputError, check_upload, kind_of
 from .upload_limit import UploadLimitMiddleware
 
@@ -54,7 +55,7 @@ app.add_middleware(
 )
 
 # Lo mismo para el análisis: el MusicXML llega dentro de un JSON (2 MB de partitura, con margen para el JSON).
-for _path in ("/api/analysis", "/api/explain", "/api/fingering"):
+for _path in ("/api/analysis", "/api/explain", "/api/fingering", "/api/simplify"):
     app.add_middleware(UploadLimitMiddleware, path=_path, max_bytes=3 * 1024 * 1024, detail=ANALYSIS_TOO_LARGE)
 
 allowed_origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
@@ -78,7 +79,7 @@ logging.getLogger(__name__).info("Explicador: %s", app.state.explain.explainer.n
 async def validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
     # Los errores de validación de FastAPI vienen en inglés: al usuario le damos uno en español.
     logging.getLogger(__name__).info("Solicitud inválida en %s: %s", request.url.path, exc.errors())
-    if request.url.path in ("/api/analysis", "/api/explain", "/api/fingering"):
+    if request.url.path in ("/api/analysis", "/api/explain", "/api/fingering", "/api/simplify"):
         return JSONResponse(status_code=400, content={"detail": "Falta la partitura o la solicitud está mal armada."})
     return JSONResponse(status_code=400, content={"detail": "Falta el archivo o la solicitud está mal armada."})
 
@@ -187,6 +188,28 @@ def analyze(body: AnalysisRequest) -> dict:
     except Exception as exc:  # noqa: BLE001 - al usuario no le llega el detalle técnico
         logging.getLogger(__name__).exception("Falló el análisis de la partitura")
         raise HTTPException(status_code=500, detail="No pude analizar esta partitura. Probá de nuevo.") from exc
+
+
+class SimplifyRequest(BaseModel):
+    musicxml: str
+    level: int
+    transpose: bool = False
+
+
+@app.post("/api/simplify")
+def simplify(body: SimplifyRequest) -> dict:
+    """Versión fácil del MusicXML (E7-01). Sincrónico: tarda un par de segundos como mucho."""
+    if body.level not in (1, 2, 3):
+        raise HTTPException(status_code=400, detail="El nivel tiene que ser 1, 2 o 3.")
+    try:
+        return {"musicxml": simplify_musicxml(body.musicxml, body.level, body.transpose)}
+    except MusicXmlTooLarge as exc:
+        raise HTTPException(status_code=413, detail=str(exc)) from exc
+    except AnalysisError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    except Exception as exc:  # noqa: BLE001 - al usuario no le llega el detalle técnico
+        logging.getLogger(__name__).exception("Falló la versión fácil de la partitura")
+        raise HTTPException(status_code=500, detail="No pude armar la versión fácil. Probá de nuevo.") from exc
 
 
 EXPLAIN_NOT_FOUND = "No encuentro esa explicación (puede haber vencido)."
