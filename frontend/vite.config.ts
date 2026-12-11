@@ -14,16 +14,17 @@ export default defineConfig(({ mode }) => ({
     mode === 'https' && basicSsl({ name: 'partituras-dev' }),
     VitePWA({
       registerType: 'autoUpdate',
-      includeAssets: ['favicon.svg', 'apple-touch-icon.png'],
+      includeAssets: ['favicon.svg', 'logo.svg', 'apple-touch-icon.png'],
       manifest: {
-        name: 'Partituras',
-        short_name: 'Partituras',
+        // Nombre provisional (D-01) hasta que Benjamin lo apruebe: ver docs/diseno.md.
+        name: 'Pauta · Partituras de piano',
+        short_name: 'Pauta',
         description: 'Leé, mirá y escuchá partituras de piano.',
         lang: 'es-AR',
         start_url: '/',
         display: 'standalone',
-        background_color: '#faf9f6',
-        theme_color: '#3b4cca',
+        background_color: '#f6f1e7',
+        theme_color: '#2b3bb0',
         icons: [
           { src: 'pwa-192x192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
           { src: 'pwa-512x512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
@@ -35,7 +36,8 @@ export default defineConfig(({ mode }) => ({
         // Todo lo de dist/: incluye los chunks de OSMD y Tone (import dinámico),
         // y la partitura de ejemplo, para que ande sin conexión. Los íconos los
         // agrega el plugin (includeAssets + manifest.icons).
-        globPatterns: ['**/*.{js,css,html,musicxml}'],
+        // woff2: las tipografías propias (D-01), para que se vean igual sin conexión.
+        globPatterns: ['**/*.{js,css,html,musicxml,woff2}'],
         // OSMD pesa más de 2 MB; sin esto no entra en la caché offline.
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
         navigateFallbackDenylist: [/^\/api/],

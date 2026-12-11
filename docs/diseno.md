@@ -1,0 +1,143 @@
+# Diseño e identidad (D-01)
+
+Dirección de arte de la app. Los valores viven como variables CSS (tokens) al principio de `frontend/src/index.css`; este documento explica qué son y por qué. Si cambiás un token, actualizá la tabla de acá.
+
+## Concepto: "Tinta sobre papel pautado"
+
+La app es el **cuaderno de música de un buen profe**: papel marfil con renglones de pentagrama, tinta azul para lo que se hace (los botones) y el **rojo del lápiz bicolor** —el rojo y azul de la escuela— para marcar lo importante. De noche, el papel se apaga y queda la **laca negra del piano**, con marfil como texto.
+
+- **Personalidad:** cálida, paciente, precisa. Habla claro y no apura. Nada de gamificación chillona: se celebra con poco.
+- **Referencias en palabras:** una edición vieja de Henle o Peters (tipografía con serifa, márgenes generosos), el atril de madera, el lápiz bicolor rojo/azul, el paño bordó que protege las teclas, la tapa negra brillante de un piano vertical, una partitura fotocopiada con anotaciones del profe en el margen.
+- **Qué evitar:**
+  - El look de plantilla: violeta genérico, degradados de "startup", tarjetas con sombra gris en todos lados, ilustraciones de personitas.
+  - Neón, glassmorphism, fondos oscuros azulados fríos tipo "dashboard".
+  - Íconos de clave de sol como logo (todas las apps de música lo usan).
+  - Animar la partitura: la partitura se lee, no se mueve. Lo que se anima es lo que rodea (botones, paneles, el teclado).
+  - Usar el bermellón como color de error: el error tiene su propio rojo (`--bad`) y siempre va con texto.
+
+## Nombre (provisional)
+
+Elegido para usar ya: **Pauta** — **provisional hasta que Benjamin lo apruebe (D-04)**.
+
+| Nombre | Por qué |
+| --- | --- |
+| **Pauta** (elegido) | El papel pautado es donde se escribe la música, y "pauta" también es "guía": la app te guía para tocar. Corto, se dice igual en todo el mundo hispano. |
+| Atril | Donde se apoya la partitura para tocar. Cálido y fácil, pero ya es el nombre del lector de PDF del escritorio MATE (Linux), y lo usan varias tiendas de música. |
+| Corchea | Simpático y musical, pero lo usan muchas escuelas y academias de música, y se confunde con "corchete". |
+
+Búsqueda rápida en la web (2026-12-11): "Pauta" es palabra común (diccionario, una radio chilena "Radio Pauta", medios y "pauta publicitaria"); no apareció una app de partituras ni de música con ese nombre. No es una verificación legal: antes de publicar hay que buscar en el registro de marcas (INPI en Argentina, EUIPO, USPTO) en la clase 9 (software) y 41 (educación).
+
+Dónde aparece: marca del inicio (`App.tsx`), `<title>` y `apple-mobile-web-app-title` (`index.html`), `name` / `short_name` del manifiesto (`vite.config.ts`), `public/logo.svg` y el `<title>` de `public/favicon.svg`. El nombre del paquete (`partituras-frontend`) y del repo no cambian.
+
+## Logo
+
+- **Marca** (`public/favicon.svg`, 512 × 512): baldosa azul tinta `#2b3bb0` con esquinas de 120, cinco renglones marfil `#f6f1e7` que **salen de los bordes** (el papel pautado sigue) y una **negra** (cabeza ovalada inclinada −22° y plica) en bermellón `#ff6a45`. Se lee como "una nota sobre la pauta" también a 16 px, porque la nota roja manda aunque los renglones se pierdan.
+- **Logotipo** (`public/logo.svg`): marca + "Pauta" en Fraunces 600 **pasado a trazos** (no depende de la fuente). El texto es tinta `#1b1824` en claro y marfil `#f3ede1` en oscuro (`prefers-color-scheme` dentro del SVG).
+- Contraste de la marca: bermellón sobre azul 3,1:1, marfil sobre azul 7,9:1 (gráfico, mínimo 3:1). En modo oscuro la baldosa contra el fondo queda en 2,1:1: no importa porque lo que se lee es el contenido, no el borde.
+- **Íconos de la PWA** (en `frontend/public/`, rasterizados desde el mismo dibujo con Chromium sin ventana; ver `docs/frontend.md`, "PWA"):
+  - `pwa-192x192.png` y `pwa-512x512.png`: con esquinas redondeadas y transparencia;
+  - `maskable-512x512.png`: fondo lleno, renglones de borde a borde y la nota achicada al 78 % para que entre en el círculo seguro;
+  - `apple-touch-icon.png` (180 × 180): fondo lleno, sin transparencia (el iPhone redondea solo).
+- Usos: la marca nunca se deforma ni se le cambian los colores. Tamaño mínimo 16 px. Aire alrededor: al menos un cuarto de su lado.
+
+## Color
+
+Claro = **papel**. Oscuro = **laca**. Los nombres de los tokens son los mismos en los dos modos; solo cambia el valor. Contraste WCAG medido con la fórmula de luminancia relativa (script fuera del repo). Mínimo pedido: AA, 4,5:1 en texto y 3:1 en gráficos y bordes que importan.
+
+| Token | Uso | Claro | Oscuro |
+| --- | --- | --- | --- |
+| `--bg` | fondo de la app | `#f6f1e7` papel marfil | `#14120f` laca |
+| `--surface` | tarjetas, barras | `#fffcf6` | `#1d1a16` |
+| `--surface-2` | botones suaves, chips | `#ede6d8` | `#29251f` |
+| `--border` | líneas | `#ddd3c0` | `#3a342b` |
+| `--text` | texto | `#1b1824` tinta — 15,5:1 sobre `--bg` | `#f3ede1` marfil — 16,0:1 |
+| `--muted` | texto secundario | `#5c564b` — 6,5 (bg) / 5,9 (surface-2) | `#b3a996` — 8,0 / 6,6 |
+| `--accent` | acciones, enlaces, foco | `#2b3bb0` azul tinta — 7,9:1 | `#aab4ff` — 9,5:1 |
+| `--on-accent` | texto sobre `--accent` | `#ffffff` — 8,9:1 | `#14120f` — 9,5:1 |
+| `--accent-soft` | fondo de lo elegido | `#e3e5f6` (accent encima 7,1:1) | `#272a4c` (7,0:1) |
+| `--brand` | bermellón, solo gráfico | `#ff6a45` (2,5:1 sobre bg: **nunca texto**) | `#ff7a5a` |
+| `--brand-ink` | bermellón en texto | `#b0351c` — 5,5:1 | `#ff8f73` — 8,4:1 |
+| `--ok` | bien | `#1d6e37` — 5,6:1 | `#74d394` — 10,2:1 |
+| `--bad` / `--bad-bg` | error | `#b3261e` / `#fae4df` (5,4:1) | `#ff8b7e` / `#3d1c18` (6,7:1) |
+| `--warn` / `--warn-bg` | aviso | `#7f5200` / `#f9ecce` (5,8:1) | `#f5c86b` / `#3a2e16` (8,4:1) |
+| `--highlight` | compases elegidos (Entender) | `#3b82f6` | igual |
+| `--highlight-strong` | etiqueta con texto blanco | `#2563eb` (5,2:1) | igual |
+| `--doubt` / `--doubt-edge` | compases dudosos | `#ffc93c` / `#e0a800` | igual |
+| `--paper` / `--ink` | la partitura | `#fffefa` / `#000000` (20,8:1) | igual (siempre papel) |
+| `--ink-soft` | texto oscuro sobre fichas claras | `#1d1b20` | igual |
+| `--scrim` | fondo detrás de diálogos | tinta al 50 % | negro al 60 % |
+
+Colores del teclado y de las manos (`--hand-right`, `--hand-left`, `--kb-*`, `--kb-ok`, `--kb-bad`): ya estaban medidos contra las teclas (ver comentarios en `index.css`) y no cambian. El azul de la derecha y el naranja de la izquierda conviven bien con el azul tinta y el bermellón de la marca.
+
+`theme-color` del navegador: el fondo (`#f6f1e7` / `#14120f`, en `index.html`). En el manifiesto, `theme_color` es el azul de la marca (`#2b3bb0`) y `background_color` el papel (`#f6f1e7`, la pantalla de arranque de Android).
+
+## Tipografía
+
+| Familia | Rol | Pesos servidos | Licencia |
+| --- | --- | --- | --- |
+| **Fraunces** (Undercase Type) | titulares: inicio, secciones, diálogos (`h1`, `h2`) y la marca | 600 | SIL OFL 1.1 |
+| **Atkinson Hyperlegible Next** (Braille Institute) | todo el resto: texto, botones, números | 400, 600, 700 | SIL OFL 1.1 |
+
+- Por qué: Fraunces es una serifa "old style" blanda, con aire de edición de partituras antigua pero con calidez (no es una Times). Atkinson Hyperlegible fue diseñada para gente con baja visión: cada letra se distingue de las parecidas (I l 1, O 0 —el cero va cruzado—, b d). Para alguien que mira la pantalla de reojo mientras toca, eso suma.
+- Servidas desde la app con los paquetes `@fontsource/fraunces` y `@fontsource/atkinson-hyperlegible-next` (5.3.1, versión fija), importando **solo el subconjunto latino** de cada peso (`latin-600.css`, etc.; incluye tildes, ñ, ¿ ¡). `font-display: swap` viene en esos CSS. Peso total: ~56 KB en woff2. Los woff2 entran en la precaché del service worker (andan sin conexión).
+- `font-synthesis-weight: none`: el navegador no inventa negritas; si se pide 800, usa la 700.
+- El título de la partitura en el encabezado va en Atkinson (es información, no un titular, y es más angosta).
+- Respaldo: `system-ui` para el texto y `Georgia` para los titulares, mientras carga.
+- Números: `tabular-nums` en contadores y tempo (las cifras no saltan). En Atkinson las cifras tabulares tienen el 1 con base: es así, no es un error.
+
+Escala (1rem = 17 px, el tamaño base de `:root`):
+
+| Token | rem | ≈ px | Uso |
+| --- | --- | --- | --- |
+| `--fs-2xs` | 0,68 | 11,6 | etiquetas en las teclas |
+| `--fs-xs` | 0,76 | 13 | notas al pie, chips chicos |
+| `--fs-sm` | 0,82 | 14 | créditos, metadatos |
+| `--fs-md` | 0,88 | 15 | texto secundario |
+| `--fs-body-sm` | 0,95 | 16 | avisos, enlaces |
+| `--fs-base` | 1 | 17 | texto |
+| `--fs-lg` | 1,05 | 18 | títulos de sección y de la partitura |
+| `--fs-xl` | 1,4 | 24 | marca del inicio, títulos de pantalla |
+| `--fs-2xl` | 1,75 | 30 | titular del inicio (celular) |
+| `--fs-3xl` | 2,1 | 36 | titular del inicio (compu), porcentaje del resultado |
+
+Pesos: `--fw-regular` 400, `--fw-semibold` 600, `--fw-bold` 700. Interlineados: `--lh-tight` 1,18 (titulares), `--lh-snug` 1,35, `--lh-body` 1,5. El tamaño de 0,62rem de los nombres en las teclas queda suelto a propósito (está medido contra el ancho de la tecla).
+
+## Espacio, radios y sombras
+
+- **Espacio** (base 4 px): `--space-1` 4 · `-2` 8 · `-3` 12 · `-4` 16 · `-5` 20 · `-6` 24 · `-7` 32 · `-8` 40 · `-9` 56. Se reemplazaron los valores que coincidían exactos; los que no (10, 14, 18 px…) quedan sueltos hasta la pasada de D-02.
+- **Radios:** `--radius-xs` 4 · `-sm` 8 · `-md` 12 · `-lg` 16 · `-xl` 24 · `-pill` 999. Redondeados pero no "burbuja": el papel tiene esquinas suaves, no es un globo. Los radios de 2, 3, 5 y 7 px de detalles del teclado quedan sueltos.
+- **Sombras** (tinta tibia `rgb(27 24 36 / …)` en claro, negro en oscuro): `--shadow-sm` (fichas, pulgar del interruptor), `--shadow-md` (menús), `--shadow-bar` (barra de abajo; alias `--shadow`), `--shadow-sheet` (hojas que suben), `--shadow-side` (panel lateral). Pocas y suaves: la jerarquía la dan el color de superficie y los bordes, no las sombras.
+- Botones: mínimo 44 px de alto; los principales 52–64 px (ver `docs/frontend.md`).
+
+## Movimiento
+
+| Token | Valor | Para qué |
+| --- | --- | --- |
+| `--ease-out` | `cubic-bezier(0.22, 1, 0.36, 1)` | casi todo: entra rápido y se apoya suave |
+| `--ease-in-out` | `cubic-bezier(0.65, 0, 0.35, 1)` | cosas que van y vuelven (cambio de pantalla) |
+| `--ease-spring` | `cubic-bezier(0.34, 1.56, 0.64, 1)` | un rebote chico, solo para lo que aparece (un logro, un chip) |
+| `--dur-instant` | 80 ms | apretar un botón |
+| `--dur-fast` | 150 ms | hover, colores, íconos que giran |
+| `--dur-base` | 220 ms | paneles y hojas que suben |
+| `--dur-slow` | 400 ms | barras de progreso, cambios de pantalla |
+
+- **Se anima:** respuesta al tocar (escala 0,98), paneles y hojas que entran, el teclado (las teclas que suenan), el pulso del pentagrama mientras lee, progreso, la pieza visual del inicio (D-02).
+- **No se anima:** la partitura (ni el zoom, ni el redibujo), el cursor de reproducción (salta de nota en nota, como debe), textos que el usuario está leyendo, nada que dure más de 400 ms entre un toque y su respuesta.
+- Las animaciones sincronizadas con el audio (teclas que se prenden) usan sus propias duraciones cortas (`kb-hit` 120–160 ms) y no se tocan.
+- **Reducir movimiento** (`prefers-reduced-motion: reduce`): se cortan todas las animaciones y transiciones (regla global en `index.css`); queda solo el cambio de brillo de las teclas, que no es movimiento. Toda animación nueva tiene que respetar esto; las de JavaScript (por ejemplo con `motion` o 3D) tienen que preguntar `matchMedia('(prefers-reduced-motion: reduce)')` y mostrar una versión quieta.
+
+## La partitura (OSMD)
+
+- Siempre **papel y tinta**: fondo `--paper` (`#fffefa`, un blanco apenas tibio para que no encandile al lado del marfil) y tinta negra, **también en modo oscuro**. No se invierten los colores de la partitura: una partitura en negativo cuesta leer y los resaltados pierden sentido.
+- En modo oscuro el papel queda como una hoja sobre la tapa del piano: borde `--border` y radio `--radius-lg` en la compu; de borde a borde en el celular.
+- Los resaltados sobre la partitura (dudosos en amarillo, compases elegidos en azul, la nota elegida al corregir, el cursor) se dibujan pensando en el papel claro y no cambian con el modo.
+- La fuente de la partitura (títulos de compás, tempo, "Piano") es la de OSMD: no se le pone Fraunces ni Atkinson para no tocar las medidas del dibujo.
+- Nada tapa la partitura sin que el usuario lo pida: las barras fijas dejan `scroll-padding` para que el cursor no quede abajo.
+
+## Librerías para lo que viene (D-02)
+
+En D-01 no se agregó ninguna librería de animación ni 3D. Para D-02, la propuesta es:
+
+- **`motion`** (ex Framer Motion, MIT) para transiciones entre pantallas y microanimaciones, si el CSS no alcanza. Respeta reducir movimiento con `useReducedMotion`.
+- **three.js** (MIT) con **@react-three/fiber** (MIT) solo si la pieza del inicio es 3D (por ejemplo, un teclado o un papel pautado que se curva). Siempre con **import dinámico** y solo en la compu o en celulares que lo aguanten; en el resto, y con reducir movimiento, una imagen SVG quieta.
+- Regla: nada que sume más de ~30 KB (gzip) a la carga inicial; lo pesado, bajo demanda.

@@ -1,4 +1,7 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="14" fill="#3b4cca"/>
-  <path d="M26 16v24.5a7 7 0 1 0 4 6.3V26l16-4v13.5a7 7 0 1 0 4 6.3V11z" fill="#fff"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <title>Pauta</title>
+  <clipPath id="tile"><rect width="512" height="512" rx="120"/></clipPath>
+  <g clip-path="url(#tile)"><rect width="512" height="512" fill="#2b3bb0"/>
+  <g stroke="#f6f1e7" stroke-width="9" opacity="0.9"><line x1="0" x2="512" y1="168" y2="168"/><line x1="0" x2="512" y1="212" y2="212"/><line x1="0" x2="512" y1="256" y2="256"/><line x1="0" x2="512" y1="300" y2="300"/><line x1="0" x2="512" y1="344" y2="344"/></g>
+  <g fill="#ff6a45"><ellipse cx="228" cy="300" rx="96" ry="70" transform="rotate(-22 228 300)"/><rect x="294" y="92" width="28" height="206" rx="5"/></g></g>
 </svg>

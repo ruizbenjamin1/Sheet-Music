@@ -1597,8 +1597,9 @@ export default function App() {
   return (
     <main className={`home${library.length > 0 ? ' has-library' : ''}`}>
       <header className="home-brand">
-        <img src="/favicon.svg" alt="" width={28} height={28} />
-        <span>Partituras</span>
+        <img src="/favicon.svg" alt="" width={32} height={32} />
+        {/* Nombre provisional (D-01): ver docs/diseno.md. */}
+        <span>Pauta</span>
       </header>
 
       <section className="home-hero">

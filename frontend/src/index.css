@@ -1,19 +1,98 @@
+/* ==========================================================================
+   Tokens de diseño (D-01). Detalle y razones en docs/diseno.md.
+   Concepto: tinta sobre papel pautado. Claro = papel marfil; oscuro = laca de piano.
+   Contrastes medidos (WCAG) anotados al lado; texto siempre ≥ 4,5:1.
+   ========================================================================== */
 :root {
-  --bg: #faf9f6;
-  --surface: #ffffff;
-  --surface-2: #f1eff4;
-  --text: #1d1b20;
-  --muted: #5f5b66;
-  --border: #e3e0e8;
-  --accent: #3b4cca;
-  --accent-soft: #e8eafb;
-  --ok: #1f7a3a;
-  --bad: #b3261e;
-  --warn: #8a5a00;
-  --warn-bg: #fff4dc;
-  --bad-bg: #fdecea;
-  --on-accent: #ffffff;
-  --shadow: 0 -6px 24px rgb(20 18 30 / 0.08);
+  /* --- Color: superficies --- */
+  --bg: #f6f1e7; /* papel marfil */
+  --surface: #fffcf6;
+  --surface-2: #ede6d8;
+  --border: #ddd3c0;
+  /* --- Color: texto --- */
+  --text: #1b1824; /* tinta: 15,5:1 sobre --bg */
+  --muted: #5c564b; /* 6,5:1 sobre --bg, 5,9:1 sobre --surface-2 */
+  /* --- Color: acción (azul tinta) --- */
+  --accent: #2b3bb0; /* 7,9:1 sobre --bg */
+  --accent-soft: #e3e5f6; /* --accent sobre esto: 7,1:1 */
+  --on-accent: #ffffff; /* 8,9:1 sobre --accent */
+  /* --- Color: marca (bermellón, el rojo del lápiz bicolor) --- */
+  --brand: #ff6a45; /* solo gráfico (logo, acentos), nunca texto chico */
+  --brand-ink: #b0351c; /* cuando el bermellón va en texto: 5,5:1 sobre --bg */
+  /* --- Color: estados --- */
+  --ok: #1d6e37; /* 5,6:1 */
+  --bad: #b3261e; /* 5,8:1 */
+  --bad-bg: #fae4df; /* --bad sobre esto: 5,4:1 */
+  --warn: #7f5200; /* sobre --warn-bg: 5,8:1 */
+  --warn-bg: #f9ecce;
+  /* Resaltados de la partitura y de Entender (azul de los compases elegidos) y de los dudosos. */
+  --highlight: #3b82f6;
+  --highlight-strong: #2563eb; /* con texto blanco: 5,2:1 */
+  --doubt: #ffc93c;
+  --doubt-edge: #e0a800;
+  /* --- Partitura: siempre papel y tinta, también en oscuro --- */
+  --paper: #fffefa;
+  --ink: #000000;
+  --ink-soft: #1d1b20; /* texto oscuro sobre fichas claras (teclado, dedos) */
+  --scrim: rgb(20 16 10 / 0.5);
+
+  /* --- Tipografía --- */
+  --font-sans: 'Atkinson Hyperlegible Next', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Fraunces', 'Iowan Old Style', Georgia, 'Times New Roman', serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', Consolas, monospace;
+  /* Escala (1rem = 17px, el tamaño base de :root). */
+  --fs-2xs: 0.68rem; /* ~11,6 px: etiquetas en teclas */
+  --fs-xs: 0.76rem; /* ~13 px */
+  --fs-sm: 0.82rem; /* ~14 px */
+  --fs-md: 0.88rem; /* ~15 px: texto secundario */
+  --fs-body-sm: 0.95rem; /* ~16 px */
+  --fs-base: 1rem; /* 17 px */
+  --fs-lg: 1.05rem; /* ~18 px: títulos de sección y de la partitura */
+  --fs-xl: 1.4rem; /* ~24 px */
+  --fs-2xl: 1.75rem; /* ~30 px: título del inicio en el celular */
+  --fs-3xl: 2.1rem; /* ~36 px: título del inicio en la compu, números grandes */
+  --fw-regular: 400;
+  --fw-semibold: 600;
+  --fw-bold: 700;
+  --lh-tight: 1.18;
+  --lh-snug: 1.35;
+  --lh-body: 1.5;
+
+  /* --- Espacio (base 4 px) --- */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-7: 32px;
+  --space-8: 40px;
+  --space-9: 56px;
+
+  /* --- Radios --- */
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 24px;
+  --radius-pill: 999px;
+
+  /* --- Sombras (tinta tibia, nunca negro puro en claro) --- */
+  --shadow-sm: 0 1px 3px rgb(27 24 36 / 0.18);
+  --shadow-md: 0 10px 32px rgb(27 24 36 / 0.18);
+  --shadow-bar: 0 -6px 24px rgb(27 24 36 / 0.08);
+  --shadow-sheet: 0 -10px 32px rgb(27 24 36 / 0.16);
+  --shadow-side: -8px 0 24px rgb(27 24 36 / 0.08);
+  --shadow: var(--shadow-bar);
+
+  /* --- Movimiento --- */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1); /* entra rápido y se apoya suave */
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1); /* un rebote chico, solo en cosas que "aparecen" */
+  --dur-instant: 80ms; /* apretar un botón */
+  --dur-fast: 150ms; /* hover, colores, íconos que giran */
+  --dur-base: 220ms; /* paneles y hojas que suben */
+  --dur-slow: 400ms; /* barras de progreso, cambios de pantalla */
 
   /* Alto de la barra del reproductor (sin la zona segura de abajo). */
   --bar-h: 76px;
@@ -22,7 +101,8 @@
   --safe-left: env(safe-area-inset-left, 0px);
   --safe-right: env(safe-area-inset-right, 0px);
 
-  font: 17px/1.5 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font: 17px / var(--lh-body) var(--font-sans);
+  font-synthesis-weight: none;
   color-scheme: light dark;
   color: var(--text);
   background: var(--bg);
@@ -35,22 +115,35 @@
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #141317;
-    --surface: #1d1b22;
-    --surface-2: #27242e;
-    --text: #ece9f1;
-    --muted: #a7a2b0;
-    --border: #34313b;
-    --accent: #9aa6ff;
-    --accent-soft: #262a4d;
-    --ok: #6fd28f;
-    --bad: #ff8a80;
-    --warn: #ffd27a;
-    --warn-bg: #3a2f17;
-    --bad-bg: #3b1d1b;
-    --on-accent: #141317;
-    --shadow: 0 -6px 24px rgb(0 0 0 / 0.4);
+    --bg: #14120f; /* laca de piano */
+    --surface: #1d1a16;
+    --surface-2: #29251f;
+    --border: #3a342b;
+    --text: #f3ede1; /* marfil: 16,0:1 */
+    --muted: #b3a996; /* 8,0:1 sobre --bg, 6,6:1 sobre --surface-2 */
+    --accent: #aab4ff; /* 9,5:1 */
+    --accent-soft: #272a4c;
+    --on-accent: #14120f; /* 9,5:1 sobre --accent */
+    --brand: #ff7a5a;
+    --brand-ink: #ff8f73; /* 8,4:1 */
+    --ok: #74d394;
+    --bad: #ff8b7e;
+    --bad-bg: #3d1c18; /* --bad sobre esto: 6,7:1 */
+    --warn: #f5c86b; /* sobre --warn-bg: 8,4:1 */
+    --warn-bg: #3a2e16;
+    --scrim: rgb(0 0 0 / 0.6);
+    --shadow-sm: 0 1px 3px rgb(0 0 0 / 0.4);
+    --shadow-md: 0 10px 32px rgb(0 0 0 / 0.5);
+    --shadow-bar: 0 -6px 24px rgb(0 0 0 / 0.4);
+    --shadow-sheet: 0 -10px 32px rgb(0 0 0 / 0.45);
+    --shadow-side: -8px 0 24px rgb(0 0 0 / 0.35);
   }
+}
+
+h1,
+h2 {
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
 }
 
 * {
@@ -101,18 +194,18 @@ summary {
   min-height: 44px;
   padding: 10px 18px;
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1.2;
   text-align: center;
   cursor: pointer;
   user-select: none;
   -webkit-user-select: none;
   transition:
-    transform 0.08s ease,
-    filter 0.15s ease,
-    background-color 0.15s ease;
+    transform var(--dur-instant) var(--ease-out),
+    filter var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
 .btn-primary {
@@ -139,8 +232,8 @@ summary {
 .btn-xl {
   min-height: 64px;
   width: 100%;
-  border-radius: 16px;
-  font-size: 1.12rem;
+  border-radius: var(--radius-lg);
+  font-size: var(--fs-lg);
 }
 
 .btn-xl .icon {
@@ -178,7 +271,7 @@ summary {
   height: 44px;
   padding: 0;
   border: 0;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--text);
   cursor: pointer;
@@ -205,12 +298,12 @@ summary {
   min-height: 44px;
   padding: 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-semibold);
   cursor: pointer;
 }
 
@@ -260,16 +353,16 @@ summary:focus-visible {
 /* ---------- Avisos ---------- */
 
 .alert {
-  padding: 12px 14px;
-  border-radius: 12px;
+  padding: var(--space-3) 14px;
+  border-radius: var(--radius-md);
   border: 1px solid var(--border);
   background: var(--surface);
-  font-size: 0.95rem;
+  font-size: var(--fs-body-sm);
 }
 
 .alert ul {
-  margin: 8px 0 0;
-  padding-left: 20px;
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
 }
 
 .alert-error {
@@ -328,21 +421,25 @@ summary:focus-visible {
   min-height: 100vh;
   min-height: 100dvh;
   margin: 0 auto;
-  padding: calc(14px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom))
+  padding: calc(14px + var(--safe-top)) calc(var(--space-5) + var(--safe-right)) calc(var(--space-5) + var(--safe-bottom))
     calc(20px + var(--safe-left));
 }
 
 .home-brand {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-height: 44px;
-  font-weight: 700;
-  font-size: 1.05rem;
+  color: var(--text);
+  font-family: var(--font-display);
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-xl);
+  letter-spacing: -0.01em;
 }
 
+/* La marca ya trae sus esquinas redondeadas (favicon.svg). */
 .home-brand img {
-  border-radius: 7px;
+  display: block;
 }
 
 .home-hero {
@@ -352,13 +449,13 @@ summary:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 14px;
-  padding: 24px 0 28px;
+  padding: var(--space-6) 0 28px;
   text-align: center;
 }
 
 .home-hero h1 {
   max-width: 17ch;
-  font-size: 1.75rem;
+  font-size: var(--fs-2xl);
   line-height: 1.18;
   letter-spacing: -0.01em;
   text-wrap: balance;
@@ -373,12 +470,12 @@ summary:focus-visible {
 .home-actions {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .home-fineprint {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   text-align: center;
 }
 
@@ -388,8 +485,8 @@ summary:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 2px;
-  margin-top: 4px;
-  padding-top: 8px;
+  margin-top: var(--space-1);
+  padding-top: var(--space-2);
   border-top: 1px solid var(--border);
   color: var(--muted);
 }
@@ -398,7 +495,7 @@ summary:focus-visible {
 @media (min-width: 720px) and (pointer: fine) {
   .home {
     justify-content: center;
-    gap: 8px;
+    gap: var(--space-2);
   }
 
   .home-brand {
@@ -413,7 +510,7 @@ summary:focus-visible {
   }
 
   .home-hero h1 {
-    font-size: 2.1rem;
+    font-size: var(--fs-3xl);
   }
 }
 
@@ -424,7 +521,7 @@ summary:focus-visible {
   place-items: center;
   min-height: 100vh;
   min-height: 100dvh;
-  padding: calc(20px + var(--safe-top)) calc(20px + var(--safe-right)) calc(20px + var(--safe-bottom))
+  padding: calc(var(--space-5) + var(--safe-top)) calc(var(--space-5) + var(--safe-right)) calc(var(--space-5) + var(--safe-bottom))
     calc(20px + var(--safe-left));
 }
 
@@ -438,11 +535,11 @@ summary:focus-visible {
 }
 
 .reading-card .staff-art {
-  margin-bottom: 20px;
+  margin-bottom: var(--space-5);
 }
 
 .reading-card h1 {
-  font-size: 1.5rem;
+  font-size: var(--fs-xl);
   line-height: 1.2;
 }
 
@@ -457,7 +554,7 @@ summary:focus-visible {
   height: 8px;
   margin: 28px 0 10px;
   overflow: hidden;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
 }
 
@@ -466,7 +563,7 @@ summary:focus-visible {
   inset: 0 auto 0 0;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.4s ease;
+  transition: width var(--dur-slow) var(--ease-out);
 }
 
 .bar-indeterminate > span {
@@ -484,8 +581,8 @@ summary:focus-visible {
 }
 
 .reading-step {
-  font-weight: 600;
-  font-size: 0.95rem;
+  font-weight: var(--fw-semibold);
+  font-size: var(--fs-body-sm);
 }
 
 .reading-file {
@@ -493,13 +590,13 @@ summary:focus-visible {
   margin-top: 2px;
   overflow: hidden;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
 
 .reading-cancel {
-  margin-top: 32px;
+  margin-top: var(--space-7);
 }
 
 /* ---------- Partitura ---------- */
@@ -518,7 +615,7 @@ summary:focus-visible {
 .topbar-inner {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   max-width: 960px;
   min-height: 56px;
   margin: 0 auto;
@@ -528,7 +625,7 @@ summary:focus-visible {
 .topbar-title {
   flex: 1;
   min-width: 0;
-  padding: 0 4px;
+  padding: 0 var(--space-1);
 }
 
 .topbar-title h1,
@@ -539,13 +636,16 @@ summary:focus-visible {
 }
 
 .topbar-title h1 {
-  font-size: 1.05rem;
+  /* El título de la partitura es información, no un titular: va en la de texto (más angosta). */
+  font-family: var(--font-sans);
+  font-weight: var(--fw-bold);
+  font-size: var(--fs-lg);
   line-height: 1.25;
 }
 
 .topbar-title p {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   line-height: 1.3;
 }
 
@@ -557,14 +657,14 @@ summary:focus-visible {
 .score-main {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--space-3);
   max-width: 960px;
   margin: 0 auto;
-  padding: 12px 16px calc(var(--bar-h) + var(--safe-bottom) + 20px);
+  padding: var(--space-3) var(--space-4) calc(var(--bar-h) + var(--safe-bottom) + var(--space-5));
 }
 
 .warnings summary {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   cursor: pointer;
 }
 
@@ -573,18 +673,18 @@ summary:focus-visible {
   align-items: center;
   justify-content: center;
   gap: 10px;
-  padding: 40px 0;
+  padding: var(--space-8) 0;
   color: var(--muted);
 }
 
 /* La partitura se dibuja siempre sobre "papel" blanco, también en modo oscuro. */
 .score-paper {
-  padding: 8px 0;
+  padding: var(--space-2) 0;
   overflow-x: auto;
   border: 1px solid var(--border);
-  border-radius: 14px;
-  background: #ffffff;
-  color: #000000;
+  border-radius: var(--radius-lg);
+  background: var(--paper);
+  color: var(--ink);
 }
 
 /* En el celular, la partitura de borde a borde para aprovechar el ancho. */
@@ -597,15 +697,15 @@ summary:focus-visible {
   .score-main > .alert,
   .score-main > .score-loading,
   .score-main > .credits {
-    margin-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right));
+    margin-inline: calc(var(--space-3) + var(--safe-left)) calc(var(--space-3) + var(--safe-right));
   }
 
   .score-main > .alert {
-    margin-top: 12px;
+    margin-top: var(--space-3);
   }
 
   .score-paper {
-    padding: 4px var(--safe-right) 8px var(--safe-left);
+    padding: var(--space-1) var(--safe-right) var(--space-2) var(--safe-left);
     border-width: 0 0 1px;
     border-radius: 0;
   }
@@ -613,7 +713,7 @@ summary:focus-visible {
 
 .credits {
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: var(--fs-xs);
   line-height: 1.4;
   text-align: center;
 }
@@ -630,7 +730,7 @@ summary:focus-visible {
   bottom: 0;
   left: 0;
   z-index: 20;
-  padding: 10px calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  padding: 10px calc(var(--space-3) + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(var(--space-3) + var(--safe-left));
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 92%, transparent);
   backdrop-filter: saturate(1.6) blur(14px);
@@ -653,8 +753,8 @@ summary:focus-visible {
 .player-main {
   flex: 1;
   min-height: 56px;
-  border-radius: 999px;
-  font-size: 1.08rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-lg);
 }
 
 .player-main .icon {
@@ -675,7 +775,7 @@ summary:focus-visible {
   min-width: 84px;
   min-height: 56px;
   padding: 6px 10px;
-  border-radius: 16px;
+  border-radius: var(--radius-lg);
 }
 
 .player-speed-toggle[aria-expanded='true'] {
@@ -686,13 +786,13 @@ summary:focus-visible {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
-  font-size: 0.7rem;
-  font-weight: 600;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
   letter-spacing: 0.02em;
 }
 
 .player-speed-value {
-  font-size: 0.98rem;
+  font-size: var(--fs-body-sm);
   font-variant-numeric: tabular-nums;
 }
 
@@ -721,7 +821,7 @@ summary:focus-visible {
 .player-speed-info {
   flex-basis: 100%;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   font-variant-numeric: tabular-nums;
   text-align: center;
 }
@@ -736,24 +836,24 @@ summary:focus-visible {
 
 .player-speed-reset {
   min-height: 44px;
-  padding: 6px 12px;
-  font-size: 0.85rem;
+  padding: 6px var(--space-3);
+  font-size: var(--fs-md);
 }
 
 .player-status {
-  margin-bottom: 8px;
+  margin-bottom: var(--space-2);
   color: var(--muted);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   text-align: center;
 }
 
 .player-error {
   margin-bottom: 10px;
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--bad-bg);
   color: var(--bad);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 
 /* ---------- Teclado animado (E3-02) ---------- */
@@ -785,19 +885,19 @@ summary:focus-visible {
 .player-tools {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   max-width: 960px;
-  margin: 0 auto 4px;
+  margin: 0 auto var(--space-1);
 }
 
 .kb-toggle {
   flex: none;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
   padding: 6px 14px 6px 10px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .kb-toggle .icon {
@@ -823,7 +923,7 @@ summary:focus-visible {
   flex: 0 1 auto;
   min-width: 0;
   margin-left: auto;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
 }
 
@@ -836,15 +936,15 @@ summary:focus-visible {
   min-width: 0;
   /* 44 px para el dedo; el borde transparente deja la pastilla elegida un poco adentro. */
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 3px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: transparent;
   background-clip: padding-box;
   color: var(--muted);
   font: inherit;
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -854,7 +954,7 @@ summary:focus-visible {
 .hand-opt[aria-pressed='true'] {
   background: var(--surface);
   color: var(--text);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-sm);
 }
 
 .hand-opt:focus-visible {
@@ -870,15 +970,15 @@ summary:focus-visible {
 
   .kb-toggle {
     gap: 5px;
-    padding-inline: 8px 10px;
-    font-size: 0.84rem;
+    padding-inline: var(--space-2) 10px;
+    font-size: var(--fs-sm);
   }
 
   .hand-opt {
-    gap: 4px;
-    padding: 0 4px;
+    gap: var(--space-1);
+    padding: 0 var(--space-1);
     border-width: 2px;
-    font-size: 0.76rem;
+    font-size: var(--fs-xs);
   }
 }
 
@@ -903,7 +1003,7 @@ summary:focus-visible {
   overflow-x: auto;
   overscroll-behavior-x: contain;
   scrollbar-width: thin;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
 }
 
 .kb-keys {
@@ -983,19 +1083,19 @@ summary:focus-visible {
   /* 7,7:1 sobre la blanca del modo claro y 6,1:1 sobre la del oscuro. */
   color: #55515c;
   font-size: 0.62rem;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
 }
 
 .kb-name.is-on {
-  padding: 3px 4px;
+  padding: 3px var(--space-1);
   border-radius: 5px;
   background: rgb(255 255 255 / 0.94);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
-  color: #1d1b20;
-  font-size: 0.68rem;
+  color: var(--ink-soft);
+  font-size: var(--fs-2xs);
 }
 
 .kb-key.is-black .kb-name {
@@ -1018,13 +1118,13 @@ summary:focus-visible {
   right: 0;
   bottom: calc(100% + 18px);
   max-width: min(100%, 420px);
-  padding: 2px 8px;
+  padding: 2px var(--space-2);
   border: 1px dashed var(--muted);
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--surface);
   color: var(--muted);
-  font-family: ui-monospace, monospace;
-  font-size: 0.7rem;
+  font-family: var(--font-mono);
+  font-size: var(--fs-2xs);
 }
 
 .player-debug summary {
@@ -1033,7 +1133,7 @@ summary:focus-visible {
 }
 
 .player-debug p {
-  padding: 4px 0;
+  padding: var(--space-1) 0;
   overflow-wrap: anywhere;
 }
 
@@ -1045,9 +1145,9 @@ summary:focus-visible {
   flex: none;
   gap: 6px;
   min-height: 44px;
-  padding: 6px 12px 6px 10px;
-  border-radius: 999px;
-  font-size: 0.9rem;
+  padding: 6px var(--space-3) 6px 10px;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-md);
 }
 
 .topbar-mode .icon {
@@ -1060,9 +1160,9 @@ summary:focus-visible {
     flex-direction: column;
     gap: 1px;
     min-width: 54px;
-    padding: 4px 6px;
-    border-radius: 12px;
-    font-size: 0.68rem;
+    padding: var(--space-1) 6px;
+    border-radius: var(--radius-md);
+    font-size: var(--fs-2xs);
   }
 }
 
@@ -1085,7 +1185,7 @@ summary:focus-visible {
   bottom: 0;
   left: 0;
   z-index: 20;
-  padding: 8px calc(12px + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(12px + var(--safe-left));
+  padding: var(--space-2) calc(var(--space-3) + var(--safe-right)) calc(10px + var(--safe-bottom)) calc(var(--space-3) + var(--safe-left));
   border-top: 1px solid var(--border);
   background: color-mix(in srgb, var(--surface) 94%, transparent);
   backdrop-filter: saturate(1.6) blur(14px);
@@ -1111,14 +1211,14 @@ summary:focus-visible {
 .edit-status {
   flex: 1;
   min-width: 0;
-  padding-right: 4px;
+  padding-right: var(--space-1);
 }
 
 .edit-note {
   display: -webkit-box;
   overflow: hidden;
-  font-size: 1rem;
-  font-weight: 700;
+  font-size: var(--fs-base);
+  font-weight: var(--fw-bold);
   line-height: 1.25;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -1127,34 +1227,34 @@ summary:focus-visible {
 
 .edit-hint {
   color: var(--muted);
-  font-size: 0.92rem;
+  font-size: var(--fs-body-sm);
   line-height: 1.3;
 }
 
 .edit-sub {
   color: var(--muted);
-  font-size: 0.75rem;
+  font-size: var(--fs-xs);
   line-height: 1.3;
 }
 
 .edit-done {
   min-width: 76px;
-  margin-left: 4px;
-  border-radius: 999px;
+  margin-left: var(--space-1);
+  border-radius: var(--radius-pill);
 }
 
 .edit-msg {
-  padding: 8px 12px;
-  border-radius: 10px;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
   background: var(--bad-bg);
   color: var(--bad);
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 
 .edit-row {
   display: flex;
   align-items: stretch;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .edit-tool {
@@ -1167,7 +1267,7 @@ summary:focus-visible {
   min-height: 48px;
   padding: 2px;
   border: 1.5px solid transparent;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
   color: var(--text);
   font: inherit;
@@ -1175,8 +1275,8 @@ summary:focus-visible {
   user-select: none;
   -webkit-user-select: none;
   transition:
-    transform 0.08s ease,
-    background-color 0.15s ease;
+    transform var(--dur-instant) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out);
 }
 
 .edit-tool .icon {
@@ -1192,8 +1292,8 @@ summary:focus-visible {
 .edit-caption {
   margin-top: 1px;
   color: var(--muted);
-  font-size: 0.66rem;
-  font-weight: 600;
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-semibold);
   line-height: 1;
   white-space: nowrap;
 }
@@ -1222,7 +1322,7 @@ summary:focus-visible {
 .edit-sep {
   flex: none;
   width: 1px;
-  margin: 8px 1px;
+  margin: var(--space-2) 1px;
   background: var(--border);
 }
 
@@ -1230,9 +1330,9 @@ summary:focus-visible {
   flex: 1 1 0;
   min-width: 0;
   min-height: 46px;
-  padding: 6px 4px;
-  border-radius: 12px;
-  font-size: 0.9rem;
+  padding: 6px var(--space-1);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-md);
   white-space: nowrap;
 }
 
@@ -1247,11 +1347,11 @@ summary:focus-visible {
   flex: 1 1 auto;
   min-width: 0;
   min-height: 44px;
-  padding: 6px 12px;
-  border-radius: 999px;
+  padding: 6px var(--space-3);
+  border-radius: var(--radius-pill);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 0.92rem;
+  font-size: var(--fs-body-sm);
   white-space: nowrap;
 }
 
@@ -1262,7 +1362,7 @@ summary:focus-visible {
 
 .edit-play.is-playing {
   background: var(--accent);
-  color: #ffffff;
+  color: var(--on-accent);
 }
 
 .edit-play .spinner {
@@ -1281,22 +1381,22 @@ summary:focus-visible {
 }
 
 .edit-sound-status {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
 /* Fuera de Corregir: cómo empezar desde un compás. */
 .score-hint {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
 @media (max-width: 599px) {
   .score-main > .score-hint {
-    margin-inline: calc(12px + var(--safe-left)) calc(12px + var(--safe-right));
+    margin-inline: calc(var(--space-3) + var(--safe-left)) calc(var(--space-3) + var(--safe-right));
   }
 }
 
@@ -1310,7 +1410,7 @@ summary:focus-visible {
 
 .player-start .link-btn {
   min-height: 36px;
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
 }
 
 .score-paper:not(.is-editing) {
@@ -1339,23 +1439,23 @@ summary:focus-visible {
   min-width: 232px;
   padding: 6px;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
-  box-shadow: 0 10px 32px rgb(20 18 30 / 0.18);
+  box-shadow: var(--shadow-md);
 }
 
 .menu-item {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 48px;
-  padding: 0 12px;
+  padding: 0 var(--space-3);
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.98rem;
+  font-size: var(--fs-body-sm);
   text-align: left;
   cursor: pointer;
 }
@@ -1374,7 +1474,7 @@ summary:focus-visible {
   width: 22px;
   height: 22px;
   border: 1.5px solid var(--muted);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: transparent;
 }
 
@@ -1393,18 +1493,18 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 2px 4px 8px 12px;
+  gap: var(--space-2);
+  padding: 2px var(--space-1) var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: var(--fs-body-sm);
 }
 
 .segmented {
   display: flex;
   padding: 2px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 
@@ -1412,12 +1512,12 @@ summary:focus-visible {
   min-height: 44px;
   padding: 0 10px;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--muted);
   font: inherit;
-  font-size: 0.88rem;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -1425,7 +1525,7 @@ summary:focus-visible {
 
 .segmented button[aria-pressed='true'] {
   background: var(--surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
+  box-shadow: var(--shadow-sm);
   color: var(--text);
 }
 
@@ -1434,12 +1534,12 @@ summary:focus-visible {
   display: none;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
-  padding: 0 4px 6px 12px;
+  gap: var(--space-2);
+  padding: 0 var(--space-1) 6px var(--space-3);
   border-bottom: 1px solid var(--border);
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
   color: var(--muted);
-  font-size: 0.95rem;
+  font-size: var(--fs-body-sm);
 }
 
 @media (max-width: 599px) {
@@ -1464,10 +1564,10 @@ summary:focus-visible {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
   color: var(--text);
   background: var(--warn-bg);
-  border-color: color-mix(in srgb, #e0a800 55%, transparent);
+  border-color: color-mix(in srgb, var(--doubt-edge) 55%, transparent);
 }
 
 .alert-doubt p {
@@ -1483,7 +1583,7 @@ summary:focus-visible {
 
 .doubt-review {
   min-height: 44px;
-  padding: 6px 16px;
+  padding: 6px var(--space-4);
 }
 
 .doubt-strip {
@@ -1491,8 +1591,8 @@ summary:focus-visible {
   align-items: center;
   gap: 2px;
   min-height: 48px;
-  padding: 2px 4px 2px 10px;
-  border-radius: 12px;
+  padding: 2px var(--space-1) 2px 10px;
+  border-radius: var(--radius-md);
   background: var(--warn-bg);
 }
 
@@ -1502,7 +1602,7 @@ summary:focus-visible {
   height: 12px;
   margin-right: 6px;
   border-radius: 3px;
-  background: #ffc93c;
+  background: var(--doubt);
 }
 
 .doubt-text {
@@ -1512,7 +1612,7 @@ summary:focus-visible {
   flex-direction: column;
   align-items: flex-end;
   min-width: 0;
-  font-size: 0.88rem;
+  font-size: var(--fs-md);
   line-height: 1.3;
 }
 
@@ -1543,7 +1643,7 @@ summary:focus-visible {
   line-height: 1.3;
   color: var(--accent);
   font: inherit;
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   text-decoration: underline;
   text-underline-offset: 2px;
   cursor: pointer;
@@ -1552,7 +1652,7 @@ summary:focus-visible {
 /* Abierto: el motivo pasa a ocupar todo el ancho (los botones quedan abajo), con scroll si es muy largo. */
 .doubt-strip:has(.doubt-text.is-expanded) {
   flex-wrap: wrap;
-  padding-top: 8px;
+  padding-top: var(--space-2);
 }
 
 .doubt-text.is-expanded {
@@ -1580,8 +1680,8 @@ summary:focus-visible {
   flex: none;
   min-height: 44px;
   margin-left: 2px;
-  padding: 6px 12px;
-  font-size: 0.9rem;
+  padding: 6px var(--space-3);
+  font-size: var(--fs-md);
 }
 
 /* ---------- Tus partituras (inicio) ---------- */
@@ -1589,12 +1689,12 @@ summary:focus-visible {
 .library {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 28px;
 }
 
 .library h2 {
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 .library ul {
@@ -1602,7 +1702,7 @@ summary:focus-visible {
   padding: 0;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
 }
@@ -1611,7 +1711,7 @@ summary:focus-visible {
   display: flex;
   align-items: center;
   gap: 2px;
-  padding-right: 4px;
+  padding-right: var(--space-1);
 }
 
 .library-item + .library-item {
@@ -1625,7 +1725,7 @@ summary:focus-visible {
   min-width: 0;
   min-height: 60px;
   justify-content: center;
-  padding: 8px 6px 8px 14px;
+  padding: var(--space-2) 6px var(--space-2) 14px;
   border: 0;
   background: none;
   color: var(--text);
@@ -1652,12 +1752,12 @@ summary:focus-visible {
 }
 
 .library-title {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .library-meta {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .library-doubt {
@@ -1670,15 +1770,15 @@ summary:focus-visible {
 
 .library-note {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   text-align: center;
 }
 
 /* Con partituras guardadas, el dibujo y el título se achican para que entre la lista. */
 .home.has-library .home-hero {
   flex: none;
-  gap: 8px;
-  padding: 20px 0 22px;
+  gap: var(--space-2);
+  padding: var(--space-5) 0 22px;
 }
 
 .home.has-library .home-hero .staff-art {
@@ -1686,7 +1786,7 @@ summary:focus-visible {
 }
 
 .home.has-library .home-hero h1 {
-  font-size: 1.4rem;
+  font-size: var(--fs-xl);
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -1749,8 +1849,8 @@ summary:focus-visible {
   flex: none;
   min-height: 44px;
   padding: 6px 14px;
-  border-radius: 999px;
-  font-size: 0.92rem;
+  border-radius: var(--radius-pill);
+  font-size: var(--fs-body-sm);
 }
 
 .practice-status {
@@ -1761,13 +1861,13 @@ summary:focus-visible {
 
 .practice-wide {
   flex-basis: 100%;
-  font-size: 0.95rem;
-  font-weight: 600;
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-done {
   color: var(--ok);
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 .practice-actions {
@@ -1780,8 +1880,8 @@ summary:focus-visible {
 
 .practice-where {
   overflow: hidden;
-  font-size: 0.95rem;
-  font-weight: 700;
+  font-size: var(--fs-body-sm);
+  font-weight: var(--fw-bold);
   white-space: nowrap;
   text-overflow: ellipsis;
   font-variant-numeric: tabular-nums;
@@ -1789,18 +1889,18 @@ summary:focus-visible {
 
 .practice-score {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
 .practice-ok {
   color: var(--ok);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .practice-bad {
   color: var(--bad);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .practice-progress {
@@ -1815,15 +1915,15 @@ summary:focus-visible {
   height: 100%;
   border-radius: inherit;
   background: var(--accent);
-  transition: width 0.2s ease;
+  transition: width var(--dur-base) var(--ease-out);
 }
 
 .practice-msg {
   padding: 6px 10px;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--bad-bg);
   color: var(--bad);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   line-height: 1.35;
 }
 
@@ -1848,8 +1948,8 @@ summary:focus-visible {
 
 .practice-label {
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-opts > .segmented,
@@ -1862,7 +1962,7 @@ summary:focus-visible {
 }
 
 .practice-opts .segmented button {
-  font-size: 0.84rem;
+  font-size: var(--fs-sm);
 }
 
 /* Las opciones se apagan mientras carga el piano antes de empezar ("Empezar" usa las del clic). */
@@ -1884,16 +1984,16 @@ summary:focus-visible {
 .practice-toggle {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 44px;
-  padding: 0 12px 0 10px;
+  padding: 0 var(--space-3) 0 10px;
   border: 1.5px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -1917,7 +2017,7 @@ summary:focus-visible {
   width: 20px;
   height: 20px;
   border: 1.5px solid var(--muted);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: transparent;
 }
 
@@ -1951,31 +2051,31 @@ summary:focus-visible {
 
 .practice-midi-ok {
   color: var(--ok);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-midi-wait {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .practice-midi-pick {
   display: flex;
   flex: 1 1 100%;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .practice-midi-pick select {
   flex: 1;
   min-width: 0;
   min-height: 44px;
-  padding: 0 8px;
+  padding: 0 var(--space-2);
   border: 1px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
 }
@@ -2004,10 +2104,10 @@ summary:focus-visible {
   display: flex;
   flex: 1 1 100%;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 28px;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .mic-meter .icon {
@@ -2021,7 +2121,7 @@ summary:focus-visible {
   max-width: 160px;
   height: 8px;
   overflow: hidden;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface-2);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -2047,7 +2147,7 @@ summary:focus-visible {
 /* Practicando: una línea finita arriba del teclado. */
 .mic-meter.is-compact {
   min-height: 20px;
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
 }
 
 .mic-meter.is-compact .mic-meter-bar {
@@ -2065,13 +2165,13 @@ summary:focus-visible {
 .practice-latency {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
   min-width: 0;
 }
 
 .practice-speed .icon-btn {
   border: 1.5px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .practice-speed .icon-btn:disabled {
@@ -2081,15 +2181,15 @@ summary:focus-visible {
 
 .practice-speed-value {
   min-width: 7.5em;
-  font-size: 0.9rem;
-  font-weight: 700;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
 
 .practice-speed-tempo {
   color: var(--muted);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .practice-latency input[type='range'] {
@@ -2101,8 +2201,8 @@ summary:focus-visible {
 
 .practice-latency-value {
   min-width: 4.2em;
-  font-size: 0.88rem;
-  font-weight: 700;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-bold);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
@@ -2128,12 +2228,12 @@ summary:focus-visible {
   min-height: 44px;
   padding: 0 6px 0 10px;
   border: 0;
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--accent);
   font: inherit;
-  font-size: 0.84rem;
-  font-weight: 600;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
   cursor: pointer;
   touch-action: manipulation;
@@ -2142,7 +2242,7 @@ summary:focus-visible {
 .practice-more .icon {
   width: 18px;
   height: 18px;
-  transition: transform 0.15s ease;
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .practice-more[aria-expanded='true'] .icon {
@@ -2159,9 +2259,9 @@ summary:focus-visible {
   flex-wrap: wrap;
   grid-column: 1 / -1;
   align-items: center;
-  gap: 6px 12px;
+  gap: 6px var(--space-3);
   padding: 6px 10px;
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface-2);
 }
 
@@ -2172,7 +2272,7 @@ summary:focus-visible {
 
 @media (max-width: 599px) {
   .practice-opts {
-    row-gap: 4px;
+    row-gap: var(--space-1);
   }
 
   .practice-tempo-help {
@@ -2186,7 +2286,7 @@ summary:focus-visible {
 
 .practice-more-panel .practice-latency {
   flex: 1 1 200px;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 /* ---------- Resultado al terminar (E4-05) ---------- */
@@ -2202,7 +2302,7 @@ summary:focus-visible {
 .practice-result-top {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
 }
 
 .practice-percent {
@@ -2216,8 +2316,8 @@ summary:focus-visible {
 
 .practice-percent strong {
   color: var(--text);
-  font-size: 2.1rem;
-  font-weight: 800;
+  font-size: var(--fs-3xl);
+  font-weight: var(--fw-bold);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
@@ -2225,8 +2325,8 @@ summary:focus-visible {
 .practice-percent span {
   margin-top: 3px;
   color: var(--muted);
-  font-size: 0.75rem;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-result-info {
@@ -2236,20 +2336,20 @@ summary:focus-visible {
 
 .practice-result-title {
   color: var(--ok);
-  font-size: 1.05rem;
-  font-weight: 700;
+  font-size: var(--fs-lg);
+  font-weight: var(--fw-bold);
 }
 
 .practice-result-range {
   color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-best {
   color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-best.is-best {
@@ -2259,20 +2359,20 @@ summary:focus-visible {
 .practice-breakdown {
   display: flex;
   flex-wrap: wrap;
-  gap: 4px 6px;
+  gap: var(--space-1) 6px;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   font-variant-numeric: tabular-nums;
 }
 
 .practice-breakdown li {
   padding: 3px 9px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface-2);
   color: var(--muted);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
   white-space: nowrap;
 }
 
@@ -2290,7 +2390,7 @@ summary:focus-visible {
 
 .practice-result-line {
   color: var(--text);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   line-height: 1.35;
 }
 
@@ -2336,8 +2436,8 @@ summary:focus-visible {
   border-radius: 50%;
   background: var(--accent);
   color: var(--on-accent);
-  font-size: 1.3rem;
-  font-weight: 800;
+  font-size: var(--fs-xl);
+  font-weight: var(--fw-bold);
   animation: practice-beat 0.25s ease-out;
 }
 
@@ -2357,7 +2457,7 @@ summary:focus-visible {
 }
 
 .practice-grade {
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 .practice-grade.is-on-time {
@@ -2386,7 +2486,7 @@ summary:focus-visible {
 
 .practice-tempo {
   color: var(--text);
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .practice-from {
@@ -2394,7 +2494,7 @@ summary:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
   line-height: 1.3;
 }
 
@@ -2403,13 +2503,13 @@ summary:focus-visible {
   min-height: 44px;
   margin-block: -4px;
   padding: 0 6px;
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .practice-help,
 .practice-keys-hint {
   color: var(--muted);
-  font-size: 0.78rem;
+  font-size: var(--fs-xs);
   line-height: 1.35;
 }
 
@@ -2422,19 +2522,19 @@ summary:focus-visible {
 }
 
 .practice-keys-hint kbd {
-  padding: 0 4px;
+  padding: 0 var(--space-1);
   border: 1px solid var(--border);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--surface);
   font: inherit;
-  font-size: 0.72rem;
-  font-weight: 600;
+  font-size: var(--fs-xs);
+  font-weight: var(--fw-semibold);
 }
 
 .practice-go {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   margin-top: 2px;
 }
 
@@ -2446,7 +2546,7 @@ summary:focus-visible {
 .practice-start {
   flex: 1;
   min-height: 52px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .practice .kb {
@@ -2547,9 +2647,9 @@ summary:focus-visible {
   border-radius: 50%;
   background: #ffffff;
   /* 16:1 sobre el blanco. */
-  color: #1d1b20;
-  font-size: 0.66rem;
-  font-weight: 800;
+  color: var(--ink-soft);
+  font-size: var(--fs-2xs);
+  font-weight: var(--fw-bold);
   line-height: 1;
   pointer-events: none;
 }
@@ -2572,7 +2672,7 @@ summary:focus-visible {
 /* Opciones que dependen de "Digitación" en el menú ⋯: un poco corridas, sin tilde. */
 .menu-sub {
   padding-left: 46px;
-  font-size: 0.92rem;
+  font-size: var(--fs-body-sm);
 }
 
 .menu-item:disabled {
@@ -2585,7 +2685,7 @@ summary:focus-visible {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
 }
 
 .fingering-note p {
@@ -2613,12 +2713,12 @@ p.fingering-note {
   display: flex;
   flex-direction: column;
   max-height: min(58dvh, 520px);
-  padding: 0 calc(12px + var(--safe-right)) var(--safe-bottom) calc(12px + var(--safe-left));
+  padding: 0 calc(var(--space-3) + var(--safe-right)) var(--safe-bottom) calc(var(--space-3) + var(--safe-left));
   border-top: 1px solid var(--border);
   border-radius: 18px 18px 0 0;
   background: var(--surface);
-  box-shadow: 0 -10px 32px rgb(20 18 30 / 0.16);
-  animation: sheet-up 0.22s ease-out;
+  box-shadow: var(--shadow-sheet);
+  animation: sheet-up var(--dur-base) var(--ease-out);
 }
 
 @supports not (height: 1dvh) {
@@ -2633,7 +2733,7 @@ p.fingering-note {
   align-self: center;
   width: 40px;
   height: 4px;
-  margin-top: 8px;
+  margin-top: var(--space-2);
   border-radius: 2px;
   background: var(--border);
 }
@@ -2656,14 +2756,14 @@ p.fingering-note {
   max-width: 640px;
   width: 100%;
   margin: 0 auto;
-  padding: 4px 0 6px;
+  padding: var(--space-1) 0 6px;
   border-bottom: 1px solid var(--border);
 }
 
 .explain-head h2 {
   flex: 1;
   min-width: 0;
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 .explain-again {
@@ -2671,7 +2771,7 @@ p.fingering-note {
   gap: 6px;
   min-height: 44px;
   padding: 0 10px;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .explain-again .icon {
@@ -2682,7 +2782,7 @@ p.fingering-note {
 .explain-done {
   flex: none;
   min-height: 44px;
-  padding: 0 16px;
+  padding: 0 var(--space-4);
 }
 
 .explain-body {
@@ -2695,7 +2795,7 @@ p.fingering-note {
   padding: 10px 0 14px;
   overflow-y: auto;
   overscroll-behavior: contain;
-  font-size: 0.95rem;
+  font-size: var(--fs-body-sm);
 }
 
 .explain-status {
@@ -2709,12 +2809,12 @@ p.fingering-note {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .explain-fine {
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   line-height: 1.4;
 }
 
@@ -2724,7 +2824,7 @@ p.fingering-note {
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px 12px;
+  gap: var(--space-2) var(--space-3);
 }
 
 .explain-error .btn,
@@ -2739,18 +2839,18 @@ p.fingering-note {
 
 .explain-warnings {
   margin: 0;
-  padding: 8px 12px 8px 28px;
-  border-radius: 10px;
+  padding: var(--space-2) var(--space-3) var(--space-2) 28px;
+  border-radius: var(--radius-md);
   background: var(--warn-bg);
   color: var(--warn);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .explain-h {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--muted);
-  font-size: 0.8rem;
-  font-weight: 700;
+  font-size: var(--fs-sm);
+  font-weight: var(--fw-bold);
   letter-spacing: 0.04em;
   text-transform: uppercase;
 }
@@ -2770,9 +2870,9 @@ p.fingering-note {
   gap: 10px;
   width: 100%;
   min-height: 48px;
-  padding: 6px 12px;
+  padding: 6px var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -2782,8 +2882,8 @@ p.fingering-note {
 }
 
 .explain-item[aria-pressed='true'] {
-  border-color: #3b82f6;
-  background: color-mix(in srgb, #3b82f6 14%, var(--surface));
+  border-color: var(--highlight);
+  background: color-mix(in srgb, var(--highlight) 14%, var(--surface));
 }
 
 .explain-item:active {
@@ -2802,11 +2902,11 @@ p.fingering-note {
   min-width: 30px;
   height: 30px;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   /* 5,2:1 con el texto blanco. */
-  background: #2563eb;
+  background: var(--highlight-strong);
   color: #ffffff;
-  font-weight: 700;
+  font-weight: var(--fw-bold);
 }
 
 .explain-item-text {
@@ -2818,11 +2918,11 @@ p.fingering-note {
 
 .explain-item-sub {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 .explain-general {
-  padding: 4px 12px;
+  padding: var(--space-1) var(--space-3);
   color: var(--text);
 }
 
@@ -2832,19 +2932,19 @@ p.fingering-note {
 }
 
 .explain-bullets li + li {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 /* Lo elegido: arriba de todo, con el borde azul de los compases resaltados. */
 .explain-detail {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 10px 12px 12px;
-  border: 1px solid color-mix(in srgb, #3b82f6 55%, transparent);
+  gap: var(--space-2);
+  padding: 10px var(--space-3) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--highlight) 55%, transparent);
   border-left-width: 4px;
-  border-radius: 12px;
-  background: color-mix(in srgb, #3b82f6 8%, var(--surface));
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--highlight) 8%, var(--surface));
 }
 
 .explain-detail-head {
@@ -2857,8 +2957,8 @@ p.fingering-note {
 .explain-range {
   flex: 1;
   color: var(--muted);
-  font-size: 0.85rem;
-  font-weight: 600;
+  font-size: var(--fs-md);
+  font-weight: var(--fw-semibold);
 }
 
 .explain-sheet h3 {
@@ -2867,19 +2967,19 @@ p.fingering-note {
 
 .explain-block h3 {
   margin-bottom: 2px;
-  font-size: 0.98rem;
+  font-size: var(--fs-body-sm);
 }
 
 .explain-play {
   align-self: flex-start;
   min-height: 48px;
   padding: 0 18px;
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .explain-audio-error {
   color: var(--bad);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 @media (min-width: 900px) {
@@ -2888,11 +2988,11 @@ p.fingering-note {
     left: auto;
     width: 380px;
     max-height: none;
-    padding: 0 calc(16px + var(--safe-right)) var(--safe-bottom) 16px;
+    padding: 0 calc(var(--space-4) + var(--safe-right)) var(--safe-bottom) var(--space-4);
     border-top: 0;
     border-left: 1px solid var(--border);
     border-radius: 0;
-    box-shadow: -8px 0 24px rgb(20 18 30 / 0.08);
+    box-shadow: var(--shadow-side);
     animation: none;
   }
 
@@ -2901,7 +3001,7 @@ p.fingering-note {
   }
 
   .explain-head {
-    padding-top: 8px;
+    padding-top: var(--space-2);
   }
 
   .is-explaining .score-main {
@@ -2936,21 +3036,21 @@ p.fingering-note {
 }
 
 .discover h2 {
-  font-size: 1.05rem;
+  font-size: var(--fs-lg);
 }
 
 .discover-lead,
 .discover-note {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .discover-search {
   min-height: 44px;
   padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -2959,7 +3059,7 @@ p.fingering-note {
 .discover-levels {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .discover-levels button {
@@ -2967,7 +3067,7 @@ p.fingering-note {
   min-width: 44px;
   padding: 0 14px;
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
   background: var(--surface);
   color: var(--text);
   font: inherit;
@@ -2978,7 +3078,7 @@ p.fingering-note {
 .discover-levels button[aria-pressed='true'] {
   border-color: var(--accent);
   background: var(--accent);
-  color: var(--on-accent, #fff);
+  color: var(--on-accent);
 }
 
 .discover-list {
@@ -2986,7 +3086,7 @@ p.fingering-note {
   padding: 0;
   list-style: none;
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   overflow: hidden;
 }
@@ -3000,7 +3100,7 @@ p.fingering-note {
   flex-direction: column;
   width: 100%;
   min-height: 60px;
-  padding: 10px 14px 4px;
+  padding: 10px 14px var(--space-1);
   border: 0;
   background: none;
   color: var(--text);
@@ -3015,14 +3115,14 @@ p.fingering-note {
 }
 
 .discover-level {
-  font-weight: 600;
+  font-weight: var(--fw-semibold);
 }
 
 .discover-credit {
   margin: 0;
   padding: 0 14px 10px;
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   overflow-wrap: anywhere;
 }
 
@@ -3039,9 +3139,9 @@ p.fingering-note {
 }
 
 .score-credit {
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--muted);
-  font-size: 0.8rem;
+  font-size: var(--fs-sm);
   text-align: center;
   overflow-wrap: anywhere;
 }
@@ -3054,8 +3154,8 @@ p.fingering-note {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
-  background: rgb(0 0 0 / 0.5);
+  padding: var(--space-3);
+  background: var(--scrim);
 }
 
 .easy-dialog {
@@ -3066,22 +3166,22 @@ p.fingering-note {
   max-width: 420px;
   max-height: 100%;
   overflow-y: auto;
-  padding: 16px;
+  padding: var(--space-4);
   border: 1px solid var(--border);
-  border-radius: 14px;
+  border-radius: var(--radius-lg);
   background: var(--surface);
   color: var(--text);
 }
 
 .easy-dialog h2 {
   margin: 0;
-  font-size: 1.15rem;
+  font-size: var(--fs-lg);
 }
 
 .easy-piece {
   margin: 0;
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   overflow-wrap: anywhere;
 }
 
@@ -3096,13 +3196,13 @@ p.fingering-note {
   flex-direction: column;
   gap: 2px;
   min-height: 44px;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 2px solid var(--border);
-  border-radius: 10px;
+  border-radius: var(--radius-md);
   background: none;
   color: var(--text);
   font: inherit;
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
   text-align: left;
   cursor: pointer;
   touch-action: manipulation;
@@ -3110,7 +3210,7 @@ p.fingering-note {
 
 .easy-level span {
   color: var(--muted);
-  font-size: 0.82rem;
+  font-size: var(--fs-sm);
 }
 
 .easy-level[aria-checked='true'] {
@@ -3140,7 +3240,7 @@ p.fingering-note {
   width: 44px;
   height: 26px;
   padding: 3px;
-  border-radius: 13px;
+  border-radius: var(--radius-md);
   background: var(--border);
 }
 
@@ -3149,8 +3249,8 @@ p.fingering-note {
   height: 20px;
   border-radius: 50%;
   background: var(--surface);
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.35);
-  transition: transform 0.15s;
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--dur-fast) var(--ease-out);
 }
 
 .easy-switch[aria-checked='true'] .easy-track {
@@ -3164,13 +3264,13 @@ p.fingering-note {
 .easy-wait {
   margin: 0;
   color: var(--muted);
-  font-size: 0.9rem;
+  font-size: var(--fs-md);
 }
 
 .easy-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: var(--space-2);
 }
 
 .discover-easy {
@@ -3183,20 +3283,20 @@ p.fingering-note {
   align-items: center;
   justify-content: center;
   gap: 2px 6px;
-  margin: 0 0 8px;
+  margin: 0 0 var(--space-2);
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
 }
 
 /* Interruptor "Está escrita a mano" (E8-02) */
 .hand-switch {
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: var(--space-3);
   min-height: 44px;
-  padding: 8px 12px;
+  padding: var(--space-2) var(--space-3);
   border: 1px solid var(--border);
-  border-radius: 12px;
+  border-radius: var(--radius-md);
   cursor: pointer;
 }
 .hand-switch input {
@@ -3204,7 +3304,7 @@ p.fingering-note {
   width: 44px;
   height: 44px;
   margin: 0;
-  accent-color: var(--accent, #6d4fd1);
+  accent-color: var(--accent);
   cursor: pointer;
 }
 .hand-switch-text {
@@ -3215,6 +3315,6 @@ p.fingering-note {
 }
 .hand-switch-text small {
   color: var(--muted);
-  font-size: 0.85rem;
+  font-size: var(--fs-md);
   line-height: 1.3;
 }

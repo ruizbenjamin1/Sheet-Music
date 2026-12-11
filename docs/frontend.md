@@ -1,6 +1,6 @@
 # Frontend
 
-React 19 + Vite + TypeScript en `frontend/`. Sin framework de estilos: CSS propio en `src/index.css` con variables y modo oscuro.
+React 19 + Vite + TypeScript en `frontend/`. Sin framework de estilos: CSS propio en `src/index.css` con tokens (variables de color, tipo, espacio, radio, sombra y movimiento) y modo oscuro. Identidad, nombre provisional (**Pauta**), paleta y reglas: ver [`docs/diseno.md`](diseno.md).
 
 ## Comandos
 
@@ -18,6 +18,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 
 ## Organización
 
+- `src/main.tsx`: arranca React e importa las tipografías (`@fontsource/fraunces` 600 y `@fontsource/atkinson-hyperlegible-next` 400/600/700, solo subconjunto latino; ver `docs/diseno.md`).
 - `src/App.tsx`: la app. Tres pantallas en un estado `screen`: `home` (subir), `reading` (progreso) y `score` (encabezado + partitura + barra del reproductor). Si el backend no responde muestra un aviso, pero igual se puede abrir un MusicXML o el ejemplo. Diseño de cada pantalla: ver "Pantallas (celular primero)".
 - `src/components/ScoreView.tsx`: dibuja un MusicXML con OSMD y expone la instancia (ver abajo). Se carga con `React.lazy` para no bajar OSMD hasta que hace falta. En modo corrección, tocar una nota la elige y la marca.
 - `src/components/EditBar.tsx`: barra de corrección (ver "Corrección").
@@ -55,7 +56,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - El cursor (`osmd.cursor`) recorre la partitura: `reset()`, `next()`, `show()`, `hide()`, `Iterator.EndReached`.
 - Con `StrictMode` el efecto se monta dos veces: limpiar el contenedor al desmontar (`dispose()`, `clear()`, vaciar el div).
 - Título y compositor se muestran en el encabezado de la pantalla (`App.tsx` los lee de `osmd.Sheet.TitleString` / `ComposerString`; si no hay título, el nombre del archivo). En el dibujo están apagados (`drawTitle`, `drawSubtitle` y `drawComposer` en `false`).
-- La partitura se dibuja siempre sobre fondo blanco (`.score-paper`), también en modo oscuro.
+- La partitura se dibuja siempre sobre papel claro (`.score-paper`, `--paper` `#fffefa` y tinta `--ink`), también en modo oscuro.
 
 ### ScoreView (para el reproductor)
 
@@ -394,30 +395,31 @@ El navegador no tira error con un XML mal formado: `DOMParser` devuelve lo que p
 
 Se diseña para el celular (360–430 px) y se agranda para la compu. Probado con capturas a 375 × 812, 390 × 844 (iPhone emulado) y 1280 × 800, en claro y oscuro.
 
-- **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca chica arriba, dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
+- **Inicio** (`.home`, ocupa el alto de la pantalla, máx. 480 px de ancho): marca arriba (`favicon.svg` + "Pauta" en Fraunces), dibujo propio de un pentagrama (SVG en `App.tsx`), título "Sacale una foto a la partitura y escuchala" y, abajo (zona del pulgar), "Sacar una foto" grande (64 px), "Elegir foto o PDF" y, discretos, "Abrir MusicXML · Probar un ejemplo". Los avisos (error, cancelado, servidor caído) van justo arriba de los botones. En la compu (`min-width: 720px` y mouse) queda centrado.
 - **Leyendo** (`Progress`): centrado, pentagrama animado, "Leyendo la partitura…", "Suele tardar menos de un minuto.", barra (indeterminada hasta saber el total; con varias páginas avanza por página y dice "Página N de M"), nombre del archivo y "Cancelar".
 - **Partitura**: encabezado fijo arriba (`.topbar`, sticky) con volver (abre otra), título y compositor recortados con "…" (o "Guardado" por un momento), **Entender** (lamparita, E5-04), **Practicar** (notas) y **Corregir** (lápiz; se esconden mientras se corrige, se practica o se entiende; en el celular, el texto va abajo del ícono para que entren con el título), lupas −/+ (en el celular, dentro del menú) y menú **⋯** (nombres de notas, Descargar MusicXML). En modo corrección, el papel tiene un borde azul (en el celular, una línea azul arriba) y la barra de abajo es la de corrección (ver "Corrección"). La partitura va de borde a borde en el celular (en la compu, papel con bordes redondeados). Abajo, los créditos del piano en letra chica. El reproductor es una barra fija abajo (`.player-bar`): Detener (círculo), Reproducir / Pausa / Seguir (grande, en el medio) y Velocidad (muestra arriba el tempo que suena, "♩ = 60", y abajo el %; al tocarla se despliega arriba la línea "Velocidad 50 % · ♩ = 50 (original: ♩ = 100)" y un control −, slider, + y "Normal", de 25 % a 150 %). Los mensajes del reproductor (cargando, errores) aparecen dentro de la barra, arriba de los botones. Arriba de todo en la barra, el botón **Teclado** y el teclado animado (ver "Teclado animado"). En desarrollo, el diagnóstico `[dev]` es una pestañita "dev" arriba a la derecha de la barra que se abre al tocarla.
 
 ### Detalles de app nativa
 
-- `index.html`: `viewport-fit=cover`, `theme-color` claro (`#faf9f6`) y oscuro (`#141317`), `apple-mobile-web-app-capable`, `color-scheme`.
+- `index.html`: `viewport-fit=cover`, `theme-color` claro (`#f6f1e7`) y oscuro (`#14120f`), `apple-mobile-web-app-capable`, `color-scheme`.
 - Zonas seguras del iPhone con `env(safe-area-inset-*)` (variables `--safe-*` en `index.css`): arriba en el inicio, la lectura y el encabezado; abajo en el inicio y la barra del reproductor; a los costados en todo.
 - Alto con `100dvh` (y `100vh` de respaldo).
 - Sin resaltado gris al tocar (`-webkit-tap-highlight-color`), `touch-action: manipulation` en botones (sin espera por doble toque), botones de al menos 44 px (los principales 52–64 px), inputs con letra de 16 px o más (el iPhone no hace zoom), hover solo con `(hover: hover) and (pointer: fine)` y efecto al apretar (`:active`).
 - `scroll-padding` arriba y abajo para que `followCursor` no deje el cursor debajo de las barras.
 - Animaciones cortadas con `prefers-reduced-motion`.
-- Modo claro y oscuro con variables CSS; la partitura siempre sobre papel blanco.
+- Modo claro y oscuro con tokens CSS (`docs/diseno.md`); la partitura siempre sobre papel claro.
 
 ## PWA
 
 - `vite-plugin-pwa` con `registerType: 'autoUpdate'` (`generateSW`). Las rutas `/api` no se cachean.
-- **Íconos** (en `public/`, hechos a partir de `favicon.svg`, nota blanca sobre `#3b4cca`):
+- **Manifiesto:** `name` "Pauta · Partituras de piano", `short_name` "Pauta" (nombre provisional, D-01), `theme_color` `#2b3bb0`, `background_color` `#f6f1e7`.
+- **Íconos** (en `public/`, hechos a partir de la marca de `favicon.svg`: renglones marfil y una negra bermellón sobre azul tinta `#2b3bb0`; ver `docs/diseno.md`, "Logo"):
   - `pwa-192x192.png` y `pwa-512x512.png` (`purpose: any`, esquinas redondeadas como el SVG);
-  - `maskable-512x512.png` (`purpose: maskable`): fondo lleno y la nota dentro del círculo seguro del 80 %;
+  - `maskable-512x512.png` (`purpose: maskable`): fondo lleno, renglones de borde a borde y la nota al 78 % dentro del círculo seguro;
   - `apple-touch-icon.png` (180 × 180, fondo lleno, sin transparencia), enlazado en `index.html`;
-  - `favicon.svg` sigue como favicon y como ícono `any` del manifest.
+  - `favicon.svg` sigue como favicon y como ícono `any` del manifest; `logo.svg` (marca + logotipo en trazos) va en `includeAssets`.
   - Para regenerarlos se rasteriza el SVG con un Chromium sin ventana (por ejemplo Playwright) fuera del repo; no hay script ni dependencia en el proyecto.
-- **Precaché** (`globPatterns: **/*.{js,css,html,musicxml}` + íconos y manifest que agrega el plugin): entran también los chunks de OSMD (`ScoreView-*.js`) y Tone (`esm-*.js`) que se cargan con import dinámico, y `samples/oda-a-la-alegria.musicxml`. Así la app abre y dibuja el ejemplo sin conexión.
+- **Precaché** (`globPatterns: **/*.{js,css,html,musicxml,woff2}` + íconos y manifest que agrega el plugin): entran también los chunks de OSMD (`ScoreView-*.js`) y Tone (`esm-*.js`) que se cargan con import dinámico, `samples/oda-a-la-alegria.musicxml` y las tipografías (woff2). Así la app abre y dibuja el ejemplo sin conexión.
 - OSMD pesa más de 2 MB: `maximumFileSizeToCacheInBytes` está en 5 MB.
 - **Samples del piano**: `runtimeCaching` `CacheFirst` para `https://tonejs.github.io/audio/salamander/*` en la caché `piano-samples` (respuestas con estado 0 y 200, hasta 60 archivos, 1 año). Se guardan al primer "Reproducir" con conexión; después suena también sin conexión.
 - Sin conexión solo falla `/api` (el aviso de backend caído aparece como siempre).
