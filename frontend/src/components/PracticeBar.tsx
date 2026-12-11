@@ -98,6 +98,8 @@ type Props = {
   touch: boolean
   /** "Listo" / "Salir": volver al reproductor. */
   onDone: () => void
+  /** Mostrar el dedo en las próximas teclas y en las que suenan, si la nota lo tiene (E5-05). */
+  fingers?: boolean
 }
 
 /** Entradas que se pueden elegir. */
@@ -149,6 +151,7 @@ export default function PracticeBar({
   scoreKey,
   touch,
   onDone,
+  fingers = false,
 }: Props) {
   const [input, setInput] = usePref(PRACTICE_INPUT_PREF, INPUT_CHOICES)
   const [hands, setHands] = useState<HandChoice>(initialHands)
@@ -654,6 +657,7 @@ export default function PracticeBar({
               practice={{ expected: state.expected, pressed: state.pressed, lastWrong: state.lastWrong }}
               onKeyDown={input === 'screen' ? handleKeyDown : undefined}
               onKeyUp={input === 'screen' ? releaseScreenNote : undefined}
+              fingers={fingers}
             />
             {keysHint}
           </>

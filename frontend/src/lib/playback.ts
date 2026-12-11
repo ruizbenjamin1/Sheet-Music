@@ -13,6 +13,7 @@ import {
   type Hand,
   type StaffClef,
 } from './activeKeys.ts'
+import { parseFinger } from './fingering.ts'
 import type { ToneModule } from './piano'
 
 /** Una nota para tocar. Tiempos en redondas (1 = una redonda). */
@@ -23,6 +24,8 @@ export type PlayNote = {
   length: number
   /** Mano que la toca (ver `handForStaff`). */
   hand: Hand
+  /** Dedo (1–5) si la partitura lo tiene (`<fingering>`; E5-05). */
+  finger?: number
 }
 
 /** Una posición del cursor de OSMD: el reproductor hace `cursor.next()` una vez por paso. */
@@ -82,7 +85,10 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
         }
         // Si dos voces de la misma mano tocan la misma nota a la vez, queda la más larga;
         // si son de manos distintas, quedan las dos.
-        addNote(notes, { midi: note.halfTone + 12, length, hand: handOf(note) })
+        const play: PlayNote = { midi: note.halfTone + 12, length, hand: handOf(note) }
+        const finger = fingerOf(note)
+        if (finger !== undefined) play.finger = finger
+        addNote(notes, play)
       }
     }
 
@@ -93,6 +99,15 @@ export function extractScore(osmd: OpenSheetMusicDisplay): PlayScore {
   cursor.reset()
 
   return { steps, totalLength, bpm: sheetBpm(osmd) }
+}
+
+/** El dedo de una nota de OSMD (`Note.Fingering`, leído del `<fingering>` del MusicXML), o `undefined`. */
+function fingerOf(note: Note): number | undefined {
+  try {
+    return parseFinger(note.Fingering?.value)
+  } catch {
+    return undefined
+  }
 }
 
 /** Tempo inicial de la partitura en negras por minuto (si no dice, 100). No mueve el cursor. */
@@ -273,7 +288,9 @@ export function schedulePlayback(
         const name = tone.Frequency(note.midi, 'midi').toNote()
         const seconds = note.length * secondsPerWhole
         sampler.triggerAttackRelease(name, seconds, time)
-        const key: ActiveKey[] = [{ midi: note.midi, hand: note.hand }]
+        const key: ActiveKey[] = [
+          note.finger !== undefined ? { midi: note.midi, hand: note.hand, finger: note.finger } : { midi: note.midi, hand: note.hand },
+        ]
         draw.schedule(() => {
           if (isCurrent()) pressKeys(key, gen)
         }, time)

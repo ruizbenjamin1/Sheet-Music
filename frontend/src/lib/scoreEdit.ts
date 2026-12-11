@@ -9,6 +9,8 @@
  * Usa solo DOM básico (childNodes, getAttribute, createElement…), así anda en el navegador
  * y en las pruebas con @xmldom/xmldom.
  */
+// Con extensión para que las pruebas (`node --test`) puedan importar este archivo.
+import { removeSuggestedFingering } from './fingering.ts'
 
 export type NoteType = 'whole' | 'half' | 'quarter' | 'eighth' | '16th'
 
@@ -1087,6 +1089,15 @@ export function editDocument(doc: Document, index: number, op: EditOp): EditResu
   const infos = indexNotes(doc)
   const info = infos[index]
   if (!info) return { ok: false, error: 'No encontré esa nota. Tocala de nuevo en la partitura.' }
+  // Las notas del acorde de la nota corregida (antes de cambiar nada): pierden el dedo sugerido.
+  const touched = chordOf(infos, info).map((n) => n.el)
+  const result = editNote(infos, info, index, op)
+  // Digitación (E5-05): el dedo sugerido de lo corregido ya no vale (los escritos a mano quedan).
+  if (result.ok) for (const el of touched) if (el.parentNode) removeSuggestedFingering(el)
+  return result
+}
+
+function editNote(infos: NoteInfo[], info: NoteInfo, index: number, op: EditOp): EditResult {
   const pitched = info.midi !== null && info.step !== null && info.octave !== null
   const changesDuration =
     op.kind === 'duration' || op.kind === 'dot' || op.kind === 'rest' || (op.kind === 'delete' && chordOf(infos, info).length === 1)

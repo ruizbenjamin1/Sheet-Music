@@ -203,3 +203,42 @@ export async function explainScore(
   if (job.status === 'error') throw new Error(job.error || 'No pude armar la explicación. Probá de nuevo.')
   return job
 }
+
+// ---------- Digitación sugerida (E5-03 en el backend, E5-05 en la app) ----------
+
+export type FingeringHands = 'both' | 'right' | 'left'
+
+/** Un número de cabecera (`X-Fingering-Added`, `X-Fingering-Missing`); 0 si no está o no es número. */
+function headerCount(res: Response, name: string): number {
+  const n = Number(res.headers.get(name))
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : 0
+}
+
+/**
+ * Pide la digitación sugerida (`POST /api/fingering`, sincrónico). Devuelve el MusicXML con los
+ * `<fingering placement=…>` agregados y cuántas notas quedaron con dedo y sin dedo.
+ */
+export async function requestFingering(
+  musicxml: string,
+  hands: FingeringHands = 'both',
+  signal?: AbortSignal,
+): Promise<{ musicxml: string; added: number; missing: number }> {
+  let res: Response
+  try {
+    res = await request('/api/fingering', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ musicxml, hands }),
+      signal,
+    })
+  } catch (e) {
+    if (e instanceof Error && e.message === NO_CONNECTION)
+      throw new Error('No me pude conectar con el servidor para pedir la digitación. Revisá que el backend esté andando y probá de nuevo.')
+    throw e
+  }
+  return {
+    musicxml: await res.text(),
+    added: headerCount(res, 'X-Fingering-Added'),
+    missing: headerCount(res, 'X-Fingering-Missing'),
+  }
+}

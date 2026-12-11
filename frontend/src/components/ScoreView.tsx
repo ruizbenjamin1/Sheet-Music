@@ -1,5 +1,6 @@
 import { OpenSheetMusicDisplay } from 'opensheetmusicdisplay'
-import { useEffect, useRef, useState, type MouseEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
+import { withoutFingerings } from '../lib/fingering'
 import {
   drawNoteNames,
   highlightNote,
@@ -59,6 +60,11 @@ export type ScoreViewProps = {
    * primero a la vista.
    */
   explainMarks?: ExplainMarks | null
+  /**
+   * Dibujar la digitación (`<fingering>`; E5-05). Apagado, se dibuja una copia sin los
+   * `<fingering>` (el MusicXML guardado no cambia).
+   */
+  fingerings?: boolean
 }
 
 /** Compases resaltados por Entender. `seq` cambia con cada elección (aunque sean los mismos). */
@@ -126,6 +132,7 @@ export default function ScoreView({
   onMeasureTap,
   noteNames = null,
   explainMarks = null,
+  fingerings = true,
 }: ScoreViewProps) {
   const paperRef = useRef<HTMLDivElement>(null)
   const containerRef = useRef<HTMLDivElement>(null)
@@ -154,6 +161,9 @@ export default function ScoreView({
   const errorMarksRef = useRef<MeasureMarks | null>(null)
   // Compases que explica Entender.
   const explainRef = useRef(explainMarks)
+  // Lo que se dibuja: el MusicXML, o una copia sin dedos si la digitación está apagada. Los índices
+  // de los `<note>` son los mismos (para elegir notas y los nombres).
+  const drawXml = useMemo(() => (fingerings ? musicxml : withoutFingerings(musicxml)), [musicxml, fingerings])
   const explainMarksRef = useRef<MeasureMarks | null>(null)
   // Nombres de notas escritos en el dibujo.
   const infosRef = useRef<NoteInfo[] | null>(null)
@@ -361,9 +371,9 @@ export default function ScoreView({
       try {
         // Título de repuesto vacío: si el MusicXML no trae título, OSMD pondría "Untitled Score"
         // y la app no usaría el nombre del archivo.
-        await osmd.load(musicxml, '')
+        await osmd.load(drawXml, '')
         if (cancelled) return
-        drawnXmlRef.current = musicxml
+        drawnXmlRef.current = drawXml
         osmdRef.current = osmd
         layout(osmd, true)
         if (editingRef.current) osmd.cursor?.hide()
@@ -386,7 +396,7 @@ export default function ScoreView({
     return () => {
       cancelled = true
     }
-  }, [musicxml])
+  }, [drawXml])
 
   // Zoom del usuario (+ / −).
   useEffect(() => {

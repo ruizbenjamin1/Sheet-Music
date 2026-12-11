@@ -41,6 +41,8 @@ type Props = {
    */
   onKeyDown?: (midi: number) => void
   onKeyUp?: (midi: number) => void
+  /** Mostrar el dedo (1–5) en las teclas que suenan y en las próximas, si la nota lo tiene (E5-05). */
+  fingers?: boolean
 }
 
 const REDUCED_MOTION = '(prefers-reduced-motion: reduce)'
@@ -63,6 +65,7 @@ export default function Keyboard({
   practice,
   onKeyDown,
   onKeyUp,
+  fingers = false,
 }: Props) {
   const keys = useActiveKeys()
   const playable = onKeyDown !== undefined
@@ -116,6 +119,14 @@ export default function Keyboard({
     return map
   }, [expected])
   const down = useMemo(() => new Map(pressed.map((p) => [p.midi, p.ok])), [pressed])
+  // Dedo de cada tecla: el de la próxima a tocar (practicando) o el de la que suena (E5-05).
+  const fingerOf = useMemo(() => {
+    const map = new Map<number, { finger: number; hand: Hand }>()
+    if (!fingers) return map
+    for (const k of keys) if (k.finger !== undefined) map.set(k.midi, { finger: k.finger, hand: k.hand })
+    for (const n of expected) if (n.finger !== undefined) map.set(n.midi, { finger: n.finger, hand: n.hand })
+    return map
+  }, [fingers, keys, expected])
 
   // Seguir a las notas cuando el teclado no entra entero: practicando, a las próximas a tocar;
   // si no, a las que suenan.
@@ -221,6 +232,7 @@ export default function Keyboard({
             } else if (box.midi % 12 === 0) {
               name = noteName({ step: 'C', alter: 0 }, nameStyle, box.midi / 12 - 1)
             }
+            const finger = fingerOf.get(box.midi)
             const wrongKey =
               ok === false && practice?.lastWrong?.midi === box.midi ? `w${practice.lastWrong.seq}` : 'p'
             return (
@@ -232,7 +244,12 @@ export default function Keyboard({
               >
                 {hands && <LitLayers right={hands.right} left={hands.left} />}
                 {ok !== undefined && <span key={wrongKey} className={`kb-press ${ok ? 'is-ok' : 'is-bad'}`} />}
-                {nextHands && <NextMarks hands={nextHands} />}
+                {nextHands && <NextMarks hands={nextHands} dot={!finger} />}
+                {finger && (
+                  <span className={`kb-finger is-${finger.hand}`} aria-hidden="true">
+                    {finger.finger}
+                  </span>
+                )}
                 {name && <span className={`kb-name${on ? ' is-on' : ''}`}>{name}</span>}
               </div>
             )
@@ -257,13 +274,17 @@ function LitLayers({ right, left }: { right?: number; left?: number }) {
   )
 }
 
-/** Marca de "próxima tecla": borde y punto del color de la mano (las dos manos: mitad y mitad). */
-function NextMarks({ hands }: { hands: Set<Hand> }) {
+/**
+ * Marca de "próxima tecla": borde y punto del color de la mano (las dos manos: mitad y mitad). Con
+ * dedo, el número va en lugar del punto (`dot` en `false`).
+ */
+function NextMarks({ hands, dot = true }: { hands: Set<Hand>; dot?: boolean }) {
   const both = hands.size > 1
+  const extra = `${both ? ' half' : ''}${dot ? '' : ' no-dot'}`
   return (
     <>
-      {hands.has('left') && <span className={`kb-next is-left${both ? ' half' : ''}`} />}
-      {hands.has('right') && <span className={`kb-next is-right${both ? ' half' : ''}`} />}
+      {hands.has('left') && <span className={`kb-next is-left${extra}`} />}
+      {hands.has('right') && <span className={`kb-next is-right${extra}`} />}
     </>
   )
 }

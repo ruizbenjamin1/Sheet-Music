@@ -11,7 +11,7 @@ npm run dev      # http://localhost:5173
 npm run dev:https  # https con --host, para probar MIDI y micrófono desde el celular (E4-07; ver README)
 npm run build    # chequea tipos y arma dist/
 npm run lint     # oxlint
-npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), micrófono (lib/micPitch con audio sintético, lib/micInput), frenar el Transport (E3-11), MusicXML roto y Entender (lib/explain; node --test, sin navegador)
+npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos separadas, lib/scorePrefs, lib/keyboard, lib/noteNames, lib/prefs, lib/noteInput, modo Esperar (lib/practice y lib/waitPractice), modo Con tempo (lib/tempo y lib/tempoPractice), pantalla de práctica (lib/practiceView, lib/practiceSound), resultado al terminar (lib/practiceResult), micrófono (lib/micPitch con audio sintético, lib/micInput), frenar el Transport (E3-11), MusicXML roto, Entender (lib/explain) y Digitación (lib/fingering; node --test, sin navegador)
 ```
 
 `dev:https` corre Vite en modo `https`: solo en ese modo se activa `@vitejs/plugin-basic-ssl`, que arma un certificado propio en `node_modules/.vite/basic-ssl/` (ignorado por git, dura 30 días). Web MIDI y el micrófono solo andan en contexto seguro (https o localhost).
@@ -42,6 +42,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
 - `src/lib/audioUnlock.ts`: en iPhone / iPad, hace que el audio suene aunque el teléfono esté en silencio (ver `docs/audio.md`).
 - `src/lib/library.ts`: partituras guardadas en el dispositivo (IndexedDB). Ver "Guardado en el dispositivo". Pruebas en `tests/library.test.ts` (con `fake-indexeddb` 6.2.8, Apache-2.0, solo para las pruebas).
 - `src/components/ExplainPanel.tsx` y `src/lib/explain.ts`: pantalla Entender (E5-04). Ver "Entender (E5-04)". Pruebas en `tests/explain.test.ts`.
+- `src/lib/fingering.ts`: digitación en el MusicXML (dedo de una nota, sacar los sugeridos, copia sin dedos para dibujar; E5-05). Ver "Digitación (E5-05)". Pruebas en `tests/fingering.test.ts`.
 - `src/lib/download.ts`: descargar el MusicXML corregido (`downloadMusicXml(xml, título)`).
 - `src/lib/api.ts`: cliente del backend. `explainScore(musicxml, onProgress, signal)` pide la explicación igual que la lectura (sondea cada 1,5 s; al cancelar, `DELETE /api/explain/{id}`). `readScore(file, onProgress, signal)` sube, sondea cada 1,5 s y devuelve `{ musicxml, warnings, doubtful }` (`doubtful` = `doubtful_measures` limpios con `cleanDoubtful`: enteros ≥ 1, sin repetir, en orden). La señal se pasa a cada `fetch` y corta también la espera; al cancelar rechaza con un `DOMException` `AbortError` (el trabajo sigue en el backend hasta vencer).
 - `public/samples/`: partituras de ejemplo **de dominio público** para probar sin backend.
@@ -72,6 +73,7 @@ npm test         # pruebas de lib/scoreEdit, lib/library, lib/activeKeys, manos 
   noteNames?={'es' | 'en' | null}   // nombres abajo de cada nota (E3-03); null = sin nombres
   errorMeasures?={{ measure, level }[]}  // compases con errores al practicar (desde 1), tinte rojo según level 1–3 (E4-03, E4-05)
   explainMarks?={{ measures, seq, scroll } | null}  // compases que explica Entender (desde 1), azul suave (E5-04)
+  fingerings?={boolean}             // dibujar la digitación; apagada se dibuja una copia sin <fingering> (E5-05)
 />
 ```
 
@@ -123,6 +125,7 @@ Las notas se identifican por su **índice**: el orden de los `<note>` en el docu
 - **Borrar**: en un acorde saca esa nota; si es sola, queda un silencio de igual duración (no se rompe el compás).
 - **+ Acorde**: agrega con `<chord/>` una nota una tercera arriba de la más aguda (con la armadura), con la misma figura y tresillo, y la deja elegida para moverla con ↑ ↓. **− Acorde**: saca la elegida; si es la primera del acorde, la segunda toma su lugar (así no se pierden barras ni tresillos).
 - Los elementos nuevos van en el orden de la DTD de `<note>`. Al serializar se agrega `<?xml …?>` si falta.
+- **Digitación** (E5-05): toda edición le saca el dedo **sugerido** (`<fingering placement=…>`) a la nota y a su acorde; los escritos a mano quedan (ver "Digitación (E5-05)").
 
 ### Deshacer y rehacer
 
@@ -257,6 +260,21 @@ Un modo como Corregir y Practicar (no se mezclan): botón **Entender** (lamparit
 
 Decisiones tomadas por defecto (a confirmar con Benjamin): se pide sola al entrar si no hay una guardada; tocar un compás resalta su frase (o sección) entera; "Escuchar" usa la velocidad y la mano del reproductor.
 
+## Digitación (E5-05)
+
+Menú ⋯ → **Digitación** (`menuitemcheckbox`, apagada de fábrica, se recuerda en `partituras.digitacion`).
+
+- **Prenderla**: si la partitura no tiene dedos sugeridos, se piden solos (`requestFingering(xml, 'both')` → `POST /api/fingering`; "Pidiendo la digitación…" arriba de la partitura) y el MusicXML que vuelve queda como **una versión nueva** de la partitura (se puede deshacer desde Corregir y se guarda sola como una corrección: sobrevive a recargar; el ejemplo y los MusicXML abiertos directo quedan guardados en "Tus partituras" desde ahí). Se pide una vez por versión (hash del texto) y no mientras se corrige o se practica; si mientras tanto la partitura cambió o se empezó a practicar, la respuesta se descarta y se vuelve a pedir después. Con `X-Fingering-Missing` > 0, un aviso suave que se cierra: "Quedaron N notas sin dedo sugerido (pasa en acordes o pasajes muy apretados)." Si falla, el error y "Probar de nuevo".
+- **Apagarla**: solo esconde. OSMD 2.3.1 no deja de dibujar los dedos con `EngravingRules.RenderFingerings = false` (se quedan los del dibujo anterior), así que `ScoreView` dibuja **una copia sin ningún `<fingering>`** (`withoutFingerings`; los índices de los `<note>` no cambian). Lo guardado no se toca. Prender o apagar vuelve a cargar el dibujo (como una corrección).
+- **Sugeridos y escritos a mano**: los del backend llevan `placement` (`above` derecha, `below` izquierda); los escritos a mano en general no. Todo lo que borra (corregir, "Quitar digitación sugerida") toca **solo los que tienen `placement`**. El conteo `countSuggestedFingerings` es sobre el texto.
+- **Al corregir** (`editDocument` en `lib/scoreEdit.ts`): cualquier edición le saca el dedo sugerido a la nota corregida y a todo su acorde (`removeSuggestedFingering`, también los `<technical>` / `<notations>` que quedan vacíos). Al salir de Corregir, con la digitación prendida: "Corregiste notas que tenían dedo sugerido: ahora no lo tienen." con **Actualizar digitación** (también en el menú ⋯ mientras haya dedos sugeridos): vuelve a pedirla con la versión actual; el backend respeta los dedos que ya están y los usa de ancla, así solo se completan los que faltan.
+- **Quitar digitación sugerida** (menú ⋯, si hay): saca los sugeridos como una versión nueva y apaga el interruptor.
+- **Teclado animado y práctica**: con la digitación prendida, el dedo (1–5) va en un circulito blanco con borde del color de la mano, en el lugar del punto de "próxima tecla" (`.kb-finger`): en las teclas que suenan (reproductor) y en las próximas a tocar (práctica, prop `fingers` de `Keyboard` y `PracticeBar`). El dedo sale de OSMD (`Note.Fingering.value`, `parseFinger`: el primer número de 1 a 5) en `extractScore` (`PlayNote.finger`), pasa por `pressKeys` (`ActiveKey.finger`, el del último ataque de esa tecla) y por `expectedNotes` / Con tempo (`ExpectedNote.finger`). Sin dedo, todo queda como antes (la propiedad no aparece).
+
+Decisiones tomadas por defecto (a confirmar con Benjamin): se pide para las dos manos; al prenderla se pide sola también al abrir otra partitura sin dedos; corregir saca el dedo de todo el acorde; apagar esconde también los dedos escritos a mano.
+
+Probado E5-04 y E5-05 en Chromium sin ventana (Playwright) con el ejemplo y `/api` simulado (`page.route`), a 360 × 780 (táctil) y 1280 × 800, claro (y 360 oscuro sin capturas): progreso y Cancelar; resumen, "Explicación básica…", el aviso del fallback, partes, dificultades y consejos; tocar "La respuesta" resalta 4 compases en azul; "Escuchar esta parte" suena y frena sola a los 9,7 s (4 compases a ♩ = 100); tocar una nota de la partitura muestra "Compás 1 · compases 1 a 4"; la segunda vez usa la guardada; botones de 44 px o más; hoja de 452 px a 360 px y panel de 380 px a la derecha en la compu. Digitación: 38 dedos dibujados, aviso de 1 nota sin dedo, sigue después de recargar sin volver a pedir, apagada no dibuja ninguno, el dedo "3" en la próxima tecla al practicar, corregir una nota ofrece "Actualizar digitación" y manda los dedos que quedan; después de corregir, Entender avisa "La partitura cambió desde esta explicación".
+
 ## Manos separadas (E3-04)
 
 `components/HandPicker.tsx`: selector segmentado **"Las dos / Derecha / Izquierda"** en la fila del botón Teclado (en lugar de la leyenda de colores de E3-02: cada opción lleva su cuadradito, azul, naranja o mitad y mitad). Se ve también con el teclado oculto.
@@ -306,6 +324,7 @@ Se guardan en `localStorage` con claves `partituras.…` (`lib/prefs.ts`; si no 
 | `partituras.metronomo` | `1` / `0` (de fábrica `1`) | Metrónomo al practicar con tempo; la cuenta de entrada suena igual (E4-04) |
 | `partituras.latencia` | entero 0–300 (ms, de fábrica `0`) | Latencia del teclado / adaptador que se compensa al practicar con tempo (E4-04) |
 | `partituras.mejores` | JSON (ver "Resultado al terminar") | Mejor resultado de cada partitura por modo y mano (E4-05) |
+| `partituras.digitacion` | `1` / `0` (de fábrica `0`) | Digitación en la partitura, el teclado y la práctica (E5-05) |
 
 ## Guardado en el dispositivo (E2-05)
 
@@ -343,7 +362,7 @@ Funciones: `saveScore` (guarda o reemplaza; resuelve cuando la transacción qued
 
 **Descargar MusicXML**: en el menú **⋯** del encabezado. Nombre = título sin `\ / : * ? " < > |` ni caracteres de control, hasta 80 letras, `.musicxml` (si queda vacío, `partitura.musicxml`). En pantallas táctiles, si el navegador puede compartir archivos (`navigator.canShare({ files })`, el iPhone) abre la hoja de compartir ("Guardar en Archivos", etc.); si no, o en la compu (donde compartir abriría un diálogo en vez de bajarlo), descarga con un link (`<a download>` con un Blob `application/vnd.recordare.musicxml+xml`).
 
-**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado. Después: "Nombres en la partitura", "Notas: Do Re Mi | C D E" (ver "Nombres de notas") y "Descargar MusicXML".
+**Menú ⋯** (`ScoreMenu` en `App.tsx`): se cierra tocando afuera o con Esc (el Esc no llega al editor). En el celular (< 600 px) las lupas −/+ pasan adentro del menú ("Tamaño"), porque en el encabezado no entran junto a "Corregir"; en la compu siguen en el encabezado. Después: "Nombres en la partitura", "Notas: Do Re Mi | C D E" (ver "Nombres de notas"), "Digitación" con "Actualizar digitación" / "Quitar digitación sugerida" (ver "Digitación (E5-05)") y "Descargar MusicXML".
 
 ## Compases dudosos (E2-06)
 

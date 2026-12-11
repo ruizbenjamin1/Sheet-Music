@@ -2528,9 +2528,77 @@ summary:focus-visible {
   border-left-width: 0;
 }
 
+.kb-next.no-dot::after {
+  display: none;
+}
+
+/* Dedo (E5-05): un círculo claro con el número, con borde del color de la mano, en el lugar del punto. */
+.kb-finger {
+  position: absolute;
+  bottom: 23px;
+  left: 50%;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  transform: translateX(-50%);
+  border: 2px solid var(--hand-right);
+  border-radius: 50%;
+  background: #ffffff;
+  /* 16:1 sobre el blanco. */
+  color: #1d1b20;
+  font-size: 0.66rem;
+  font-weight: 800;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.kb-finger.is-left {
+  border-color: var(--hand-left);
+}
+
+.kb-key.is-black .kb-finger {
+  bottom: 22px;
+}
+
 /* Sobre una tecla apretada, el borde lleva una rayita clara para verse contra el verde o el rojo. */
 .kb-press + .kb-next {
   box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.8);
+}
+
+/* ---------- Digitación (E5-05) ---------- */
+
+/* Opciones que dependen de "Digitación" en el menú ⋯: un poco corridas, sin tilde. */
+.menu-sub {
+  padding-left: 46px;
+  font-size: 0.92rem;
+}
+
+.menu-item:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.fingering-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.fingering-note p {
+  flex: 1 1 200px;
+}
+
+.fingering-note .btn {
+  min-height: 44px;
+}
+
+p.fingering-note {
+  justify-content: flex-start;
+  color: var(--muted);
 }
 
 /* ---------- Entender (E5-04) ---------- */
@@ -2793,7 +2861,12 @@ summary:focus-visible {
   font-weight: 600;
 }
 
+.explain-sheet h3 {
+  margin: 0;
+}
+
 .explain-block h3 {
+  margin-bottom: 2px;
   font-size: 0.98rem;
 }
 

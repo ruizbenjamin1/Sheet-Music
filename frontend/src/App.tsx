@@ -17,7 +17,8 @@ import HandPicker from './components/HandPicker'
 import Keyboard from './components/Keyboard'
 import Player, { PianoCredits, type StartRequest } from './components/Player'
 import PracticeBar from './components/PracticeBar'
-import { getHealth, readScore, type JobStatus } from './lib/api'
+import { getHealth, readScore, requestFingering, type JobStatus } from './lib/api'
+import { countSuggestedFingerings, stripSuggestedFingerings } from './lib/fingering'
 import { downloadMusicXml } from './lib/download'
 import {
   cleanDoubtful,
@@ -36,6 +37,7 @@ import { connectMidi } from './lib/noteInput'
 import { disposePiano, ensureRunning, stopAudio, toneIfLoaded } from './lib/piano'
 import { NAME_STYLES } from './lib/noteNames'
 import {
+  FINGERING_PREF,
   KEYBOARD_PREF,
   NAME_STYLE_PREF,
   PRACTICE_INPUT_PREF,
@@ -52,6 +54,7 @@ import {
   indexNotes,
   isPartwise,
   parseMusicXml,
+  serializeMusicXml,
   type EditOp,
   type MusicXmlCheck,
   type NoteInfo,
@@ -152,6 +155,13 @@ const CLEANED_WARNING =
 
 type SaveState = 'idle' | 'saving' | 'saved' | 'error'
 
+/** Pedido de digitación (E5-05): pidiendo, falló, o terminó con notas sin dedo (aviso suave). */
+type FingeringState =
+  | { name: 'idle' }
+  | { name: 'loading' }
+  | { name: 'error'; message: string }
+  | { name: 'missing'; count: number }
+
 /** Una versión de la partitura para deshacer / rehacer, con la nota que estaba elegida. */
 type Version = { musicxml: string; selected: number | null }
 type History = { past: Version[]; future: Version[] }
@@ -236,6 +246,15 @@ export default function App() {
   const [explainMarks, setExplainMarks] = useState<ExplainMarks | null>(null)
   // "Escuchar esta parte": el mismo sonido de "Tocar desde el compás N" del editor, con un final.
   const explainAudio = useEditAudio(explaining ? osmd : null)
+  // Digitación (E5-05): interruptor recordado; los dedos sugeridos se piden al backend y quedan
+  // en el MusicXML como una versión más (sobreviven a recargar).
+  const [fingeringOn, setFingeringOn] = useFlagPref(FINGERING_PREF, false)
+  const [fingering, setFingering] = useState<FingeringState>({ name: 'idle' })
+  // Se corrigieron notas que tenían dedo sugerido: se ofrece "Actualizar digitación".
+  const [fingeringStale, setFingeringStale] = useState(false)
+  // Versiones (hash del MusicXML) para las que ya se pidió sola: no se vuelve a pedir en bucle.
+  const fingeringAskedRef = useRef(new Set<string>())
+  const fingeringRunRef = useRef(0)
 
   const scoreXml = screen.name === 'score' ? screen.musicxml : null
   const editDoc = useMemo(() => (editing && scoreXml ? parseMusicXml(scoreXml) : null), [editing, scoreXml])
@@ -257,6 +276,9 @@ export default function App() {
     const all = indexNotes(parseMusicXml(scoreXml)).filter((n) => !n.rest && n.midi !== null)
     return { notes: all, fifths: all[0]?.fifths ?? 0 }
   }, [editing, scoreXml])
+  const suggestedFingers = useMemo(() => (scoreXml ? countSuggestedFingerings(scoreXml) : 0), [scoreXml])
+  // Lo de ahora, para las respuestas que llegan después (la digitación).
+  const latestRef = useRef({ xml: scoreXml, practicing: false })
   const doubtfulList = screen.name === 'score' ? screen.doubtful : null
   const doubtfulMeasures = useMemo(() => (doubtfulList ?? []).map((d) => d.measure), [doubtfulList])
 
@@ -340,6 +362,7 @@ export default function App() {
     setPracticing(false)
     setPracticeErrors([])
     stopExplaining()
+    resetFingering()
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -604,6 +627,7 @@ export default function App() {
     setPracticing(false)
     setPracticeErrors([])
     stopExplaining()
+    resetFingering()
     setStartAt(null)
     setSelected(null)
     setHistory(EMPTY_HISTORY)
@@ -701,6 +725,108 @@ export default function App() {
     setPracticeErrors([])
   }
 
+  // ---------- Digitación (E5-05) ----------
+
+  useEffect(() => {
+    latestRef.current = { xml: scoreXml, practicing }
+  })
+
+  function resetFingering() {
+    fingeringRunRef.current++
+    setFingering({ name: 'idle' })
+    setFingeringStale(false)
+  }
+
+  /** Cambia la partitura por una versión nueva (se puede deshacer al corregir) y se guarda sola. */
+  function replaceVersion(musicxml: string) {
+    if (scoreXml === null || musicxml === scoreXml) return
+    setHistory((h) => ({ past: [...h.past, { musicxml: scoreXml, selected }].slice(-UNDO_LIMIT), future: [] }))
+    setScoreXml(musicxml)
+  }
+
+  /**
+   * Pide la digitación sugerida de la versión actual y la guarda como una versión nueva. Los dedos
+   * que ya están (escritos a mano o sugeridos antes) el backend los respeta y los usa de ancla.
+   */
+  function askFingering() {
+    const xml = latestRef.current.xml
+    if (xml === null) return
+    fingeringAskedRef.current.add(scoreKey(xml))
+    const run = ++fingeringRunRef.current
+    setFingering({ name: 'loading' })
+    requestFingering(xml, 'both').then(
+      (res) => {
+        if (run !== fingeringRunRef.current) return
+        const checked = checkMusicXml(res.musicxml)
+        if (!checked.ok) {
+          setFingering({ name: 'error', message: 'La digitación llegó dañada y no la usé. Probá pedirla de nuevo.' })
+          return
+        }
+        const now = latestRef.current
+        // Si mientras tanto se corrigió o se está practicando, no se pisa: se vuelve a pedir después.
+        if (now.xml !== xml || now.practicing) {
+          fingeringAskedRef.current.delete(scoreKey(xml))
+          setFingering({ name: 'idle' })
+          return
+        }
+        setFingeringStale(false)
+        setFingering(res.missing > 0 ? { name: 'missing', count: res.missing } : { name: 'idle' })
+        replaceVersion(checked.xml)
+      },
+      (err: unknown) => {
+        if (run !== fingeringRunRef.current) return
+        setFingering({
+          name: 'error',
+          message: err instanceof Error ? err.message : 'No pude pedir la digitación. Probá de nuevo.',
+        })
+      },
+    )
+  }
+
+  // Con "Digitación" prendida, si la partitura no tiene dedos sugeridos se piden solos (una vez por
+  // versión; no mientras se corrige o se practica).
+  const scoreHash = useMemo(() => (scoreXml === null ? null : scoreKey(scoreXml)), [scoreXml])
+  useEffect(() => {
+    if (!fingeringOn || !osmd || editing || practicing || scoreHash === null) return
+    if (suggestedFingers > 0 || fingering.name === 'loading' || fingeringAskedRef.current.has(scoreHash)) return
+    askFingering()
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- askFingering lee lo de ahora con refs
+  }, [fingeringOn, osmd, editing, practicing, scoreHash, suggestedFingers, fingering.name])
+
+  function toggleFingering() {
+    const on = !fingeringOn
+    setFingeringOn(on)
+    // Al prender, se puede volver a pedir para cualquier versión.
+    if (on) fingeringAskedRef.current.clear()
+    if (!on) {
+      // Apagar solo esconde (los dedos quedan en la partitura); un pedido en curso se descarta.
+      fingeringRunRef.current++
+      setFingering({ name: 'idle' })
+    }
+  }
+
+  function updateFingering() {
+    setMenuOpen(false)
+    askFingering()
+  }
+
+  /** Saca los dedos sugeridos (los que tienen `placement`); los escritos a mano quedan. */
+  function removeFingering() {
+    setMenuOpen(false)
+    if (scoreXml === null) return
+    const doc = parseMusicXml(scoreXml)
+    if (hasParserError(doc) || stripSuggestedFingerings(doc) === 0) return
+    fingeringRunRef.current++
+    setFingeringOn(false)
+    setFingering({ name: 'idle' })
+    setFingeringStale(false)
+    try {
+      replaceVersion(serializeMusicXml(doc))
+    } catch {
+      /* no se guarda un MusicXML roto */
+    }
+  }
+
   // ---------- Entender (E5-04) ----------
 
   /** "Entender": frena el reproductor y la barra de abajo pasa a ser el panel de la explicación. */
@@ -736,6 +862,8 @@ export default function App() {
     setEditMessage(null)
     if (result.xml === scoreXml) return
     setHistory((h) => ({ past: [...h.past, { musicxml: scoreXml, selected }].slice(-UNDO_LIMIT), future: [] }))
+    // La corrección le sacó el dedo sugerido a esa nota (E5-05): ofrecer actualizar la digitación.
+    if (countSuggestedFingerings(result.xml) < countSuggestedFingerings(scoreXml)) setFingeringStale(true)
     // Corregir una nota de un compás dudoso cuenta como revisarlo.
     if (selectedNote) removeDoubt(selectedNote.measure + 1)
     if (SOUNDING_EDITS.has(op.kind)) previewRef.current = result.selected
@@ -970,6 +1098,34 @@ export default function App() {
                 </span>
                 Nombres en la partitura
               </button>
+              <button
+                type="button"
+                className="menu-item"
+                role="menuitemcheckbox"
+                aria-checked={fingeringOn}
+                onClick={toggleFingering}
+              >
+                <span className={`menu-check${fingeringOn ? ' is-on' : ''}`} aria-hidden="true">
+                  <CheckIcon />
+                </span>
+                Digitación
+              </button>
+              {fingeringOn && suggestedFingers > 0 && (
+                <button
+                  type="button"
+                  className="menu-item menu-sub"
+                  role="menuitem"
+                  onClick={updateFingering}
+                  disabled={fingering.name === 'loading'}
+                >
+                  Actualizar digitación
+                </button>
+              )}
+              {suggestedFingers > 0 && (
+                <button type="button" className="menu-item menu-sub" role="menuitem" onClick={removeFingering}>
+                  Quitar digitación sugerida
+                </button>
+              )}
               <div className="menu-names" role="group" aria-label="Cómo nombrar las notas">
                 <span>Notas</span>
                 <div className="segmented">
@@ -1034,6 +1190,45 @@ export default function App() {
               </div>
             </div>
           )}
+          {fingeringOn && !editing && fingering.name === 'loading' && (
+            <p className="alert fingering-note" role="status">
+              <span className="spinner" aria-hidden="true" />
+              Pidiendo la digitación…
+            </p>
+          )}
+          {fingeringOn && !editing && fingering.name === 'error' && (
+            <div className="alert alert-error fingering-note" role="alert">
+              <p>{fingering.message}</p>
+              <button type="button" className="btn btn-secondary" onClick={askFingering}>
+                Probar de nuevo
+              </button>
+            </div>
+          )}
+          {fingeringOn && !editing && fingering.name === 'missing' && (
+            <div className="alert fingering-note" role="status">
+              <p>
+                {fingering.count === 1
+                  ? 'Quedó 1 nota sin dedo sugerido (pasa en acordes o pasajes muy apretados).'
+                  : `Quedaron ${fingering.count} notas sin dedo sugerido (pasa en acordes o pasajes muy apretados).`}
+              </p>
+              <button
+                type="button"
+                className="icon-btn"
+                onClick={() => setFingering({ name: 'idle' })}
+                aria-label="Cerrar el aviso"
+              >
+                <CloseIcon />
+              </button>
+            </div>
+          )}
+          {fingeringOn && !editing && fingeringStale && fingering.name !== 'loading' && (
+            <div className="alert fingering-note" role="status">
+              <p>Corregiste notas que tenían dedo sugerido: ahora no lo tienen.</p>
+              <button type="button" className="btn btn-secondary" onClick={updateFingering}>
+                Actualizar digitación
+              </button>
+            </div>
+          )}
           {screen.warnings.length > 0 && (
             <details className="alert alert-warn warnings">
               <summary>Revisala: la lectura puede tener errores ({screen.warnings.length})</summary>
@@ -1066,6 +1261,7 @@ export default function App() {
               onMeasureTap={editing ? undefined : handleMeasureTap}
               noteNames={scoreNames ? nameStyle : null}
               explainMarks={explaining ? explainMarks : null}
+              fingerings={fingeringOn}
             />
           </Suspense>
 
@@ -1185,6 +1381,7 @@ export default function App() {
               scoreKey={prefsKey}
               touch={touch}
               onDone={stopPracticing}
+              fingers={fingeringOn}
             />
           </PlayerBar>
         ) : (
@@ -1201,7 +1398,9 @@ export default function App() {
               </button>
               <HandPicker value={scorePrefs.hands} onChange={(hands) => updateScorePrefs({ hands })} />
             </div>
-            {keyboardOn && <Keyboard notes={piece.notes} fifths={piece.fifths} nameStyle={nameStyle} />}
+            {keyboardOn && (
+              <Keyboard notes={piece.notes} fifths={piece.fifths} nameStyle={nameStyle} fingers={fingeringOn} />
+            )}
             <Player
               osmd={osmd}
               startAt={startAt}
@@ -1560,6 +1759,14 @@ function DownloadIcon() {
   return (
     <Icon>
       <path d="M12 4v11M7 10.5l5 5 5-5M5 19.5h14" />
+    </Icon>
+  )
+}
+
+function CloseIcon() {
+  return (
+    <Icon>
+      <path d="M6 6l12 12M18 6 6 18" />
     </Icon>
   )
 }
